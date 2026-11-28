@@ -1,0 +1,64 @@
+# skilltree — DEV BOARD
+
+<docsys kind="states" role="instance"/>
+
+TRIGGER:[work in `base/skilltree`] · N tables, one per workflow type · their states are stated once in
+`22-seq-release-skilltree.md` · prose → `../../DESIGN.md`, each row's detail by its pointer.
+
+## THE VERSIONS
+
+Phases: DESIGNED · BUILT · RELEASED (`22-seq-release-skilltree.md`). The README's roadmap reads RELEASED.
+
+| version | what it holds | DESIGNED | BUILT | RELEASED |
+|---|---|:-:|:-:|:-:|
+| 0.1.0 | the tree and its gate — `design/the-versions.md` 0.1.0 | ● | ● | ● |
+| 0.2.0 | map and search in one product — 0.2.0 | ● | ● | ● |
+| 0.3.0 | the tome's bind operations — 0.3.0 | ● | ● | ● |
+| 0.4.0 | portable trees — 0.4.0 | ● | ● | ● |
+| 0.4.1 | the install line — 0.4.1 | ● | ● | ● |
+| 0.4.2 | the design and its face — 0.4.2 | ● | ● | |
+| 0.5.0 | the typed volume — 0.5.0 | ● | | |
+| 0.6.0 | the checks made true — 0.6.0 | ● | | |
+| 0.7.0 | versioned skills — 0.7.0 | ● | | |
+| 0.8.0 | adapters for other coding agents — 0.8.0 | ● | | |
+| 1.0.0 | the positional map — 1.0.0 | ● | | |
+
+## THE GAPS
+
+Phases: FOUND · FIXED · PROVEN (`22-seq-release-skilltree.md`). Each row names its design section and the version
+that closes it.
+
+| gap | FOUND | FIXED | PROVEN |
+|---|:-:|:-:|:-:|
+| `emit` and `fold` wrote a coordinate-prefixed description unquoted, which a strict YAML parser rejects — §2 · 0.4.2 | ● | ● | ● |
+| `skilltree search` found nothing on a tree (its skills sit under `.claude/`) or under a hidden ancestor — §5 · 0.4.2 | ● | ● | ● |
+| `search` raised on a query holding `"`, `NOT`, `AND`, `***` or no word — §5 · 0.4.2 | ● | ● | ● |
+| the folder carried a GitHub workflow (`.github/workflows/test.yml`), a hosted runner running our tests — §8 · §9 · 0.4.2 | ● | ● | ● |
+| comments, docstrings, messages and test names said `cat`-breadcrumbs, named a `--root` flag that does not exist, carried dates, plan tags and history words, and claimed unbuilt, shipped or other projects' things; the version fallback read a stale literal — §2 · §3 · §9 · 0.4.2 | ● | ● | ● |
+| the site said "56 tests passing", described an older roadmap, and its script read the retired roadmap files and cut wrapped changelog lines — §9 · 0.4.2 | ● | ● | ● |
+| the plugin credits the author under a different name from the package and the papers — §9 · 0.4.2 | ● | ● | ● |
+| the publisher's entry names no README template, and the folder's README links the deleted roadmap files — §9 · 0.4.2 | ● | ● | ● |
+| `scalable-publishing/manualcore/publish_tome.py` and CartON's substrate projector call `tome.fold_skill`, which no release has; paia-builder's specs name "agent-skilltree 0.5.0" — §4 · §10 · 0.5.0 | ● | | |
+| the typed volume's first code (`fold_skill`, `fold_aios`) is in no repository; its record names a scratch clone in a container now paused — §4 · 0.5.0 | ● | | |
+| `exchange validate` prints its errors and exits 0 — §6 · §7 · 0.6.0 | ● | | |
+| `fold` stores a row's path absolute unless `--relative` is passed — §4 · 0.6.0 | ● | | |
+| a YAML exchange manifest needs PyYAML, which the package does not declare — WHAT IT NEEDS · 0.6.0 | ● | | |
+| `cohere` names `extra_node` and never reports a node the manifest lacks — §3 · 0.6.0 | ● | | |
+| `emit` giving an uncoordinated tree its coordinates leaves the old skill folders behind as strays — §3 · 0.6.0 | ● | | |
+| `cohere.py` and `search.py` each parse a `<coord>-<name>` identity with a pattern of their own — §2 · 0.6.0 | ● | | |
+| the notice's remedy is `emit` in place only, wrong where the skills folder is a read-only release — §3 · 0.6.0 | ● | | |
+| `marketplace.py` keeps a second, local registry beside `registry.py` — §6 · 0.6.0 | ● | | |
+| the federation's parent check passes any parent whose name holds `github` — §6 · 0.6.0 | ● | | |
+| `map --write` writes a `CLAUDE.md` into any folder it is given, a loaded skills folder too — §5 · 0.6.0 | ● | | |
+| the command line, `register_child`, `demo` and `exchange validate` have no test — §8 · 0.6.0 | ● | | |
+| the stylesheet holds rules no page uses (the GlyphSteer band, the proof grid, the section heads, the last call, `.btn-gold`, `.legacy`, `.bb`) and none for `checklist` and `cta-band`, which the home page uses — §9 · 0.6.0 | ● | | |
+
+## OPEN
+
+Phases: RAISED · PUT · RULED · CLEARED. Questions only the owner can answer.
+
+| question | RAISED | PUT | RULED | CLEARED |
+|---|:-:|:-:|:-:|:-:|
+| The two papers: kept in the folder as part of its program text (`DESIGN.md` §9) | ● | ● | ● | ● |
+| The roadmap files: ROADMAP.md, roadmap.json and the roadmap picture deleted, the site's data generated from the design (§9) | ● | ● | ● | ● |
+| At 1.0.0, does SkillTree's positional map reflect treeshell's zones — the folders the basis treeshell's nav reflects — or stand on its own (`design/the-versions.md` 1.0.0)? | ● | | | |

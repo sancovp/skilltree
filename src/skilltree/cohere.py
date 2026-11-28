@@ -9,11 +9,12 @@ missing inverse + the drift gate the rest of the system needs to *use itself*:
                      the canonical tree). Decoherence = the breadcrumbs/coords on
                      disk no longer match the tree's real shape. This is what a
                      cron runs: "you decohered X — look at the tree shape."
-  emit(root)      →  rewrite each node's coord + `cat`-breadcrumbs + index summary
+  emit(root)      →  rewrite each node's coord + Read-breadcrumbs + index summary
                      IN PLACE (no rmtree), so reality matches the engineered shape
                      again — and, for a bare forest, ROOT it (the forest→tree fix).
 
-The law (rule 01): a bare forest is the bug. `cohere` finds it; `emit` roots it.
+The law (no bare forest — every set of skills is rooted): `cohere` finds a bare forest;
+`emit` roots it.
 """
 from __future__ import annotations
 
@@ -24,6 +25,7 @@ import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .materialize import _front as _front_text, _read_scalar   # the one frontmatter writer, and its reader
 from .model import (PORTABLE_NOTE, SkillTree, TreeNode, assign_coords, compose_summary, crumb_path,
                     skill_name, tome_table)
 
@@ -53,7 +55,7 @@ def _front(skill_md: Path) -> dict:
         for line in text.split("---", 2)[1].splitlines():
             if ":" in line:
                 k, v = line.split(":", 1)
-                out[k.strip()] = v.strip()
+                out[k.strip()] = _read_scalar(v)
     return out
 
 
@@ -156,7 +158,7 @@ def _node_dir(root: Path, path: list[str]) -> Path:
 def cohere(root: str | Path) -> list[Finding]:
     """Decoherence report: how the on-disk tree has drifted from its engineered
     shape. With a `skilltree.json` it diffs reality against that canon; without one
-    the dir is a bare forest by definition (the rule-01 violation)."""
+    a dir whose skills have no single root is a bare forest (the no-bare-forest law)."""
     root = Path(root)
     findings: list[Finding] = []
     manifest = root / "skilltree.json"
@@ -166,7 +168,7 @@ def cohere(root: str | Path) -> list[Finding]:
         kids = live.root.children
         if live.root.description and "synthesized root" in live.root.description:
             findings.append(Finding("bare_forest", None, live.root.name,
-                f"no skilltree.json; {len(kids)} top skills with no root — run `emit --root` to tree-ify"))
+                f"no skilltree.json; {len(kids)} top skills with no root — run `emit --root-forest` to tree-ify"))
         if any(c.coord is None for c in live.nodes()):
             findings.append(Finding("uncoordinated", None, live.root.name,
                 "nodes have no coordinates (never materialized with coords)"))
@@ -259,8 +261,7 @@ def _rewrite_node_md(smd: Path, node: TreeNode, node_dir: Path, localize: bool =
         tail = ""
     if node.frameworks:                     # regenerate the tome table from the model rows
         tail += f"\n\n{tome_table(node)}"
-    out = f"---\nname: {sname}\ndescription: {desc}\n---\n\n{base}{tail}\n"
-    smd.write_text(out, encoding="utf-8")
+    smd.write_text(_front_text(sname, desc, f"{base}{tail}"), encoding="utf-8")
 
 
 def relink(root: str | Path, *, localize: bool = False) -> dict:
@@ -311,7 +312,7 @@ def emit(root: str | Path, *, root_forest: bool = False,
     a root, and **tree-ify it**: each flat leaf is MOVED WHOLESALE into its nested
     node-dir (all its files preserved — *not* a body-only re-render), so it stops
     auto-loading. Every move is JOURNALED to `.emit-journal.json` so `unemit` can
-    reverse it exactly (your cache-for-reversibility requirement).
+    reverse it exactly (a move is only lossless when it is recorded).
 
     Breadcrumbs are written PORTABLE (relative to each node's folder) unless `localize=True`,
     which writes them absolute for the place the tree is installed — the install-time step."""
@@ -464,11 +465,11 @@ def render_notifications(findings: list[Finding], *, root: str | Path) -> str:
     lines += [
         "", f"## To fix these ({len(errs)} error(s), {len(warns)} warning(s))",
         "",
-        f"The SkillTree under `{root}` has **decohered**: its `cat`-breadcrumbs / coordinates "
-        "no longer match the tree's real shape (rule 01 — a bare forest or stale wiring).",
+        f"The SkillTree under `{root}` has **decohered**: its breadcrumbs / coordinates "
+        "no longer match the tree's real shape (a bare forest, or stale wiring).",
         "",
         "**Run the `skilltree` skill** (the recohere flow). In short: `skilltree emit <root>` "
-        "re-coheres the tree in place (add `--root` to tree-ify a bare forest). This notice "
+        "re-coheres the tree in place (add `--root-forest` to tree-ify a bare forest). This notice "
         "clears itself on the next check.",
     ]
     return "\n".join(lines) + "\n"

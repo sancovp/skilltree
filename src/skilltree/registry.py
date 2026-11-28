@@ -1,4 +1,4 @@
-"""P5.2 — the marketplace as a git repo: registry.json + a contribution gate.
+"""The marketplace as a git repo: registry.json + a contribution gate.
 
 The registry is DATA (pointers), never code we run. A contribution is a PR that
 ADDS entries — and the gate enforces the locked policy:

@@ -1,85 +1,127 @@
 {
   "project": "skilltree",
   "tagline": "A navigable tree over flat skill dirs.",
-  "updated": "2026-06-18",
+  "updated": "2026-11-27",
   "phases": [
     {
-      "id": "v1",
-      "title": "Claude Code",
+      "id": "0.1.0",
+      "title": "the tree and its gate",
+      "status": "done",
+      "blurb": "materialize, validate, discover, cohere, emit, unemit, the watch and its notice, the command line",
+      "items": []
+    },
+    {
+      "id": "0.2.0",
+      "title": "one product",
+      "status": "done",
+      "blurb": "map and search folded in as commands, and the tree view",
+      "items": []
+    },
+    {
+      "id": "0.3.0",
+      "title": "the tome's bind operations",
+      "status": "done",
+      "blurb": "a volume node holding framework rows, fold, project, and the check that every row resolves",
+      "items": []
+    },
+    {
+      "id": "0.4.0",
+      "title": "trees that ship portable",
+      "status": "done",
+      "blurb": "relative breadcrumbs and manifest paths, localized only at install",
+      "items": []
+    },
+    {
+      "id": "0.4.1",
+      "title": "the install line names this package",
+      "status": "done",
+      "blurb": "",
+      "items": []
+    },
+    {
+      "id": "0.4.2",
+      "title": "the design and its face",
       "status": "in_progress",
-      "blurb": "The tree, on the one substrate whose load mechanic it exploits. Shipping.",
-      "items": [
-        "Read-breadcrumb tree (materialize) + traversability gate (validate)",
-        "Front half: discover \u2192 cohere \u2192 emit \u2192 unemit (lossless, journaled)",
-        "Decoherence watch \u2192 self-managed notification rule",
-        "tree / map / search subcommands (folded skillmap + foldersearch + skillsearch)",
-        "Auto-load mechanic verified against the runtime (not asserted)",
-        "62 tests \u00b7 CLI \u00b7 site + Dev Log \u00b7 the Flat-vs-Tree paper"
-      ]
+      "blurb": "every file of SkillTree explained in its design, the README written from that design, one roadmap, frontmatter every parser reads, search that finds a tree's skills and answers any query, and no hosted workflow",
+      "items": []
     },
     {
-      "id": "v2",
-      "title": "Cross-format adapters",
+      "id": "0.5.0",
+      "title": "the typed volume",
       "status": "planned",
-      "blurb": "Per-format adapters, NOT symlinks \u2014 the descent mechanic doesn't generalize.",
-      "items": [
-        "Verified: Codex resolves once at cwd; Gemini eager-loads the whole tree",
-        "Portable foundation: SKILL.md + .agents/skills + metadata progressive-disclosure",
-        "The index/breadcrumb skill (metadata-first routing) ports everywhere",
-        "Codex adapter: simulate descent (scope-flatten / relaunch-at-node)",
-        "Gemini adapter: gate the eager load (their unshipped issue #11488)"
-      ]
+      "blurb": "a volume holding skills, frameworks, AIOSes and apps, each kind bound by its own fold and checked by its own table",
+      "items": []
     },
     {
-      "id": "v3",
-      "title": "Chaining",
+      "id": "0.6.0",
+      "title": "the checks made true",
       "status": "planned",
-      "blurb": "Compose skills into validated chains over the tree. After cross-format.",
-      "items": [
-        "Sequence skills into a checkable chain",
-        "Chains compose (a chain can chain a chain)",
-        "Gate the chain's form, not its content"
-      ]
+      "blurb": "every gate exiting non-zero on a fault, portable rows by default, one rule of addressing, and a notice whose remedy fits the installation",
+      "items": []
+    },
+    {
+      "id": "0.7.0",
+      "title": "versioned skills",
+      "status": "planned",
+      "blurb": "a skill placed again keeps its history, and descent and search go to its newest version",
+      "items": []
+    },
+    {
+      "id": "0.8.0",
+      "title": "adapters for other coding agents",
+      "status": "planned",
+      "blurb": "the same tree walked under Codex and under Gemini, each by its own emulation of descent",
+      "items": []
+    },
+    {
+      "id": "1.0.0",
+      "title": "the positional map",
+      "status": "planned",
+      "blurb": "wherever the agent stands, it is shown the branches above it and around it, and skills placed by the graph that owns them are restored when missing",
+      "items": []
     }
   ],
   "changelog": [
     {
+      "version": "v0.4.2",
+      "date": "2026-11-27",
+      "changes": [
+        "the design and its face"
+      ]
+    },
+    {
       "version": "v0.4.1",
       "date": "2026-11-09",
       "changes": [
-        "**The install line names this package.** `pip install agent-skilltree`; the name `skilltree` on PyPI is another project's. The package and the plugin both read 0.4.1."
+        "the README's install line names our package"
       ]
     },
     {
       "version": "v0.4.0",
       "date": "2026-10-23",
       "changes": [
-        "**Trees ship portable.** Every breadcrumb names its child relative to the node's folder (the folder holding the SKILL.md's `.claude/`), and the manifest stores `skill_src` relative to itself, so a materialized tree carries no machine's path and validates wherever it is copied \u2014 with no step. `materialize`, `emit` and `exchange build` take `localize=True` (`--localize`) to write absolute paths for one machine; the new `relink` rewrites only the paths, either way; `project` localizes the tree it projects (a projected tree is read through a symlink, where only an absolute path resolves). `validate` accepts both forms. 80 tests (7 new, in `tests/test_portable.py`).",
-        "**Developed in one source home and published here.** This repository and PyPI `agent-skilltree` are the published output of SkillTree's source home; changes arrive as releases, each with a version and an entry here.",
-        "Frontmatter quotes YAML-unsafe scalars (#1), merged after 0.3.0 and not yet released.",
-        "The figure script writes beside itself instead of to a fixed folder; a test comment names the author by role."
+        "Trees ship portable: every breadcrumb names its child relative to the node's folder, and the manifest stores `skill_src` relative to itself, so a materialized tree carries no machine's path and validates wherever it is copied; `materialize`, `emit` and `exchange build` take `localize=True` (`--localize`) for absolute paths; the new `relink` rewrites only the paths; `project` localizes the tree it projects; `validate` accepts both forms; 7 new tests in `tests/test_portable.py`."
       ]
     },
     {
       "version": "v0.3.0",
       "date": "2026-07-09",
       "changes": [
-        "**The tome bind ops (SkillVolume/SkillTome).** A node can now HOLD frameworks: `TreeNode.frameworks`",
-        "Vocabulary: a branch holding frameworks is a **SkillVolume**; the overall corpus is a **SkillTome**"
+        "The tome bind operations: `TreeNode.frameworks` rows in the manifest, rendered as the generated `## Frameworks` table by both `materialize` and the in-place re-cohere; `fold` (idempotent, one row per framework, a single-node rewrite); `project` with `progressive` and `flat` policies and absolute or relative links (`link_tree` its thin wrapper); `validate`'s tome-table round trip; `skilltree fold [--relative]` and `skilltree project`; `--version` fixed; 70 tests."
       ]
     },
     {
       "version": "v0.2.0",
       "date": "2026-06-18",
       "changes": [
-        "**Folded the `skillmap` / `foldersearch` / `skillsearch` seedlings into skilltree as subcommands \u2014 one product.** `skilltree map <folder> [--write]` renders a flat folder into one coordinate-addressed `CLAUDE.md`, using skilltree's **own** coordinate code (`assign_coords`/`skill_name` from `model.py`; the vendored copy is gone). `skilltree search <folder> <query> [--scope <coord>]` is **one** FTS5/BM25 engine over any folder \u2014 coordinate-free on a plain folder, coordinate-subtree-scoped when the folder carries skilltree coordinates (`foldersearch` + `skillsearch` unified; the `--scope` flag is the only difference). Added the `tree` view command. The `<coord>-<name>` frontmatter and the Read-breadcrumb format are preserved (backward compatible). Suite grew 56 \u2192 **62 tests**."
+        "The `skillmap`, `foldersearch` and `skillsearch` seedlings folded in as `skilltree map` and `skilltree search`, on SkillTree's own coordinate code and one FTS5/BM25 engine; the `tree` command added; 62 tests. The `<coord>-<name>` frontmatter and the Read-breadcrumb format were kept, so every earlier tree still reads."
       ]
     },
     {
       "version": "v0.1.0",
       "date": "2026-06-18",
       "changes": [
-        "Initial release. The Read-breadcrumb tree (`materialize` + the traversability `validate` gate); the front half \u2014 `discover` (fs\u2192tree), `cohere` (drift report), `emit` (lossless, journaled tree-ify of a forest), `unemit` (exact undo); the decoherence `watch` writing a self-managed notification rule; the CLI; the site + Dev Log. The auto-load mechanic \u2014 Read-into-a-dir injects its layer, `cat` does not, nested doesn't load \u2014 was verified against the runtime, not asserted. 56 tests \u00b7 Python 3.11+ \u00b7 MIT."
+        "The first release: the Read-breadcrumb tree (`materialize` and the `validate` gate); `discover`, `cohere`, `emit` (lossless and journaled) and `unemit`; the decoherence `watch` writing a self-managed notice; the command line; the site and its Dev Log; the load mechanic verified against the runtime; 56 tests."
       ]
     }
   ]

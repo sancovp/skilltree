@@ -1,17 +1,22 @@
-"""SkillTree — a tree of skill dirs wired by links, with programmatic validation.
+"""SkillTree — a tree of skill dirs wired by Read-breadcrumbs, with programmatic validation.
 
-The substrate won't auto-traverse it (no nested-.claude auto-load), so the
-validator is the system. Nodes are skill dirs of any type (ac/cor/sc/skill);
-edges are symlinks; descending a level = redirecting the active skills root.
+The substrate won't auto-traverse it (a nested .claude never auto-loads), so the
+validator is the system. Nodes are skill dirs of any kind (ac/cor/sc/skill), each
+in its own folder's .claude/skills; an edge is a breadcrumb in the parent's SKILL.md,
+and descending a level is a Read of the child's SKILL.md, which loads its layer.
 """
 from __future__ import annotations
 
-# single source of truth = the installed dist (pyproject); can't drift from a literal again
+# the version is the installed distribution's; a source checkout that is not installed reads its pyproject.toml
 from importlib.metadata import PackageNotFoundError, version as _pkg_version
 try:
     __version__ = _pkg_version("agent-skilltree")
-except PackageNotFoundError:        # running from a source checkout that isn't pip-installed
-    __version__ = "0.3.0"
+except PackageNotFoundError:
+    import tomllib as _toml
+    from pathlib import Path as _Path
+    _pyproject = _Path(__file__).resolve().parents[2] / "pyproject.toml"
+    __version__ = (_toml.loads(_pyproject.read_text())["project"]["version"]
+                   if _pyproject.is_file() else "0+unknown")
 
 from .exchange import Exchange, Member, load_exchange
 from .exchange import build as build_exchange

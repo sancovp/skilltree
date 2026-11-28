@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="760" height="320" viewBox="0 0 760 320" xmlns="http://www.w3.org/2000/svg" role="img"
+     aria-label="Left: flat skill folders all loading at once (the melt). Right: a tree where only one layer is lit and you Read down to descend."
+     >
+  <style>
+    .ttl{font:700 13px ui-sans-serif,system-ui,sans-serif}
+    .cap{font:500 11px ui-sans-serif,system-ui,sans-serif;fill:#5e5e66}
+    .nlbl{font:600 11px ui-monospace,SFMono-Regular,Menlo,monospace;fill:#15151a}
+    .panel{fill:#ffffff;stroke:#ececea;stroke-width:1.5;rx:14}
+    .edge{stroke:#c4c4bf;stroke-width:1.6;fill:none}
+    /* FLAT — every box pulses together = everything active = melt */
+    .flat{fill:#fdeee9;stroke:#e0876b;stroke-width:1.4;rx:5;animation:melt 1.6s ease-in-out infinite}
+    @keyframes melt{0%,100%{opacity:.3}50%{opacity:1}}
+    .a1{animation-delay:0s}.a2{animation-delay:.18s}.a3{animation-delay:.42s}
+    .a4{animation-delay:.66s}.a5{animation-delay:.12s}.a6{animation-delay:.54s}
+    .a7{animation-delay:.30s}.a8{animation-delay:.72s}.a9{animation-delay:.6s}
+    /* TREE — the lit layer descends: root → child → grandchild, on a 5s loop */
+    .node{fill:#ffffff;stroke:#c4c4bf;stroke-width:1.5;rx:6}
+    .dim{opacity:.4}
+    .litA{animation:litA 5s ease-in-out infinite}
+    .litB{animation:litB 5s ease-in-out infinite}
+    .litC{animation:litC 5s ease-in-out infinite}
+    @keyframes litA{0%,18%{fill:#eef4ff;stroke:#3b6fd4;stroke-width:2.2}30%,100%{fill:#fff;stroke:#c4c4bf;stroke-width:1.5}}
+    @keyframes litB{0%,24%{fill:#fff;stroke:#c4c4bf}34%,52%{fill:#eef4ff;stroke:#3b6fd4;stroke-width:2.2}62%,100%{fill:#fff;stroke:#c4c4bf;stroke-width:1.5}}
+    @keyframes litC{0%,58%{fill:#fff;stroke:#c4c4bf}68%,88%{fill:#eef4ff;stroke:#3b6fd4;stroke-width:2.2}100%{fill:#fff;stroke:#c4c4bf}}
+    /* the "Read" pulse traveling down the active spine */
+    .pulse{fill:#3b6fd4}
+    .pR1{animation:p1 5s ease-in-out infinite}
+    .pR2{animation:p2 5s ease-in-out infinite}
+    @keyframes p1{0%,20%{opacity:0;transform:translateY(0)}24%{opacity:1}30%{opacity:1;transform:translateY(38px)}34%,100%{opacity:0}}
+    @keyframes p2{0%,52%{opacity:0;transform:translateY(0)}56%{opacity:1}62%{opacity:1;transform:translateY(36px)}66%,100%{opacity:0}}
+    .rdlbl{font:700 10px ui-sans-serif,system-ui,sans-serif;fill:#3b6fd4;opacity:0}
+    .rd1{animation:rd1 5s ease-in-out infinite}.rd2{animation:rd2 5s ease-in-out infinite}
+    @keyframes rd1{0%,20%{opacity:0}26%,30%{opacity:1}36%,100%{opacity:0}}
+    @keyframes rd2{0%,52%{opacity:0}58%,62%{opacity:1}68%,100%{opacity:0}}
+    @media (prefers-reduced-motion:reduce){*{animation:none!important}.litA{fill:#eef4ff;stroke:#3b6fd4}}
+  </style>
+
+  <!-- ── FLAT panel ── -->
+  <rect class="panel" x="16" y="16" width="330" height="270"/>
+  <text class="ttl" x="36" y="44" fill="#c2553a">FLAT</text>
+  <text class="cap" x="74" y="44">— one auto-load layer, no edges</text>
+  <g>
+    <rect class="flat a1" x="36"  y="64"  width="86" height="40"/>
+    <rect class="flat a2" x="138" y="64"  width="86" height="40"/>
+    <rect class="flat a3" x="240" y="64"  width="86" height="40"/>
+    <rect class="flat a4" x="36"  y="116" width="86" height="40"/>
+    <rect class="flat a5" x="138" y="116" width="86" height="40"/>
+    <rect class="flat a6" x="240" y="116" width="86" height="40"/>
+    <rect class="flat a7" x="36"  y="168" width="86" height="40"/>
+    <rect class="flat a8" x="138" y="168" width="86" height="40"/>
+    <rect class="flat a9" x="240" y="168" width="86" height="40"/>
+  </g>
+  <text class="cap" x="36" y="238">every skill loads at once →</text>
+  <text class="ttl" x="36" y="258" fill="#c2553a">the melt.</text>
+
+  <!-- ── divider ── -->
+  <path class="edge" d="M362 150 h36" marker-end="url(#arr)"/>
+  <text class="cap" x="360" y="142" font-weight="700">emit</text>
+
+  <!-- ── TREE panel ── -->
+  <rect class="panel" x="414" y="16" width="330" height="270"/>
+  <text class="ttl" x="434" y="44" fill="#3b6fd4">TREE</text>
+  <text class="cap" x="476" y="44">— load one layer, Read down</text>
+
+  <!-- edges -->
+  <path class="edge" d="M579 92 V112 H512 V132"/>
+  <path class="edge" d="M579 92 V112 H648 V132"/>
+  <path class="edge" d="M512 170 V190 H486 V210"/>
+  <path class="edge" d="M512 170 V190 H560 V210"/>
+
+  <!-- root (lit first) -->
+  <rect class="node litA" x="524" y="62" width="110" height="30"/>
+  <text class="nlbl" x="579" y="81" text-anchor="middle">0-root</text>
+  <!-- children: A lit second, B stays dim (hidden-until-entered) -->
+  <rect class="node litB" x="464" y="132" width="96" height="28"/>
+  <text class="nlbl" x="512" y="150" text-anchor="middle">0.1-A</text>
+  <g class="dim"><rect class="node" x="600" y="132" width="96" height="28"/>
+    <text class="nlbl" x="648" y="150" text-anchor="middle">0.2-B</text></g>
+  <!-- grandchildren: A1 lit third, A2 dim -->
+  <rect class="node litC" x="440" y="210" width="92" height="26"/>
+  <text class="nlbl" x="486" y="227" text-anchor="middle">A1</text>
+  <g class="dim"><rect class="node" x="544" y="210" width="92" height="26"/>
+    <text class="nlbl" x="590" y="227" text-anchor="middle">A2</text></g>
+
+  <!-- Read pulses + labels -->
+  <circle class="pulse pR1" cx="579" cy="100" r="4"/>
+  <text class="rdlbl rd1" x="600" y="118">Read ↓</text>
+  <circle class="pulse pR2" cx="512" cy="172" r="4"/>
+  <text class="rdlbl rd2" x="430" y="196">Read ↓</text>
+
+  <text class="cap" x="434" y="262">only the lit layer is in context · the rest stays hidden</text>
+
+  <defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+    <path d="M0 0 L10 5 L0 10 z" fill="#c4c4bf"/></marker></defs>
+</svg>

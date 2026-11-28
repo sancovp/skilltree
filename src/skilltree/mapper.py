@@ -1,6 +1,6 @@
 """skilltree map — render a flat folder into ONE coordinate-addressed CLAUDE.md.
 
-Folds the former `skillmap` seedling into skilltree as a module. It mirrors a folder's
+The map, a module of skilltree. It mirrors a folder's
 directory nesting as a tree, gives every node a hierarchical coordinate, and writes a single
 CLAUDE.md — a Folder Map + an addressable Index + branch summaries — so an agent can do
 *progressive disclosure* over a flat pile (open a branch, descend to the coordinate it needs)

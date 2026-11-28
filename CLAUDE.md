@@ -1,7 +1,24 @@
 # skilltree
 
 SkillTree (PyPI `agent-skilltree`, import `skilltree`): turns a flat folder of agent skills into a coordinate-addressed
-tree an agent walks one layer at a time, keeps it coherent (`discover` · `cohere` · `emit` · `validate` · `watch`), and
-binds frameworks into a SkillTome (`fold` · `project`). The substrate ChainCompiler and SkillTome build on. This
-folder is its source home; `sancovp/skilltree` and PyPI are its published output. The package's own documentation is
-`README.md`; the code is `src/skilltree/`, its tests `tests/`, its two papers `papers/`.
+tree an agent walks one layer at a time, keeps it coherent, and carries the bind operations a SkillTome is made with.
+The substrate ChainCompiler and SkillTome build on. This folder is its source home; `sancovp/skilltree` and PyPI are
+its published output, written by the publisher.
+
+Its canon: `DESIGN.md` (read it first; its READ ORDER names the page for each kind of work), its board
+`.claude/rules/skilltree_dev_states.md`, its history `CHANGELOG.md`, its notes beside this folder in
+`../skilltree_scratchpad.md` (this folder publishes, so no note is kept inside it).
+
+The starting skillchain of work with SkillTree is `skilltree` — the plugin's own skill, `skills/skilltree/SKILL.md`.
+Development starts from the `how-to-develop-a-project` skill, then the dev flow `.claude/rules/22-seq-release-skilltree.md`.
+
+| what is here | what it is |
+|---|---|
+| `DESIGN.md` · `design/` | the design: the README's text, one section per feature, every file line by line, every version |
+| `src/` · `src/skilltree/` | the source root, and in it the package: the library and the command line |
+| `tests/` | the suite, run with `pytest` from this folder |
+| `skills/skilltree/` | the plugin's skill |
+| `papers/` | the two papers and the first one's figure, kept as program text |
+| `site/` · `scripts/` | the static site and the script that builds its data from the design |
+| `assets/` | the README's header image |
+| `pyproject.toml` · `.claude-plugin/` · `LICENSE` · `README.md` | the build files, the plugin, the licence, the README the publisher writes |

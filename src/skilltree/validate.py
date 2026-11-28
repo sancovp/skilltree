@@ -1,4 +1,4 @@
-"""Validate a materialized SkillTree (the `cat`-breadcrumb tree).
+"""Validate a materialized SkillTree (the Read-breadcrumb tree).
 
 The auto-loader only loads the root and never follows the breadcrumbs, so nothing
 guarantees the tree is traversable — this validator is that guarantee. It checks

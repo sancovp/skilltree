@@ -33,7 +33,7 @@
       <a class="btn btn-primary" href="https://github.com/sancovp/skilltree" target="_blank" rel="noopener">★ Get it on GitHub</a>
       <a class="btn btn-ghost" href="#how">See how it works ↓</a>
     </div>
-    <p class="proof-line">56 tests passing · Python 3.11+ · lossless + reversible · verified against the runtime, not asserted</p>
+    <p class="proof-line">a test suite on every release · Python 3.11+ · lossless + reversible · verified against the runtime, not asserted</p>
   </header>
 
   <main>
@@ -261,9 +261,9 @@ skilltree unemit ~/.claude
       <p class="kicker">Roadmap <span id="updated" class="updated"></span></p>
       <h2 class="band-h">Where it's going.</h2>
       <p class="lede">
-        v1 ships on Claude Code — the one substrate whose load mechanic the tree exploits. v2 is
-        <b>per-format adapters</b> (not symlinks: the descent mechanic doesn't generalize — Codex resolves
-        once at cwd, Gemini eager-loads everything). v3 is chaining.
+        Every version below is a step of SkillTree's design, marked released or next. Claude Code comes
+        first, the one agent whose load mechanic the tree exploits; other agents get <b>adapters</b>, never
+        symlinks, because descent does not generalize — Codex reads once where it starts, Gemini loads everything.
       </p>
       <div id="roadmap" class="roadmap"></div>
     </section>

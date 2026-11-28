@@ -140,7 +140,7 @@ h2.legacy { font-size: 14px; text-transform: uppercase; letter-spacing: .12em; c
 footer { max-width: 1100px; margin: 0 auto; padding: 24px; color: var(--muted); font-size: 12px; border-top: 1px solid var(--border); }
 code { background: var(--panel2); padding: 1px 5px; border-radius: 5px; font-size: .9em; }
 
-/* ── The Hive Log (blog) ─────────────────────────────────────────── */
+/* ── The Dev Log (blog) ──────────────────────────────────────────── */
 .nav { margin: 0 0 10px; font-size: 13px; }
 .nav a { color: var(--accent); text-decoration: none; }
 .nav a:hover { text-decoration: underline; }

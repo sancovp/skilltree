@@ -1,0 +1,381 @@
+# SkillTree — DESIGN
+
+## READ ORDER
+
+This level is SkillTree: one design, no child design beneath it. SkillTree is the bottom of the skill stack —
+ChainCompiler is built on it, and SkillTome binds its tome with it — and each of those is its own project with its own
+design. The sections in capitals, from WHAT IT IS to ITS VERSIONS, are the text the publisher writes SkillTree's README
+from; the numbered sections after them are the design itself, one section per feature, each linking the page in
+`design/` that covers its files line by line.
+
+- for what SkillTree is, in brief → WHAT IT IS through ITS VERSIONS (the README's text)
+- for what SkillTree ends as and how it installs → §1
+- for the tree itself — coordinates, breadcrumbs, the manifest, the gate → §2 · `design/the-tree.md`
+- for keeping a tree coherent — discover, cohere, emit, unemit, relink, the notice → §3 · `design/coherence.md`
+- for surfacing a tree into a skills folder, and for volumes and the tome → §4 · `design/surfacing-and-the-tome.md`
+- for map and search → §5 · `design/navigation.md`
+- for many trees at once — exchanges, registries, federation, the reports queue → §6 ·
+  `design/exchange-and-marketplaces.md`
+- for the command line → §7 · `design/the-cli.md`
+- for what each test proves → §8 · `design/the-tests.md`
+- for the plugin skill, the papers, the site and the build files → §9 · `design/the-public-face.md`
+- for where SkillTree meets ChainCompiler, SkillTome, CartON and treeshell → §10
+- for every version, each a design of its own → §11 · `design/the-versions.md`
+- for releasing a version → the dev flow `.claude/rules/22-seq-release-skilltree.md`
+- for where anything stands → the board, `.claude/rules/skilltree_dev_states.md`; for the history →
+  `CHANGELOG.md`
+- PROGRAM TEXT: `skills/` · `papers/`
+- ARCHIVE AND PROGRAM FOLDERS: none
+
+## WHAT IT IS
+
+SkillTree turns a flat folder of agent skills into a tree that a model walks one layer at a time. Every skill gets an
+address (`0`, `0.1`, `0.1.1`), every branch tells the model what lies below it and how to go down into it, and a set
+of checks keeps the tree true as skills are added, moved or removed. It is a Python library and a command line,
+`skilltree`, published on PyPI as `agent-skilltree`, and it ships as a Claude Code plugin whose one skill teaches
+Claude to install and use it.
+
+## THE PROBLEM IT SOLVES
+
+Claude Code loads a skills folder one layer deep: every skill in `~/.claude/skills` or a project's `.claude/skills` is
+offered to the model at once, and a `.claude` folder nested inside another is never loaded. With ten skills that costs
+nothing. With a hundred, every skill's description is in front of the model on every turn, and choosing the right one
+gets worse as the pile grows, because the model has to work out, each time, how the skills relate — which is general
+and which is specific, which belongs under which — from a list that no longer says.
+
+Those relations are already there in the skills themselves; the flat folder throws them away. The platform ships the
+nodes and forbids the edge: no skill can cause a deeper skill to be loaded. SkillTree puts the edges back on the disk.
+A model then reads the top layer, chooses a branch, and reads into it, so what it holds at any moment grows with how
+deep it has gone, not with how many skills exist.
+
+## FIRST USE
+
+Point it at a skills folder, see what shape it is in, turn it into a tree, and undo it if you want:
+
+```bash
+skilltree cohere ~/my-project            # is it a tree, or a flat pile with no root?
+skilltree emit ~/my-project --root-forest --name my-project   # make it a tree, in place
+skilltree tree ~/my-project              # show the tree, every skill by its address
+skilltree search ~/my-project "deploy rollback" --scope 0.1   # search inside one branch
+skilltree unemit ~/my-project            # put everything back exactly as it was
+```
+
+From a clone of the repository, `pip install -e .` installs the same command.
+
+From Python:
+
+```python
+from skilltree import SkillTree, TreeNode, materialize, validate
+
+tree = SkillTree(TreeNode("root", "sc", children=[TreeNode("debug", "cor"), TreeNode("explain", "cor")]))
+materialize(tree, "out/", coords=True)    # write it to disk
+assert validate("out/") == []             # every branch can be walked
+```
+
+## ITS INTERFACE
+
+The command line, `skilltree <command>`:
+
+| command | what it does |
+|---|---|
+| `discover <root>` · `tree <root>` | read the tree that is actually on disk and print it, every skill by its address |
+| `cohere <root>` | report where the tree on disk has drifted from its recorded shape; exits 1 on any drift |
+| `emit <root> [--root-forest] [--name N] [--localize]` | rewrite addresses and breadcrumbs in place; `--root-forest` turns a flat folder into a tree, moving each skill whole and recording every move |
+| `unemit <root>` | undo the last tree-making `emit` exactly |
+| `relink <root> [--localize]` | rewrite only the breadcrumb paths: relative (what you ship) or absolute for this machine |
+| `build <manifest> <root> [--localize]` | write a tree from its manifest, then check it |
+| `validate <root>` | check that every node loads and every breadcrumb leads somewhere |
+| `map <folder> [--write]` | render any folder as one addressed index file |
+| `search <folder> <query> [--scope C] [--ext E] [--limit N]` | ranked search over any folder, optionally inside one branch |
+| `fold <dir> --into <node> --tree <root> [--relative]` | bind a framework into a volume of a tome |
+| `project <root> <target> [--policy progressive\|flat] [--link absolute\|relative] [--node N]` | surface a tree into a skills folder as links |
+| `notify <root> [--rules-dir D]` · `watch <root> [--interval S] [--once]` | write the tree's health into one notice file, once or on a timer |
+| `exchange build <manifest> <repo>` · `exchange validate <manifest> <repo>` | many trees in one repository under one master |
+| `report-missed` · `mark-problem` · `reports` | record a skill that was needed and missing, or one that should have been used, for whoever improves the tree |
+| `demo` | build a small tree, walk it, check it, break it, and show the check catching the break |
+
+The library, `import skilltree`: `SkillTree` and `TreeNode` (the model), `materialize` and `validate` (write and
+check), `discover`, `cohere`, `emit`, `unemit` and `watch` (coherence), `project`, `link_tree`, `build_forest` and
+`fold` (surfacing and the tome), `build_map`, `build_index` and `search` (navigation), `build_exchange`,
+`walk_federation`, `validate_registry`, `validate_contribution` and `promote` (many trees), and `report_missed`,
+`mark_problem`, `list_reports` and `resolve` (the reports queue).
+
+## HOW IT WORKS
+
+SkillTree uses the only three levers the platform leaves open. **Placement**: each node is a plain folder carrying its
+own one-skill `.claude/`, so the path is the coordinate. **The inert nested `.claude`**: only the top layer loads, so
+deeper nodes stay out of context until entered. **Breadcrumbs**: each node's `SKILL.md` ends with what lies below it
+and the instruction to Read into it. A coordinate stands in for a node's identity and a breadcrumb for an edge —
+emulations of what a graph would hold natively.
+
+So a tree is plain folders. The root's skill lives at `<root>/.claude/skills/0-<root>/SKILL.md`; each child is a
+folder beside that `.claude`, holding its own one-skill `.claude/skills/`, and only the root's skill is offered at
+first. The root's `SKILL.md` ends with two generated parts: an index summary, which names everything reachable below
+it so that a search for a deep skill still finds the branch that leads to it, and the breadcrumbs, one line per child
+of the form ``- 0.1-debug (cor): Read `debug/.claude/skills/0.1-debug/SKILL.md` ``.
+
+Descending is reading. When the model uses Claude Code's Read tool on a child's `SKILL.md`, Claude Code loads that
+folder's layer — its `CLAUDE.md`, its rules and its skills — and nothing below it; a folder outside the project loads
+nothing when read. A shell `cat` of the same file loads nothing either, so every breadcrumb says Read, never `cat`.
+
+The shape is recorded in a manifest, `skilltree.json`, beside the tree. Breadcrumbs and the manifest's paths are
+relative, so a tree names no machine and still works when copied; installing a tree writes them absolute for the place
+it is installed. Because the platform does nothing to keep such a structure intact, SkillTree keeps it itself:
+`validate` refuses a tree a model could not walk, `cohere` names every way the disk has drifted from the manifest,
+`emit` repairs it in place, and a watch writes the verdict into one notice file that every session reads, so a broken
+tree announces itself.
+
+## WHAT IT NEEDS
+
+Python 3.11 or later and the `click` package, which pip installs with it. Search uses SQLite's FTS5, which ships with
+Python. Reading an exchange manifest written in YAML needs PyYAML. Walking a tree by its breadcrumbs needs a coding
+agent whose file reader loads a folder's skills when it reads a file there — Claude Code does; other agents need the
+adapters of a later version.
+
+## ITS VERSIONS
+
+- **0.1.0** — the tree and its gate: materialize, validate, discover, cohere, emit, unemit, the watch and its notice, the command line.
+- **0.2.0** — one product: map and search folded in as commands, and the tree view.
+- **0.3.0** — the tome's bind operations: a volume node holding framework rows, fold, project, and the check that every row resolves.
+- **0.4.0** — trees that ship portable: relative breadcrumbs and manifest paths, localized only at install.
+- **0.4.1** — the install line names this package.
+- **0.4.2** — the design and its face: every file of SkillTree explained in its design, the README written from that design, one roadmap, frontmatter every parser reads, search that finds a tree's skills and answers any query, and no hosted workflow.
+- **0.5.0** — the typed volume: a volume holding skills, frameworks, AIOSes and apps, each kind bound by its own fold and checked by its own table.
+- **0.6.0** — the checks made true: every gate exiting non-zero on a fault, portable rows by default, one rule of addressing, and a notice whose remedy fits the installation.
+- **0.7.0** — versioned skills: a skill placed again keeps its history, and descent and search go to its newest version.
+- **0.8.0** — adapters for other coding agents: the same tree walked under Codex and under Gemini, each by its own emulation of descent.
+- **1.0.0** — the positional map: wherever the agent stands, it is shown the branches above it and around it, and skills placed by the graph that owns them are restored when missing.
+
+## §1 What SkillTree ends as, and how it installs
+
+SkillTree ends as a PROGRAM: the library and command line `agent-skilltree` (import name `skilltree`), on PyPI. It has
+two install shapes. **A package**, installed by pip, which ChainCompiler, SkillTome's binder and any author's own code
+import. **Skills**: the folder is also a Claude Code plugin (`.claude-plugin/plugin.json`) carrying one skill,
+`skills/skilltree/SKILL.md`, which teaches a Claude to install the package itself and to use it; the plugin is listed
+in the author's install list by the publisher.
+
+It is configurable: it names no person as its user and no machine. Every place it writes — the tree root, the folder
+the notice is written into, the reports file, a projection's target — is an argument; the defaults are Claude Code's
+own folders under the user's home (`~/.claude/rules`, `~/.claude/skill-reports.json`), never a path of one machine. An
+installation whose skills folder is itself a released, read-only thing (an AIOS kept as releases) is served by the same
+commands pointed at the release being made, and the notice's remedy line says so for that installation (§3, 0.6.0).
+
+Its home is `base/skilltree` in the canonical home; `sancovp/skilltree` and PyPI are its published output, written by
+the publisher, never edited by hand. A version is released by the dev flow `.claude/rules/22-seq-release-skilltree.md`.
+
+## §2 The tree — coordinates, breadcrumbs, the manifest, the gate
+
+**The model.** A tree is `SkillTree(root)`; every node is a `TreeNode` with a name (its folder's name), a kind (`ac`
+an attention chain, `cor` a chain of reasoning, `sc` a skill chain, `skill` a plain skill), an optional source skill
+whose body it carries, an optional description, a coordinate, its children, and, for a volume, its rows (§4).
+**Coordinates** are assigned in one pass, `assign_coords`: the root is `0`, child *i* of a node at `c` is `c.i`. With
+coordinates on, a node's skill identity — its skill folder's name and its frontmatter `name` — is `<coord>-<name>`,
+so the flat list of skills a platform shows is sorted into tree order and every node is reachable by its address;
+its tree folder keeps the plain name. Every rule of addressing — assigning a coordinate, writing an identity, finding a
+node, and reading an identity back into its coordinate and name — is the model's (`assign_coords`, `skill_name`,
+`find_node`, and the identity parser 0.6.0 moves into it), and every other module uses them. The `<coord>-<name>`
+identity and the breadcrumb line are a stable format: a tree written by any version is read by every later one.
+
+**The layout.** The root's folder is the tree's folder. A node with children writes its skill at
+`<node>/.claude/skills/<identity>/SKILL.md`, and each child is the folder `<node>/<child name>/`, beside the node's
+`.claude`. A leaf carries its source skill's body, or a stub naming its kind.
+
+**What a branch's skill says.** Its frontmatter `name` and `description` — the description prefixed with the
+coordinate, and, when none is given, the composed short summary (what it opens to). Then its own body. Then, generated
+last and always regenerated: `## Index summary` (its coordinate, kind, children and every reachable descendant — a
+template, no model call, so a query for any descendant matches the branch that leads to it), `## Descend — the next
+layer (N)` with the instruction to use the Read tool and one breadcrumb per child, and, for a volume, its tables (§4).
+A frontmatter value that bare YAML would misread — one opening with `[` because it carries a coordinate, one holding
+`: ` — is written as a quoted scalar, by every writer of a node, so every YAML parser reads every node.
+
+**Portable and localized.** A breadcrumb's path is relative to the node's folder (the folder that holds its
+`.claude`), and the descend instruction says so; the manifest stores each `skill_src` relative to itself, and loading
+resolves it back. So a committed or published tree names no machine and validates wherever it is copied. A tree read
+through a symlink — one that is installed or projected — needs absolute paths, which `localize` writes; `relink`
+switches between the two forms without touching anything else.
+
+**The gate.** `validate` refuses a tree a model could not walk: a node with no `SKILL.md`, one without `name` and
+`description` frontmatter (it would never load), a branch missing a breadcrumb for a child, a breadcrumb that leads to
+no file, and two siblings with one name (their folders collide); it warns on an unknown kind and on a breadcrumb to
+something that is not a declared child. With no manifest it refuses outright. An empty list of errors is the only pass.
+
+The files, line by line, and the stages this part moves through: `design/the-tree.md`.
+
+## §3 Coherence — discover, cohere, emit, unemit, relink, the notice
+
+A structure the platform does not maintain decays back into the flat pile it replaced, so SkillTree carries its own
+maintenance: **one law — no bare forest. Every set of skills is rooted: a folder of skills with no single root is a
+tree owed its root, never a valid shape.**
+
+- **`discover`** reads the folders on disk alone, with no manifest, and rebuilds the tree that is there. A node owns a
+  subtree only where there is real nesting or a lone skill; a pile of many skills with no nesting is a flat forest even
+  when some of them carry leftover coordinates, and `discover` wraps a forest in a synthesized root, so its answer is
+  always a tree.
+- **`cohere`** compares that reality with the manifest. With no manifest, a folder whose skills have no single root —
+  two or more, or none — is a bare forest, and one holding a lone skill is a tree of one; either is said to be
+  uncoordinated when its skills carry no coordinates. With one, it names each drift: a node missing, a node present
+  under another coordinate, a branch whose breadcrumbs name children it does not have or lack ones it has, a stray
+  skill sitting in a node's own skills folder, and a node on disk the manifest does not hold. An empty list is
+  coherence.
+- **`emit`** makes the disk match the manifest again, in place and without destroying anything: it reassigns
+  coordinates and rewrites each node's generated tail and frontmatter, keeping the hand-written body. Given a bare
+  forest and asked to root it, it synthesizes a root and moves each skill folder whole — every file in it — into its
+  node's folder; a skill that is a symlink is copied from what it points at and the link removed, so its new home is
+  writable. Every move, copy and creation is written to `.emit-journal.json`.
+- **`unemit`** replays that journal backwards: each folder moved back, its original `SKILL.md` restored, each link
+  made again exactly as it was, the synthesized root and manifest removed, the emptied folders pruned. The round trip
+  is byte for byte.
+- **`relink`** rewrites only breadcrumb paths, portable or localized (§2).
+- **The notice.** `write_notifications` runs `cohere` and writes its verdict into one rule file, `00-system-
+  notifications.md`, in the rules folder it is given: each finding with its severity (a bare forest, a missing node
+  and a coordinate drift are errors; the rest warnings), then how to fix them; or a line saying the tree is nominal. It
+  rewrites the file only when its content changes. `watch` does this on a timer. Both only read the tree; repairing it
+  is always an agent's act, because `emit` moves real skills. **The remedy the notice gives fits the installation:** in
+  place, `skilltree emit <root>`; where the skills folder is a read-only release, the same commands run on the release
+  being made, which reaches sessions when it is promoted.
+
+The files, line by line: `design/coherence.md`.
+
+## §4 Surfacing and the tome — project, forests, fold, volumes
+
+**Projecting.** One operation, `project`, puts a tree in front of a platform by symlinks, never copies, so the tree
+stays the only source and edits reach every place it is seen. *Progressive*: the root and its first-layer branches are
+linked into the target skills folder; everything deeper stays behind breadcrumbs. *Flat*: a volume node's held rows
+and the volume itself are linked in as top-level skills, so every framework it holds is found by the platform
+directly. A link is absolute, or relative so the pair can move together. Projecting is an install, so it first
+localizes the tree's breadcrumbs. Re-running it replaces the same links; it never links a folder onto itself, and never
+links a volume into its own folder. `link_tree` is the progressive projection under its older name. `build_forest`
+writes one forest root whose breadcrumbs lead to several trees' roots and links it to the top; `list_links` and
+`unlink` show and remove links, never a real folder.
+
+**The volume and the tome.** A **SkillVolume** is a node of a tree that holds rows; a **SkillTome** is a tree whose
+branches are volumes — one author's whole book of capabilities (SkillTome's own design states the tome and the orders
+above it; SkillTree carries the bind operations it is made with). A volume's rows live in the manifest, which is their
+only source; each node's tables are generated from them by every writer of the node, so a re-cohere regenerates a
+table and never wipes it. **`fold`** is the bind operator, the only writer of a row: it registers one framework's skill
+folder as a row of a named volume (name, what it is for, where its skill lives), upserting by name, then rewrites only
+that node's `SKILL.md`. A row's path is stored relative to the volume's own skill folder by default, so a committed tome
+validates and projects from any checkout; an absolute row is the explicit choice. `validate` checks the round trip:
+every row is in the node's table and resolves, and a table row the manifest does not hold is warned on.
+
+The table is `## Frameworks`, three columns — the framework, what it is for, and the framework's skill as
+`name (path)` — the shape every reader of a tome table parses. From 0.5.0 a volume holds four kinds of row — skills,
+frameworks, AIOSes and apps — each kind in its own table, written by its own fold (`fold_skill`, `fold` for a chapter,
+`fold_aios`, `fold_app`), the row shapes its callers already use (`design/the-versions.md`).
+
+The files, line by line: `design/surfacing-and-the-tome.md`.
+
+## §5 Navigation — map and search
+
+**`map`** renders any folder — a skills folder or a folder of anything — as one `CLAUDE.md`: a folder map drawn as a
+tree with every node's coordinate and description, an index table addressing every node (`<coord>-<name>`, what it
+does, its path), and each branch's summary. It uses the tree's own coordinate code, so a map's addresses are the
+addresses a materialized tree would give. It writes only into a folder it is pointed at, and is never pointed at a
+folder of skills a platform loads, where a `CLAUDE.md` would seat an instruction file the folder's owner did not write.
+
+**`search`** is one engine for every folder: SQLite FTS5 ranked by BM25, over every `SKILL.md` of a tree, or over every
+text file of any folder, hidden files and folders skipped below the folder searched (never because the folder itself
+sits inside a hidden one). The command line searches a folder's skills when it holds any `SKILL.md`, and its text
+files otherwise, or the extensions `--ext` names. Each hit carries its coordinate when its name carries one, so `--scope 0.1` restricts the
+ranking to `0.1` and everything beneath it — the coordinate is the address and the search scope at once. A query's
+words are passed to FTS5 as quoted terms, so any query — one with quotes, an operator word, or no word at all — is
+answered and never raises. A skill's `glyphs:` frontmatter, rendered through a GlyphSteer vocabulary when one is given,
+is a facet the search can filter by; `newest_only` returns the newest version of each skill (§11, 0.7.0). A
+description written as a quoted YAML scalar is read back as its text, and one whose escapes only YAML reads as the
+text inside its quotes — never an error. A dense,
+meaning-based layer joins only when misses that BM25 cannot catch are recorded.
+
+The files, line by line: `design/navigation.md`.
+
+## §6 Many trees — exchanges, registries, federation, the reports queue
+
+**An exchange** is several trees in one repository under one master: a manifest (JSON, or YAML when PyYAML is
+installed) names the members and the master; `build` writes each member under `trees/<name>/` and a master skill whose
+breadcrumbs lead to each member's root, plus `exchange.lock.json`; `validate` checks every member as a tree and every
+breadcrumb of the master, and the command exits non-zero on any error.
+
+**The registry** is a marketplace kept as a git repository: `registry.json` lists entries (a skill, a tree, an
+exchange, a tool server, or a child registry), each pointing at a repository, each carrying its trust (`unverified`,
+`verified`, `featured`) and its provenance. A contribution is a pull request, and `validate_contribution` is its gate: a
+new entry lands `unverified` with provenance; nothing may change another entry's trust, remove an entry, or rename or
+re-parent the registry. `promote` is the maintainer's separate act that raises trust; `search` reads it with a trust
+floor. **Federation**: an entry of kind `registry` points at a child registry, so marketplaces form a tree;
+`walk_federation` resolves it through a resolver you give (a local map in tests, a fetch in use), guards against
+cycles, and marks a child it cannot resolve; `validate_federation` checks every child's schema and that its parent
+names its parent. The registry is the one registry module: the local publish list of 0.1.0 (`marketplace.py`) folds
+into it in 0.6.0, its notify hook becoming the registry's.
+
+**The reports queue** is the observe-then-improve half: an agent or a person records a skill that was needed and did
+not exist (`report-missed`), or one that should have been used and was not (`mark-problem`), into a JSON file; whoever
+improves the tree reads the open ones and closes each with what was done (`resolve`).
+
+The files, line by line: `design/exchange-and-marketplaces.md`.
+
+## §7 The command line
+
+`skilltree` is one click group over the whole library, each command a thin door to one operation (the table in ITS
+INTERFACE). A command that checks something exits 1 when it finds a fault — `cohere`, `validate`, `build`, `notify`,
+`exchange validate` — so it can stand in a script or a scheduled check. Reading commands print; writing commands say
+what they wrote. `--version` reads the installed distribution's version.
+
+The file, line by line: `design/the-cli.md`.
+
+## §8 The proofs — the tests
+
+Every behaviour above is proven by running it on a real temporary filesystem and reading what changed: a tree is
+written, broken, repaired and walked, and the filesystem is the oracle. The suite runs with `pytest` from the folder,
+in the release flow before every hand-off — no hosted runner runs it, and the folder carries no GitHub workflow; one
+test file needs the optional GlyphSteer package and is skipped without it. The emit-then-unemit round trip is
+proven byte for byte, with extra files and a symlinked skill in the forest.
+
+What each test proves, and of which file: `design/the-tests.md`.
+
+## §9 The public face — the plugin skill, the papers, the site, the build files
+
+- **The plugin's skill**, `skills/skilltree/SKILL.md`, is the program text an agent reads: what SkillTree is, how to
+  install it with no step for the person, every command, the one law of descent (Read, never `cat`), and the
+  lowest-cost first run.
+- **The papers**, `papers/flat-vs-tree.md` ("Flat versus Tree: Why Agent Skills Need a Graph" — why, and the substrate
+  correction) and `papers/skilltree-paper.md` ("Coordinate-Addressed Skill Trees: Progressive Disclosure on a Flat
+  Filesystem" — the construction: coordinates, breadcrumbs, retrieval and coherence), are published
+  works of the author, kept in the repository as part of its program text. They are fixed works, not rewritten as the
+  code moves; where they differ from this design, this design holds. The figure of the first paper is made by
+  `papers/figures/figure1_crossover.py`, which writes its SVG and PNG beside itself.
+- **The site**, `site/`, is a static page under the tagline "A navigable tree over flat skill dirs.": the home page
+  (what SkillTree is, how it works, the runtime facts it rests on, its roadmap and changelog) and the Dev Log, a series
+  of posts on how it was built. Every line it writes about versions comes from the design's. Its data file
+  `site/data.json` is generated by `scripts/update_site.py` from this design's ITS VERSIONS, the board's THE VERSIONS
+  and `CHANGELOG.md`, so the site, the README and the design never disagree.
+- **The build files**: `pyproject.toml` (the package, its one dependency, its command), `.claude-plugin/plugin.json`
+  (the plugin, at the same version), `.gitignore`, `LICENSE` (MIT), and the README, which the publisher writes from
+  this design. No GitHub workflow: what SkillTree runs, it runs on our own machine, through the release flow.
+- **The header image**, `assets/header.svg`, the flat pile beside the walked tree, heads the README.
+
+The files, line by line: `design/the-public-face.md`.
+
+## §10 Where SkillTree meets its neighbours
+
+- **ChainCompiler** makes the units — skills, skill chains, agents in folders — and arranges them as SkillTree trees:
+  its agent tier writes, checks and searches them (`chainaios`), its self-interpreter walks and serves them (`si`), and
+  its chapter rung's `skill2framework.fold_into_tome` hands the bind to SkillTree's `fold`; its design names SkillTree
+  for its exchanges and its marketplaces' federation too. SkillTree imports nothing of ChainCompiler. Composing skills
+  into chains is ChainCompiler's skill chain; SkillTree arranges chains as it arranges any skill.
+- **The tome's binders.** scalable-publishing's `bind-sancovp-tome-v0.py` binds one author's tome with `materialize`,
+  `fold` and `validate`; its `manualcore/publish_tome.py` folds a chapter and its minted skill with `fold` and
+  `fold_skill`; CartON's substrate projector folds skills with `fold_skill`; paia-builder's tome specs copy the typed
+  volume's row shapes. `fold_skill` and the typed rows are 0.5.0's.
+- **SkillTome** binds an author's tome with SkillTree's volume and `fold`, and states everything above the volume —
+  the tome as a book, the SkillWizard, the World, TomeNet. SkillTree's part is the arrangement and the bind; the
+  portable fold default is SkillTome's requirement of it.
+- **CartON and treeshell** are the second system over the first: SkillTree is the filesystem layer an agent's
+  context is loaded from — a node is entered by a Read, which Claude Code injects whole — and CartON's state machines
+  and treeshell's navigation decide which Reads to offer next, so a gated flow is a sequence of Reads over a SkillTree.
+  SkillTree gates nothing itself; a gate over descent lives in the system above it.
+- **Where skills are kept.** Where an installation keeps every skill in one store and places it into projects, the
+  places are SkillTree projections, and SkillTree restores a projection that has gone missing (1.0.0).
+
+## §11 The versions
+
+Each version is the highest version of this design reachable at its time, written as a design of its own: what
+SkillTree is at its end, what changes in which files, and what proves it. The released versions are the record of how
+the design was reached; the next ones are the way on. Every version, each complete: `design/the-versions.md`.

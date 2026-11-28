@@ -1,4 +1,4 @@
-"""SkillTree tests: the `cat`-breadcrumb nested tree, and its failure modes."""
+"""SkillTree tests: the Read-breadcrumb nested tree, and its failure modes."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -25,11 +25,11 @@ def test_materialize_nested_dirs_and_valid(tmp_path: Path):
     assert node_skill_md(root / "a" / "a1", "a1").is_file()
 
 
-def test_root_body_has_cat_breadcrumbs_for_each_child(tmp_path: Path):
+def test_root_body_has_read_breadcrumbs_for_each_child(tmp_path: Path):
     root = tmp_path / "cc_tree_test"
     materialize(_tree(), root)
     body = node_skill_md(root, "cc-skill-tree").read_text()
-    assert "cat" in body
+    assert "Read tool" in body
     # portable by default: each child's path relative to this node's folder, no machine path
     assert "Read `a/.claude/skills/a/SKILL.md`" in body
     assert "Read `b/.claude/skills/b/SKILL.md`" in body
@@ -65,6 +65,22 @@ def test_leaf_carries_actual_skill_content(tmp_path: Path):
     materialize(tree, root)
     assert is_valid(root)
     assert "DO THE REAL THING." in node_skill_md(root / "leaf", "leaf").read_text()
+
+
+def test_version_is_the_build_files():
+    # both build files state one version, and the package reports a version
+    import json, tomllib
+    import skilltree
+    here = Path(__file__).resolve().parent.parent
+    pyproject = tomllib.loads((here / "pyproject.toml").read_text())["project"]["version"]
+    plugin = json.loads((here / ".claude-plugin" / "plugin.json").read_text())["version"]
+    assert pyproject == plugin and skilltree.__version__
+
+
+def test_the_folder_carries_no_github_workflow():
+    # the suite runs in the release flow before every hand-off; no hosted runner runs anything of ours
+    here = Path(__file__).resolve().parent.parent
+    assert not list((here / ".github").glob("**/*.y*ml"))
 
 
 def test_json_round_trip_reorganizes_tree(tmp_path: Path):

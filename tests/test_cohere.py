@@ -3,7 +3,7 @@
 These don't assert against a hand-built fixture's expected string — they TRIGGER
 the real operations on a real temp filesystem and OBSERVE the state-change (the
 tree that appears, the findings the gate emits, the flat dirs that vanish). The
-filesystem is the oracle. (Frozen 2026-06-18 after the live run that built them.)
+filesystem is the oracle. (Frozen after the live run that built them.)
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ def _flat_forest(d: Path, names) -> Path:
 
 
 def test_bare_forest_is_flagged_then_rooted(tmp_path):
-    """A flat .claude/skills (no root, no coords) is the rule-01 violation; emit
+    """A flat .claude/skills (no root, no coords) breaks the no-bare-forest law; emit
     --root-forest relocates the leaves into a nested tree and it goes coherent."""
     d = _flat_forest(tmp_path, ["alpha", "beta", "gamma"])
 
@@ -91,7 +91,7 @@ def test_emit_in_place_refreshes_breadcrumbs(tmp_path):
 
 
 def test_mixed_coord_flat_forest_is_still_a_bare_forest(tmp_path):
-    """REGRESSION (found on the real ~/.claude, 2026-06-18): a flat forest where a
+    """REGRESSION (found on a real, lived-in ~/.claude): a flat forest where a
     FEW leaves carry leftover coord prefixes must still report `bare_forest` — a
     coord-named leaf in a flat pile is NOT a root. (The sandboxes were cleanly flat
     or cleanly coordinated; the real dir was mixed, and the mix returned a false
@@ -107,7 +107,7 @@ def test_mixed_coord_flat_forest_is_still_a_bare_forest(tmp_path):
 def test_emit_is_lossless_and_reversible(tmp_path):
     """emit moves the WHOLE skill dir (baggage preserved, unlike the old body-only
     re-render) and journals it; unemit replays the journal backwards for an exact
-    round-trip. (the author's 'if we move it we have to cache what happened' requirement.)"""
+    round-trip. (A move is only lossless when what happened is recorded.)"""
     d = tmp_path / "proj"
     cs = d / ".claude" / "skills"
     (cs / "alpha").mkdir(parents=True)
@@ -135,7 +135,7 @@ def test_emit_is_lossless_and_reversible(tmp_path):
 
 
 def test_emit_handles_symlinked_skills(tmp_path):
-    """REGRESSION (found dogfooding the real dev forest, 2026-06-18): 4 of 8 dev
+    """REGRESSION (found dogfooding a real dev forest): 4 of 8 dev
     skills are SYMLINKS (installed skills point at package sources). The naive move
     broke (relocate the link → relative target breaks → mkdir over a dead link).
     Fix: de-symlink — copy the resolved content into the node-dir, journal the link,
@@ -171,7 +171,7 @@ def test_emit_handles_symlinked_skills(tmp_path):
 
 
 def test_breadcrumbs_instruct_the_read_tool_not_cat(tmp_path):
-    """REGRESSION (verified 2026-06-18): only the Read TOOL injects a dir's layer; a
+    """REGRESSION (observed in the runtime): only the Read TOOL injects a dir's layer; a
     Bash `cat` loads nothing. So the generated descend breadcrumbs must say Read,
     never `cat <path>` — else descent silently fails."""
     cs = tmp_path / "proj" / ".claude" / "skills"
@@ -185,3 +185,18 @@ def test_breadcrumbs_instruct_the_read_tool_not_cat(tmp_path):
     assert "Read `" in root_md                    # the breadcrumb verb is Read…
     assert "`cat " not in root_md                 # …never a literal `cat <path>`
     assert "Read tool" in root_md                 # and it says so explicitly
+
+
+def test_emit_reads_a_quoted_description_back_and_quotes_it_once(tmp_path):
+    """A forest whose skills already carry quoted descriptions is rooted with each description read back as its
+    text, then written quoted once — never quoted again around its own quotes."""
+    import json
+    cs = tmp_path / "proj" / ".claude" / "skills"
+    for n in ("a", "b"):
+        (cs / n).mkdir(parents=True)
+        (cs / n / "SKILL.md").write_text(f'---\nname: {n}\ndescription: "the {n}: skill"\n---\nbody\n')
+    emit(tmp_path / "proj", root_forest=True, forest_name="proj")
+    for n, c in (("a", "0.1"), ("b", "0.2")):
+        md = tmp_path / "proj" / n / ".claude" / "skills" / f"{c}-{n}" / "SKILL.md"
+        line = next(l for l in md.read_text().splitlines() if l.startswith("description: "))
+        assert json.loads(line[len("description: "):]) == f"[{c}] the {n}: skill", line

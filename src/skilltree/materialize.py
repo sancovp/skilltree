@@ -1,11 +1,11 @@
-"""Materialize a SkillTree as nested dirs wired by `cat`-breadcrumbs.
+"""Materialize a SkillTree as nested dirs wired by Read-breadcrumbs.
 
 The auto-loader only ever loads the ROOT (it won't descend a nested `.claude`).
-So each node's SKILL.md body carries the `cat` commands that tell you how to read
-its children — the breadcrumb links. The tree is nested dirs; traversal is manual
-`cat` following the breadcrumbs. Layout for a node N with children C1..Ck:
+So each node's SKILL.md body carries the breadcrumbs that tell you which child to
+Read — the Read tool loads that child's layer. The tree is nested dirs; traversal is
+a Read along the breadcrumbs. Layout for a node N with children C1..Ck:
 
-    <N_dir>/.claude/skills/<N>/SKILL.md          # N's skill + `cat` links to each child
+    <N_dir>/.claude/skills/<N>/SKILL.md          # N's skill + a Read breadcrumb to each child
     <N_dir>/<C1>/.claude/skills/<C1>/SKILL.md     # child dir is a SIBLING of N's .claude
     <N_dir>/<C2>/...
 
@@ -24,7 +24,7 @@ from .model import (PORTABLE_NOTE, SkillTree, TreeNode, assign_coords, compose_s
 # A breadcrumb line is parseable by validate.py: `- <name> (<kind>): Read `<path>`` — the path
 # portable (relative to the node's folder) or localized (absolute); see model.crumb_path.
 # The verb is **Read** (the Read tool), NOT `cat`: only the Read tool injects a dir's
-# .claude layer — a Bash `cat` reads the bytes but loads nothing (verified 2026-06-18).
+# .claude layer — a Bash `cat` reads the bytes but loads nothing (observed in the runtime).
 _CRUMB = "- {name} ({kind}): Read `{path}`"
 
 
@@ -40,6 +40,22 @@ def _yaml_scalar(v: str) -> str:
     import json as _json
     if re.match(r"[\[\{&*!|>%@`'\"]", v) or ": " in v or v.startswith("- "):
         return _json.dumps(v)
+    return v
+
+
+def _read_scalar(v: str) -> str:
+    """The inverse of `_yaml_scalar` for a frontmatter value read back: a double-quoted scalar as its text — through
+    JSON, whose escapes `_yaml_scalar` writes, and as the text between the quotes when the value holds an escape only
+    YAML has (another author's `C:\\Users`) — a single-quoted one with its doubled quotes undone, anything else as it is."""
+    import json as _json
+    v = v.strip()
+    if len(v) >= 2 and v[0] == v[-1] == '"':
+        try:
+            return _json.loads(v)
+        except ValueError:
+            return v[1:-1]
+    if len(v) >= 2 and v[0] == v[-1] == "'":
+        return v[1:-1].replace("''", "'")
     return v
 
 

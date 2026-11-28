@@ -1,0 +1,79 @@
+# 21 — THE ARCHITECTURE MAP (SkillTree, drawn from its DESIGN.md)
+
+<docsys kind="arch-map" role="instance"/>
+
+TRIGGER:[SkillTree's `DESIGN.md` gains, loses or moves a part (⇒ redraw this map the same commit) · a new dev flow in
+this folder (⇒ place it on the box it runs through) · reasoning about which module depends on which]
+DO:[read each box as a section of `DESIGN.md`, its `§` number on it · arrows point from the caller to what it uses ·
+end each outside system at its seam]
+NOT:[draw a box the design does not name · mark on the map what is built (the board says it)]
+
+## THE STACK
+
+```mermaid
+flowchart TB
+  classDef surface fill:#ede7f6,stroke:#4527a0;
+  classDef ops fill:#e3f2fd,stroke:#1565c0;
+  classDef core fill:#e8f5e9,stroke:#2e7d32;
+  classDef face fill:#fff3e0,stroke:#e65100;
+  classDef dep fill:#fff8e1,stroke:#ff8f00,stroke-dasharray:4 3;
+
+  subgraph SURFACE["SURFACE — how a person or an agent reaches it"]
+    CLI["cli.py — the `skilltree` command line · §7"]:::surface
+    SKILL["skills/skilltree — the plugin's skill, an agent's door · §9"]:::surface
+    API["__init__.py — the library's names · §2"]:::surface
+  end
+
+  subgraph OPS["OPERATIONS"]
+    COH["cohere.py — discover · cohere · emit · unemit · relink · the notice · §3"]:::ops
+    FOREST["forest.py — project · link_tree · build_forest · §4"]:::ops
+    TOME["tome.py — fold, the bind operator · §4"]:::ops
+    NAV["mapper.py · search.py — map and search · §5"]:::ops
+    MANY["exchange.py · registry.py · federation.py · marketplace.py · reports.py — many trees · §6"]:::ops
+  end
+
+  subgraph CORE["THE TREE"]
+    MAT["materialize.py — write a tree · §2"]:::core
+    VAL["validate.py — the gate · §2"]:::core
+    MODEL["model.py — TreeNode · SkillTree · coordinates · tome tables · §2"]:::core
+  end
+
+  subgraph FACE["THE PUBLIC FACE · §9"]
+    SITE["site/ · scripts/update_site.py — the page; its data read from DESIGN.md, the board and CHANGELOG.md, no import of the library"]:::face
+    PAPERS["papers/ — the two papers and the figure"]:::face
+  end
+
+  subgraph DEPS["OUTSIDE — their internals are not ours"]
+    CLICK["click · SEAM: the command group"]:::dep
+    FTS["SQLite FTS5 · SEAM: build_index / search"]:::dep
+    YAML["PyYAML, optional · SEAM: load_exchange"]:::dep
+    CC["Claude Code · SEAM: the Read tool loads a folder's layer"]:::dep
+    UP["ChainCompiler · the tome's binders · CartON's projector · paia-builder · SEAM: they import skilltree · §10"]:::dep
+  end
+
+  CLI --> COH & FOREST & TOME & NAV & MANY & MAT & VAL
+  CLI --> CLICK
+  SKILL --> CLI
+  API --> COH & FOREST & TOME & NAV & MANY & MAT & VAL
+  COH --> MODEL
+  COH -->|"the one frontmatter writer"| MAT
+  FOREST --> MODEL
+  FOREST --> COH
+  FOREST --> MAT
+  TOME --> MODEL
+  TOME --> COH
+  NAV --> MODEL
+  NAV --> FTS
+  MANY --> MAT & VAL & MODEL
+  MANY --> YAML
+  MAT --> MODEL
+  VAL --> MODEL
+  MAT -.->|"writes the breadcrumbs it walks"| CC
+  UP --> API
+```
+
+## THE DEV FLOWS IN THIS FOLDER
+
+| dev flow | the box it runs through |
+|---|---|
+| `22-seq-release-skilltree.md` — one version of the design, built, checked, handed off and published | every box: a version touches the code, the face and the build files together |

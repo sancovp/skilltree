@@ -1,4 +1,4 @@
-"""The feedback store — the observe→improve half of the Skill OS.
+"""The feedback store — the observe→improve half of keeping a skill tree.
 
 Reports accumulate the gaps and problems found *in use*, so an improver can act
 on them later. Two report kinds to start:
@@ -8,7 +8,7 @@ on them later. Two report kinds to start:
   - `expected_not_used` — a skill SHOULD have fired for a task but didn't
                           ("expected xyz but the skill wasn't used").
 
-`report-missed-skill` (the shipped skill) calls `report_missed` via the CLI. An
+An agent files a report through the CLI (`skilltree report-missed`). An
 improver agent reads the open reports, then creates/improves skills and calls
 `resolve` to close them.
 """

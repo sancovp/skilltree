@@ -1,4 +1,4 @@
-"""P5.2 tests: registry schema, the contribution gate, gated promotion."""
+"""Registry tests: registry schema, the contribution gate, gated promotion."""
 from __future__ import annotations
 
 import json

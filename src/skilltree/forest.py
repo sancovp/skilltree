@@ -3,7 +3,7 @@
 The top-level user `.claude/skills` is scanned in every session, but the scan is
 non-recursive WITHIN a `.claude/skills` (a skill can't contain auto-loadable
 sub-skills). So to surface a tree from the top you SYMLINK its entry skill dirs
-into `~/.claude/skills`, and the `cat`-breadcrumbs carry you down from there.
+into `~/.claude/skills`, and the Read-breadcrumbs carry you down from there.
 
 ONE projector, two policies (`project`):
   - **progressive** → symlink the root (and its first-layer branches) up; deeper
@@ -11,8 +11,8 @@ ONE projector, two policies (`project`):
     the thin compatibility wrapper.
   - **flat** → project a volume node's tome-table rows (its held frameworks) +
     the holder node itself as top-level skill dirs, so agents auto-discover every
-    framework (the nomicon-atomize semantics: the organized tree stays the source
-    of truth; the flat dir is only symlinks — edits propagate, nothing duplicates).
+    framework (the organized tree stays the source of truth; the flat dir is only
+    symlinks — edits propagate, nothing duplicates).
   - many trees → `build_forest`: one forest-root skill that breadcrumbs to each
     tree's root, symlinked up — a forest view over the top.
 """
@@ -34,7 +34,7 @@ def _symlink(link: Path, target: Path, *, relative: bool = False) -> Path | None
     """Idempotently (re)create `link` → `target` (a dir). Self-clobber guard: if the
     link path IS the target (same path, symlinks not followed), do nothing and return
     None — never unlink the source onto itself. `relative` makes the pair portable
-    when moved together (the doc-mirror vision-hyperedge pattern)."""
+    when moved together."""
     target_abs = Path(os.path.abspath(target))
     if Path(os.path.abspath(link)) == target_abs:
         return None
@@ -50,14 +50,14 @@ def project(tree_dir: str | Path, target: str | Path, *,
             policy: str = "progressive", link: str = "absolute",
             node: str | None = None, manifest: str | Path | None = None,
             include_root: bool = True, branches: bool = True) -> list[Path]:
-    """Project a tree into a skills dir — the ONE deployment op (Move 1).
+    """Project a tree into a skills dir — the ONE deployment op.
 
     policy="progressive"  surface the root (+ first-layer branches) as symlinks;
                           deeper levels stay behind Read-breadcrumbs.
     policy="flat"         project the selected node's tome-table rows (each held
                           framework's skill dir) + the holder node itself, flat —
-                          every framework auto-discovers as a top-level skill
-                          (née nomicon-atomize). `node` selects the volume node by
+                          every framework auto-discovers as a top-level skill.
+                          `node` selects the volume node by
                           name or coord (default: the root).
     link="absolute"|"relative"  symlink form (relative = portable-if-moved-together).
 
@@ -68,7 +68,7 @@ def project(tree_dir: str | Path, target: str | Path, *,
     # A projected tree is read THROUGH a symlink, where only an absolute breadcrumb resolves —
     # so projecting is an install: localize the tree's breadcrumbs for this machine first.
     # (A committed copy localized this way names this machine until `skilltree emit` is run
-    # again without --localize; the publishing gate refuses machine paths.)
+    # again without --localize.)
     if (tree_dir / "skilltree.json").is_file():
         from .cohere import relink
         relink(tree_dir, localize=True)
@@ -111,7 +111,7 @@ def project(tree_dir: str | Path, target: str | Path, *,
         if p:
             links.append(p)
     # the holder itself (the volume's search/router skill) — skip when the target
-    # sits inside the holder's own dir (a symlink loop; the atomize guard)
+    # sits inside the holder's own dir (that would be a symlink loop)
     if not os.path.abspath(target).startswith(os.path.abspath(node_dir) + os.sep):
         p = _symlink(target / skill_name(vol), _skill_dir(node_dir, skill_name(vol)),
                      relative=rel)

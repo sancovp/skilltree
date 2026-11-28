@@ -11,7 +11,7 @@ An exchange manifest (JSON or YAML) lists member skill trees and a master name:
         manifest: trees/writing.skilltree.json
 
 `build` materializes each member tree under `<repo>/trees/<name>/`, then writes a
-MASTER root whose `cat`-breadcrumbs point into each member tree's root. The master
+MASTER root whose Read-breadcrumbs point into each member tree's root. The master
 is itself a SkillTree-of-trees — the closure again: a tree whose first layer is
 the set of member roots. `validate` checks every member tree AND the master's
 cross-tree breadcrumbs.
@@ -22,7 +22,7 @@ from dataclasses import dataclass
 import json
 from pathlib import Path
 
-from .materialize import node_skill_md
+from .materialize import _front, node_skill_md   # _front: the one frontmatter writer
 from .materialize import materialize
 from .model import SkillTree
 from .validate import Violation, _CRUMB_RE, _has_frontmatter
@@ -57,10 +57,6 @@ def load_exchange(path: str | Path) -> Exchange:
         trees=[Member(m["name"], m["manifest"]) for m in data.get("trees", [])],
         base=p.resolve().parent,
     )
-
-
-def _front(name: str, description: str, body: str) -> str:
-    return f"---\nname: {name}\ndescription: {description}\n---\n\n{body.rstrip()}\n"
 
 
 def build(exchange: Exchange, repo_dir: str | Path, *, localize: bool = False) -> Path:
@@ -119,7 +115,7 @@ def validate(repo_dir: str | Path, exchange: Exchange) -> list[Violation]:
         out.append(Violation("error", exchange.master, f"no master breadcrumb for tree root → {missing}"))
     for p in found:
         if not Path(p).is_file():
-            out.append(Violation("error", exchange.master, f"dead master breadcrumb: `cat {p}`"))
+            out.append(Violation("error", exchange.master, f"dead master breadcrumb: `{p}` does not resolve"))
     return out
 
 

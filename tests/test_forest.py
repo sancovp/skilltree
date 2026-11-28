@@ -45,7 +45,7 @@ def test_build_forest_makes_one_top_entry_over_many_trees(tmp_path: Path):
     assert link.is_symlink() and (link / "SKILL.md").is_file()
     body = (link / "SKILL.md").read_text()
     # the forest root breadcrumbs into each tree's root
-    assert "alpha" in body and "beta" in body and "cat" in body
+    assert "alpha" in body and "beta" in body and "Read" in body
 
 
 def test_list_and_unlink(tmp_path: Path):

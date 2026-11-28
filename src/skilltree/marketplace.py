@@ -1,12 +1,12 @@
 """Marketplace — a programmatic registry for skills, trees, and exchanges.
 
-The real, local half of the roadmap's marketplace: you `publish()` an artifact to
+A local, programmatic list of published skills, trees and exchanges: you `publish()` an artifact to
 a registry (a JSON file), mark it `public` if you want, and `search()` it. The
 registry GROWS as artifacts are added. Whenever something is published public, a
 `notify` hook fires — that hook is where a hosted service ("our system") plugs in.
 
-Aspirational (needs a backend, not built here): the hosted marketplace endpoint
-the notify hook would POST to, and cross-user discovery.
+A hosted service, and cross-user discovery, plug in through the notify hook; this
+module holds no network code of its own.
 """
 from __future__ import annotations
 

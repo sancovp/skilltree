@@ -1,0 +1,149 @@
+# The public face — the plugin skill, the papers, the site, the build files
+
+REFERENCE DETAIL — READ when its topic is the active task; NOT deprecated, NOT skippable
+
+Details `DESIGN.md` §1 and §9. The versions that change these files are in `the-versions.md`: 0.4.2 (the site's data
+and its version prose from the design), 0.6.0 (a stylesheet holding only the rules its pages use, the plugin skill's
+remedy for a release-kept skills folder), 0.8.0 (the plugin skill naming the adapters).
+
+## The design of this group
+
+**What is published, and from where.** The folder is mirrored whole into `sancovp/skilltree` by the publisher, which
+writes the README from `DESIGN.md` through its `package` template and uploads the package built from that mirror to
+PyPI; nothing in the published repository or on PyPI is edited by hand.
+
+**The plugin.** `.claude-plugin/plugin.json` names the plugin `skilltree`, its version (always the package's), its
+description and its author. Its one skill, `skills/skilltree/SKILL.md`, is program text: its frontmatter says what it
+is and when it fires; its body says what SkillTree solves, how to install the package with no step for the person
+(`skilltree --help` or `pip install agent-skilltree`), every command, the law of descent (Read, never `cat`), the
+lowest-cost first run, and where the deeper material is.
+
+**The papers**, kept as program text by the owner's ruling and fixed as written: `papers/flat-vs-tree.md` argues that a
+skill library's relations are already there and a flat folder throws them away, that the cost of the flat loading
+model grows with the number of tools while a tree's grows with depth, that progressive disclosure which cannot apply to
+the library itself is not closed, and that the tree is the runnable projection of a graph; its appendix shows the code
+and the three runtime facts. `papers/skilltree-paper.md` is the construction: coordinates as identity, breadcrumbs as
+edges, summaries and scoped search as retrieval, the coherence loop, and the runtime facts. Figure 1 of the first paper
+is drawn by `papers/figures/figure1_crossover.py`, a model whose constants are anchored to the two measured points the
+paper cites; it writes `figure1_crossover.svg` and `.png` beside itself.
+
+**The site** is static, served as files: `site/index.html` (what SkillTree is, the flat-versus-tree picture, the front
+half, the runtime facts with their picture, self-management, the roadmap and changelog from `data.json`, and the call
+to install), `site/blog.html` with `site/blog.js` (the Dev Log, rendered from `site/blog.json`), `site/app.js` (renders
+the home page's roadmap and changelog) and `site/style.css`. `scripts/update_site.py` writes `site/data.json` from the
+design's ITS VERSIONS, the board's THE VERSIONS and the release entries of `CHANGELOG.md`, so the site and the README
+show one roadmap.
+
+**The header image**, `assets/header.svg`, is the home page's first picture — the flat pile, every box lit at once,
+beside the tree whose one lit layer moves down as it is Read — and heads the README.
+
+**The build files.** `pyproject.toml`: the distribution `agent-skilltree`, its version, its description, its readme,
+its MIT licence, Python 3.11 or later, its author, its keywords, its one dependency `click`, its homepage, the
+`skilltree` console script (`skilltree.cli:main`), and the package found under `src/`. The folder carries no GitHub
+workflow: the suite runs in the release flow on our own machine. `.gitignore`: Python's build and cache output, virtual environments, a tree's runtime files (the search index, the emit
+journal, a manifest), a local preview configuration, and the operating system's folder files. `LICENSE`: MIT.
+
+## `scripts/update_site.py` — 138 lines
+
+Run by hand after a version moves (the release dev flow's step 4). It reads the design, the board and the changelog,
+and writes `site/data.json`, which `site/app.js` reads.
+
+| lines | what it is | what it does | called by | calls |
+|---|---|---|---|---|
+| 1-12 | the shebang and docstring | the three sources and the one output, and when to run it | — | — |
+| 13-30 | imports and constants | the paths of the design, the board, the changelog and the output; the project's name and tagline; the patterns of a version item, a release entry and an earlier release | the functions below | — |
+| 31-47 | `section` | the body of one `##` section of the design, code blocks not read for headings | `design_versions` | — |
+| 48-58 | `design_versions` | each version ITS VERSIONS lists, a wrapped item joined | `main` | `section` |
+| 59-79 | `released` | each row of THE VERSIONS and whether RELEASED is marked | `main` | — |
+| 80-94 | `phases` | the roadmap the site renders: released done, the first unreleased next, the rest planned; each title without its closing full stop | `main` | — |
+| 95-120 | `changelog` | each release the changelog records, newest first, an earlier release's first note joined across its wrapped lines | `main` | — |
+| 121-138 | `main` | refuses a version the board has no row for, then writes the data and reports the counts | the person or agent releasing | the four above |
+
+## `site/app.js` — 63 lines
+
+Loaded by `site/index.html`; reads `site/data.json`.
+
+| lines | what it is | what it does | called by | calls |
+|---|---|---|---|---|
+| 1-4 | header and `STATUS_LABEL` | what the script renders, from where; each status's label | — | — |
+| 5-11 | `el` | makes an element with a class and content | the renderers | — |
+| 12-28 | `renderRoadmap` | one card per version: its status, its version, its title, its text | `main` | `el` |
+| 29-43 | `renderChangelog` | one entry per release: version, date, changes | `main` | `el` |
+| 44-48 | `setText` | sets an element's text by id | `main` | — |
+| 49-63 | `main` | fetches the data, fills the page; says how to make the data when it is missing | the page | the renderers |
+
+## `site/blog.js` — 67 lines
+
+Loaded by `site/blog.html`; reads `site/blog.json`.
+
+| lines | what it is | what it does | called by | calls |
+|---|---|---|---|---|
+| 1-10 | header and `el` | the Dev Log's renderer; makes an element | — | — |
+| 11-30 | `POSTS` and `renderIndex` | the posts; the list of post cards | `route` | `el` |
+| 31-51 | `renderPost` | one post with its neighbours' links | `route` | `el` |
+| 52-56 | `route` | the post the address names, or the list | `main`, a change of address | the renderers |
+| 57-67 | `main` | fetches the posts and routes | the page | `route` |
+
+## `site/blog.html` — 27 lines
+
+The Dev Log's page.
+
+| lines | what it is | what it does | called by | calls |
+|---|---|---|---|---|
+| 1-9 | the head | title and stylesheet | a browser | `style.css` |
+| 10-15 | the header | the way back to the home page, the title and tagline | — | — |
+| 16-20 | the main part | the list and the post, filled by the script | — | — |
+| 21-27 | the footer and the script | where the posts come from | — | `blog.js` |
+
+## `site/index.html` — 295 lines
+
+The home page.
+
+| lines | what it is | what it does | called by | calls |
+|---|---|---|---|---|
+| 1-11 | the head | title, description, stylesheet | a browser | `style.css` |
+| 12-23 | the top bar | the brand and links to each part, the Dev Log and the repository | — | — |
+| 24-38 | the hero | what SkillTree is in two lines, the calls to act, the proof line | — | — |
+| 39-153 | the problem | the flat pile beside the walked tree, animated, with the three levers | — | — |
+| 154-175 | the front half | discover, cohere, emit and the exact undo, with the commands | — | — |
+| 176-238 | the runtime facts | the three observations and the Read-versus-`cat` picture | — | — |
+| 239-258 | self-management | the watch and its notice | — | — |
+| 259-270 | the roadmap | the cards, filled from the data | — | `app.js` |
+| 271-277 | the changelog | the entries, filled from the data | — | `app.js` |
+| 278-286 | the last call | install, and the Dev Log | — | — |
+| 287-295 | the footer and the script | the project, the licence, the links | — | `app.js` |
+
+## `site/style.css` — 182 lines
+
+Read by both pages.
+
+| lines | what it is | what it does | called by | calls |
+|---|---|---|---|---|
+| 1-18 | the palette and the base | colours for dark and light schemes, the body and the main column | both pages | — |
+| 19-36 | the top bar | the brand, the links, the repository button | `index.html` | — |
+| 37-52 | the hero | the eyebrow, the headline, the subline, the buttons (`.btn-gold` among them, which no page uses), the proof line | `index.html` | — |
+| 53-62 | bands and sections | the kicker, the band heading and lede | `index.html` | — |
+| 63-74 | feature rows | text beside a code block | `index.html` | — |
+| 75-88 | the GlyphSteer band | rules for a band no page of this site uses | — | — |
+| 89-93 | the proof grid | rules for a grid no page uses | — | — |
+| 94-99 | section heads | `.sec-head` and `.sec-title`, which no page uses; `.updated`, the roadmap's date | `index.html` | — |
+| 100-109 | the last call and the Dev Log's header | `.finalcta` and `.install`, which no page uses; the header, title and tagline; `h2.legacy`, which no page uses | both pages | — |
+| 110-117 | narrow screens | the layout below 720 pixels | both pages | — |
+| 118-139 | the roadmap and the changelog | the version cards, their status bar and pill, the changelog's entries | `app.js` | — |
+| 140-142 | the footer and inline code | the footer; code | both pages | — |
+| 143-182 | the Dev Log | the list's cards, a post, its navigation (`.pbody .bb`, which no post uses) | `blog.html`, `blog.js` | — |
+
+## `papers/figures/figure1_crossover.py` — 132 lines
+
+Run by hand to draw Figure 1 of `papers/flat-vs-tree.md`; needs numpy and matplotlib, which the package does not.
+
+| lines | what it is | what it does | called by | calls |
+|---|---|---|---|---|
+| 1-29 | the docstring | the model, its constants, and what in it is robust | — | — |
+| 30-33 | imports | numpy and matplotlib | — | — |
+| 34-48 | the model | the constants; flat cost linear in the number of tools, tree cost a root plus a menu per level | the plot | — |
+| 49-58 | the crossover and the data | the first count where flat costs as much as the tree; the points | the plot | the model |
+| 59-70 | the style | fonts and colours | the plot | — |
+| 71-98 | the plot | the two curves, the crossover, the two measured points and the gap between them | — | matplotlib |
+| 99-118 | the axes | log scales, limits, labels, title, tick format, grid, legend | — | — |
+| 119-132 | the caption and the files | the caption; the SVG and PNG beside the script; the numbers printed | a person | — |

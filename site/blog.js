@@ -1,4 +1,4 @@
-// The Hive Log — render the blog series from blog.json.
+// The Dev Log — render the blog series from blog.json.
 // Index view (no hash) lists posts; #slug renders one post. Posts carry HTML bodies.
 
 function el(tag, cls, html) {

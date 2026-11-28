@@ -1,4 +1,4 @@
-"""P5.4 — walk the federation: a tree of marketplaces under a root.
+"""Walk the federation: a tree of marketplaces under a root.
 
 A child marketplace joins by contributing a `registry`-kind entry to its parent's
 registry.json (pointing at the child's own registry.json). Federation is then a

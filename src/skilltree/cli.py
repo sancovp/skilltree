@@ -1,4 +1,4 @@
-"""skilltree — build a `cat`-breadcrumb tree of skill dirs from JSON, and validate it."""
+"""skilltree — the command line over the whole library: build, check, cohere, surface and search skill trees."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -14,7 +14,7 @@ from .validate import validate
 @click.group()
 @click.version_option(package_name="agent-skilltree", message="skilltree %(version)s")
 def main() -> None:
-    """SkillTree — a nested tree of skill dirs wired by `cat`-breadcrumbs (validated)."""
+    """SkillTree — a nested tree of skill dirs wired by Read-breadcrumbs (validated)."""
 
 
 @main.command(name="discover")
@@ -171,13 +171,14 @@ def map_cmd(folder: Path, write: bool) -> None:
 @click.argument("query")
 @click.option("--scope", "scope_coord", default=None,
               help="restrict to a coordinate subtree, e.g. 0.1 (when the folder carries skilltree coordinates)")
-@click.option("--ext", default=None, help="comma-separated extensions (default: .md,.txt,.mdx,.rst)")
+@click.option("--ext", default=None, help="comma-separated extensions (default: SKILL.md files when any, else .md,.txt,.mdx,.rst)")
 @click.option("--limit", default=10, type=int)
 def search_cmd(folder: Path, query: str, scope_coord: str | None, ext: str | None, limit: int) -> None:
-    """FTS5/BM25 search over ANY folder. `--scope` restricts to a coordinate subtree when the
-    folder carries skilltree coordinates; on a plain folder it is coordinate-free search."""
+    """FTS5/BM25 search over ANY folder: its skills when it holds any SKILL.md, else its text files
+    (or the --ext files). `--scope` restricts to a coordinate subtree when names carry coordinates."""
     from .search import search_folder, DEFAULT_EXTS
-    exts = (tuple(e if e.startswith(".") else "." + e for e in ext.split(",")) if ext else DEFAULT_EXTS)
+    exts = (tuple(e if e.startswith(".") else "." + e for e in ext.split(",")) if ext
+            else None if any(folder.rglob("SKILL.md")) else DEFAULT_EXTS)
     hits = search_folder(folder, query, scope_coord=scope_coord, exts=exts, limit=limit)
     where = f" in {scope_coord}" if scope_coord else ""
     if not hits:
@@ -339,7 +340,7 @@ def exchange_validate(manifest: Path, repo: Path) -> None:
 
 @main.command()
 def demo() -> None:
-    """Build a breadcrumb tree, walk it by `cat`, validate, then break a breadcrumb."""
+    """Build a breadcrumb tree, walk it by Read, validate, then break a breadcrumb."""
     tree = SkillTree(TreeNode("cc-skill-tree", "sc", description="root of the cognition skill tree", children=[
         TreeNode("debug", "cor", description="how to debug", children=[
             TreeNode("symptom-attn", "ac", description="attend to the symptom"),

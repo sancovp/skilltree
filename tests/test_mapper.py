@@ -1,4 +1,4 @@
-"""The folded `skillmap` → `skilltree map`. Verifies the single-CLAUDE.md rendering AND that it
+"""`skilltree map`. Verifies the single-CLAUDE.md rendering AND that it
 uses skilltree's OWN coordinate code (assign_coords / skill_name) — no vendored copy."""
 from __future__ import annotations
 

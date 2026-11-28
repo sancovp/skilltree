@@ -38,7 +38,7 @@ def test_decohered_tree_writes_error_and_fix_instruction(tmp_path):
     assert rep["nominal"] is False and rep["errors"] >= 1
     body = (rules / NOTIFY_RULE).read_text()
     assert "ERROR" in body and "bare_forest" in body
-    assert "To fix" in body and "skilltree" in body
+    assert "To fix" in body and "skilltree" in body and "`--root-forest`" in body
     assert "Systems nominal" not in body
 
 

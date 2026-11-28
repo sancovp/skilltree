@@ -1,4 +1,4 @@
-"""P5.4 tests: walking a federation of marketplaces, with cycle/backref checks."""
+"""Federation tests: walking a federation of marketplaces, with cycle/backref checks."""
 from __future__ import annotations
 
 from skilltree import (

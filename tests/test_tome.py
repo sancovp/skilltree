@@ -1,4 +1,4 @@
-"""Tome bind-op tests (Move 1): fold, the generated ## Frameworks table, the
+"""Tome bind-op tests: fold, the generated ## Frameworks table, the
 validate round-trip, and project(policy="flat"/"progressive")."""
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ def test_fold_adds_row_and_emits_table(tmp_path: Path):
     node = next(n for n in tree.nodes() if n.name == "patterns")
     assert node.frameworks[0]["name"] == "alpha"
     assert node.frameworks[0]["skill_path"].endswith("SKILL.md")
-    # SKILL.md carries the generated table with the nomicon-atomize-parseable cell
+    # SKILL.md carries the generated table with the `name (path)` cell every table reader parses
     body = node_skill_md(root / "patterns", "patterns").read_text()
     assert "## Frameworks" in body
     assert "| Framework | What it's for | Framework skill |" in body
@@ -72,6 +72,19 @@ def test_fold_bad_targets_are_reported(tmp_path: Path):
     empty = tmp_path / "not-a-framework"
     empty.mkdir()
     assert not fold(empty, into="patterns", tree_root=root)["ok"]
+
+
+def test_every_writer_quotes_a_coordinate_description(tmp_path: Path):
+    # emit and fold write a node's frontmatter through the one writer, so a description that opens
+    # with its coordinate's `[` is a quoted scalar a strict YAML parser reads
+    import json
+    root = _volume_tree(tmp_path)
+    fold(_framework(tmp_path, "alpha"), into="patterns", tree_root=root)
+    emit(root)
+    for smd in (m for m in root.rglob("SKILL.md") if m.parent.name[0].isdigit()):
+        line = next(l for l in smd.read_text().splitlines() if l.startswith("description: "))
+        value = line[len("description: "):]
+        assert value.startswith('"[') and json.loads(value).startswith("["), (smd, value)
 
 
 def test_emit_regenerates_table_from_model(tmp_path: Path):
@@ -165,7 +178,6 @@ def test_relative_fold_survives_relocation(tmp_path: Path):
     site_b = tmp_path / "checkout_b"
     site_a.rename(site_b)
     root_b = site_b / "tome_tree"
-    # breadcrumbs are absolute by design → a moved tree needs the localize step first:
     # emit re-coheres at the NEW location from the manifest (the portable canon). The
     # relative tome rows need no rewrite — that is the point of --relative.
     assert emit(root_b)["ok"]

@@ -3,7 +3,7 @@
 A **SkillVolume** is a SkillTree branch that HOLDS frameworks: its node carries
 `frameworks` rows in the manifest, rendered as the `## Frameworks` pointer-table
 (see model.tome_table). A **SkillTome** is the overall corpus — the set of volumes
-+ everything made with them. ("nomicon" is the legacy alias for both.)
++ everything made with them.
 
 `fold(framework_dir, into=...)` is the bind operator: register ONE framework
 (a chapter — its skill dir) as a row on a volume node. Idempotent — one row per

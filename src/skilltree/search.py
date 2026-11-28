@@ -1,6 +1,6 @@
 """The `search` arm — coordinate-scoped lexical search over the skill corpus.
 
-v1 (evidence-driven, see .claude/rules + the research): SQLite **FTS5 / BM25** over
+v1 (chosen on the evidence of short, keyword-dense skill docs): SQLite **FTS5 / BM25** over
 the skill files, with **coordinate-scoped subtree filtering** — rank within any
 coord-rooted region of the tree (`scope_coord="0.1"` → only `0.1` and its
 descendants). For a small corpus of short, keyword-dense skill docs, BM25 is
@@ -9,13 +9,15 @@ the address AND the search scope).
 
 A dense/vector layer fused via RRF is a LATER, evidence-driven upgrade — add it
 only when logged BM25 misses are semantic (synonym/paraphrase), not lexical.
-MCTS-style tree search is for skill *composition* (SCCC), not lookup.
+Search here is lookup; composing skills into chains is another tool's work.
 """
 from __future__ import annotations
 
 import re
 import sqlite3
 from pathlib import Path
+
+from .materialize import _read_scalar
 
 _COORD_NAME = re.compile(r"^([0-9][0-9.]*)-(.+)$")
 _FTS_TERMS = re.compile(r"\w+")
@@ -33,13 +35,13 @@ def _title(text: str, fallback: str) -> str:
 
 def _corpus(root: Path, exts: "tuple[str, ...] | None"):
     """The files to index. `exts=None` → SKILL.md only (tree mode, the default). `exts` given →
-    every text file with a matching extension (folder mode), skipping dotfiles."""
+    every text file with a matching extension (folder mode), skipping hidden files and folders below the root."""
     if exts is None:
         yield from root.rglob("SKILL.md")
     else:
         for p in root.rglob("*"):
             if (p.is_file() and p.suffix.lower() in exts
-                    and not any(part.startswith(".") for part in p.parts)):
+                    and not any(part.startswith(".") for part in p.relative_to(root).parts)):
                 yield p
 
 
@@ -49,8 +51,8 @@ def _read_skill(md: Path) -> tuple[str, str, str, str, str, int]:
     ds = re.search(r"^\s*description:\s*(.+?)\s*$", txt, re.M)
     gl = re.search(r"^\s*glyphs:\s*(.+?)\s*$", txt, re.M)
     vs = re.search(r"^\s*version:\s*(\d+)", txt, re.M)
-    name = nm.group(1).strip() if nm else _title(txt, md.stem)
-    desc = ds.group(1).strip() if ds else ""
+    name = _read_scalar(nm.group(1)) if nm else _title(txt, md.stem)
+    desc = _read_scalar(ds.group(1)) if ds else ""      # a quoted YAML scalar read back as its text
     glyphs = gl.group(1).strip() if gl else ""
     version = int(vs.group(1)) if vs else 1
     body = txt.split("---", 2)[-1].strip() if txt.lstrip().startswith("---") else txt.strip()
@@ -74,7 +76,7 @@ def build_index(root_dir: str | Path, db_path: str = ":memory:",
       - `exts=None` (default) → **tree mode**: index every `SKILL.md` (the skilltree/skillmap
         corpus; coordinates come from each skill's `<coord>-<name>` frontmatter).
       - `exts=(...)`           → **folder mode**: index every text file with a matching extension
-        (the former `foldersearch` — any folder; a file with no `<coord>-<name>` name has coord "").
+        (any folder; a file with no `<coord>-<name>` name has coord "").
 
     The `--scope` filter in `search()` is the only difference between the two: it restricts to a
     coordinate subtree when coordinates are present, and is simply unused on a plain folder.
@@ -97,8 +99,9 @@ def build_index(root_dir: str | Path, db_path: str = ":memory:",
 
 
 def _fts_query(q: str) -> str:
-    terms = _FTS_TERMS.findall(q)
-    return " OR ".join(terms) if terms else q
+    """The query's words as quoted FTS5 terms joined as alternatives, so an operator word (`NOT`, `AND`, `OR`,
+    `NEAR`) is searched as a word and no punctuation reaches FTS5's grammar; empty when the query has no word."""
+    return " OR ".join(f'"{t}"' for t in _FTS_TERMS.findall(q))
 
 
 def search(con: sqlite3.Connection, query: str, *, scope_coord: str | None = None,
@@ -108,9 +111,12 @@ def search(con: sqlite3.Connection, query: str, *, scope_coord: str | None = Non
     GlyphSteer glyph (`facet`, resolved to its ASCII sentinel tag via `vocab`).
     `newest_only=True` forwards only the **newest `version` per logical skill** (history kept on disk,
     but search returns the latest) — the self-expansion/freshness routing."""
+    match = _fts_query(query)
+    if not match:                          # a query with no word finds nothing
+        return []
     sql = ("SELECT name, coord, description, path, glyphs, version, bm25(skills) AS score "
            "FROM skills WHERE skills MATCH ?")
-    params: list = [_fts_query(query)]
+    params: list = [match]
     if scope_coord:
         sql += " AND (coord = ? OR coord LIKE ?)"
         params += [scope_coord, f"{scope_coord}.%"]
@@ -141,8 +147,8 @@ def search_tree(root_dir: str | Path, query: str, *, scope_coord: str | None = N
 
 
 def search_folder(folder: str | Path, query: str, *, scope_coord: str | None = None,
-                  exts: "tuple[str, ...]" = DEFAULT_EXTS, limit: int = 10) -> list[dict]:
-    """Convenience (the folded `foldersearch` + `skillsearch`): index ANY folder's text files and
+                  exts: "tuple[str, ...] | None" = DEFAULT_EXTS, limit: int = 10) -> list[dict]:
+    """Convenience: index ANY folder's text files and
     BM25-search them in one call. `scope_coord` restricts to a coordinate subtree when the folder
     carries skilltree coordinates; on a plain folder it is simply coordinate-free search."""
     return search(build_index(folder, exts=exts), query, scope_coord=scope_coord, limit=limit)

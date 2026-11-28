@@ -1,10 +1,10 @@
-"""SkillTree model — a tree of skill dirs wired by LINKS, not nesting.
+"""SkillTree model — a tree of skill dirs wired by Read-breadcrumbs.
 
-Every node is a skill dir (`<name>/SKILL.md`) of any type (ac/cor/sc/skill).
-Edges are links: each node lives in its OWN `.claude/skills/` root, and a node's
-direct children are symlinked into that root. Auto-load reaches a root + its
-direct children only — never deeper (a skill dir won't auto-load a nested
-`.claude`). To descend, you REDIRECT the active skills root to the child's root.
+Every node is a skill dir (`<name>/SKILL.md`) of any kind (ac/cor/sc/skill), kept
+in its OWN folder's `.claude/skills/`; a child's folder sits beside its parent's
+`.claude`. Auto-load reaches only the top layer — a nested `.claude` never loads —
+so an edge is a breadcrumb in the parent's SKILL.md naming the child's SKILL.md,
+and descending is a Read of it, which loads the child's layer.
 
 Because the platform won't traverse this, the tree's integrity is not guaranteed
 by the filesystem — it must be validated programmatically (see validate.py).
@@ -95,9 +95,9 @@ def tome_table(node: "TreeNode") -> str:
 
     The table is GENERATED — the manifest's `frameworks` rows are the source of truth,
     and both materialize and cohere's in-place rewrite re-emit it (so a re-cohere can
-    never wipe or drift a folded row). The 'Framework skill' cell is `name (<abs path
-    to SKILL.md>)` — the exact shape the flat projector (`project(policy="flat")`, née
-    nomicon-atomize) parses. Columns grow Plugin/Chapter in Move 2.
+    never wipe or drift a folded row). The 'Framework skill' cell is `name (<path to
+    SKILL.md>)`, the path relative to the volume's skill folder or absolute — the shape
+    the flat projector (`project(policy="flat")`) and every tome-table reader parse.
     """
     lines = [TOME_HEADING, "",
              "| Framework | What it's for | Framework skill |",
