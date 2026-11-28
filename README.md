@@ -127,7 +127,7 @@ adapters of a later version.
 | **0.3.0** | the tome's bind operations: a volume node holding framework rows, fold, project, and the check that every row resolves. | reached |
 | **0.4.0** | trees that ship portable: relative breadcrumbs and manifest paths, localized only at install. | reached |
 | **0.4.1** | the install line names this package. | reached |
-| **0.4.2** | the design and its face: every file of SkillTree explained in its design, the README written from that design, one roadmap, frontmatter every parser reads, search that finds a tree's skills and answers any query, and no hosted workflow. | next |
+| **0.4.2** | the design and its face: every file of SkillTree explained in its design, the README written from that design, one roadmap, frontmatter every parser reads, search that finds a tree's skills and answers any query, and no hosted workflow. | reached |
 | **0.5.0** | the typed volume: a volume holding skills, frameworks, AIOSes and apps, each kind bound by its own fold and checked by its own table. | next |
 | **0.6.0** | the checks made true: every gate exiting non-zero on a fault, portable rows by default, one rule of addressing, and a notice whose remedy fits the installation. | next |
 | **0.7.0** | versioned skills: a skill placed again keeps its history, and descent and search go to its newest version. | next |

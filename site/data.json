@@ -41,14 +41,14 @@
     {
       "id": "0.4.2",
       "title": "the design and its face",
-      "status": "in_progress",
+      "status": "done",
       "blurb": "every file of SkillTree explained in its design, the README written from that design, one roadmap, frontmatter every parser reads, search that finds a tree's skills and answers any query, and no hosted workflow",
       "items": []
     },
     {
       "id": "0.5.0",
       "title": "the typed volume",
-      "status": "planned",
+      "status": "in_progress",
       "blurb": "a volume holding skills, frameworks, AIOSes and apps, each kind bound by its own fold and checked by its own table",
       "items": []
     },
