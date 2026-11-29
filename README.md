@@ -124,7 +124,7 @@ adapters of a later version.
 | **0.4.0** | trees that ship portable: relative breadcrumbs and manifest paths, localized only at install. | reached |
 | **0.4.1** | the install line names this package. | reached |
 | **0.4.2** | the design and its face: every file of SkillTree explained in its design, the README written from that design, one roadmap, frontmatter every parser reads, search that finds a tree's skills and answers any query, and no hosted workflow. | reached |
-| **0.5.0** | detectors: a package plugs in what SkillTree should detect in a folder beyond a skill, and what a node holds for it; SkillTree itself knows only skills and names nothing built on it, and the exchange, the reports queue and the marketplace modules are gone. | next |
+| **0.5.0** | detectors: a package plugs in what SkillTree should detect in a folder beyond a skill, and what a node holds for it; SkillTree itself knows only skills and names nothing built on it, and the exchange, the reports queue and the marketplace modules are gone. | reached |
 | **0.6.0** | the checks made true: every gate exiting non-zero on a fault, one rule of addressing, and a notice whose remedy fits the installation. | next |
 | **0.7.0** | versioned skills: a skill placed again keeps its history, and descent and search go to its newest version. | next |
 | **0.8.0** | adapters for other coding agents: the same tree walked under Codex and under Gemini, each by its own emulation of descent. | next |

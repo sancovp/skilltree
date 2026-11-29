@@ -17,7 +17,7 @@ Phases: DESIGNED · BUILT · RELEASED (`22-seq-release-skilltree.md`). The READM
 | 0.4.0 | portable trees — 0.4.0 | ● | ● | ● |
 | 0.4.1 | the install line — 0.4.1 | ● | ● | ● |
 | 0.4.2 | the design and its face — 0.4.2 | ● | ● | ● |
-| 0.5.0 | detectors — 0.5.0 | ● | ● | |
+| 0.5.0 | detectors — 0.5.0 | ● | ● | ● |
 | 0.6.0 | the checks made true — 0.6.0 | ● | | |
 | 0.7.0 | versioned skills — 0.7.0 | ● | | |
 | 0.8.0 | adapters for other coding agents — 0.8.0 | ● | | |
@@ -51,6 +51,8 @@ that closes it.
 | the federation's parent check passes any parent whose name holds `github`; fixed where `federation.py` lands when it leaves — §6 · 0.5.0 | ● | ● | |
 | `search.py` names GlyphSteer and reads a `glyphs` field, the words of a system built on SkillTree — §5 · §10 · 0.5.0 | ● | ● | |
 | the plugin's skill and the command's help say `fold` binds a framework into a volume's tome table — §4 · §9 · 0.5.0 | ● | ● | |
+| a detector's check is handed the node's folder while a row's path is relative to the node's skill folder, so a check cannot find its row's target without searching — §4 · 0.6.0 | ● | | |
+| `discover` never asks a detector about a folder that carries its own `.claude/skills` (it is read as a node), so a kind that lives in such folders, an AIOS among them, is found only when added by name — §4 · 0.6.0 | ● | | |
 | `map --write` writes a `CLAUDE.md` into any folder it is given, a loaded skills folder too — §5 · 0.6.0 | ● | | |
 | the command line and `demo` have no test — §8 · 0.6.0 | ● | | |
 | the stylesheet holds rules no page uses (the GlyphSteer band, the proof grid, the section heads, the last call, `.btn-gold`, `.legacy`, `.bb`) and none for `checklist` and `cta-band`, which the home page uses — §9 · 0.6.0 | ● | | |
