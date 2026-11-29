@@ -2,9 +2,8 @@
 
 REFERENCE DETAIL — READ when its topic is the active task; NOT deprecated, NOT skippable
 
-Details `DESIGN.md` §4. The versions that change these files are in `the-versions.md`: 0.5.0 (named row tables, the
-operation and its module under SkillTree's own names, the earlier names kept as aliases), 0.6.0 (a row's path relative
-by default), 1.0.0 (a missing projection restored).
+Details `DESIGN.md` §4. The versions that change these files are in `the-versions.md`: 0.5.0 (detectors, a node's rows
+held per detector's kind, `tome.py` renamed `rows.py`), 1.0.0 (a missing projection restored).
 
 ## The design of this group
 
@@ -17,13 +16,11 @@ replaces an existing link or file at the same path, refuses to link a path onto 
 or relative. `link_tree` is the progressive projection kept under its first name, `build_forest` one forest root over
 several trees, and `list_links` and `unlink` see and remove links, touching no real folder.
 
-**Rows on a node** are one operation, `add_row`, in `rows.py`: it adds one skill folder to a node as a pointer row of a
-named table, by name, replacing the row of the same name; the manifest is saved, and only that node's `SKILL.md` is
-rewritten, through coherence's single-node rewrite, so each generated table is the manifest's rows. A target folder
-without a `SKILL.md` and a node the tree does not hold are refused with nothing written. What a table means is the
-caller's, and no name in the module is taken from a program built on SkillTree (`DESIGN.md` §10). The module as
-released is `tome.py` and its function `fold`, writing the one table headed "Frameworks"; from 0.5.0 they are aliases
-of `rows.py` and `add_row`.
+**Rows on a node** are pointers a node holds: a name, what the thing is for, and where its skill lives. `tome.py` and
+its function `fold` add one by hand, by name, and rewrite only that node's `SKILL.md`. From 0.5.0 a row belongs to a
+detector's kind (`DESIGN.md` §4): a package plugs a detector in, SkillTree finds that kind in folders and holds its
+rows, and the module becomes `rows.py`, its function `add_row`, with `fold` as the row operation of the plain kind.
+SkillTree gives a row no meaning and its source names no kind but a skill.
 
 ## `src/skilltree/forest.py` — 178 lines
 

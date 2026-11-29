@@ -3,8 +3,8 @@
 REFERENCE DETAIL — READ when its topic is the active task; NOT deprecated, NOT skippable
 
 Details `DESIGN.md` §6. The versions that change these files are in `the-versions.md`: 0.4.2 (the exchange master's
-frontmatter through `materialize._front`), 0.6.0 (PyYAML declared for YAML exchange manifests, the exchange check
-failing on an error, and `registry.py`, `federation.py` and `marketplace.py` removed with their tests).
+frontmatter through `materialize._front`), 0.5.0 (`registry.py`, `federation.py` and `marketplace.py` removed with their tests),
+0.6.0 (PyYAML declared for YAML exchange manifests, the exchange check failing on an error).
 
 ## The design of this group
 
@@ -14,8 +14,8 @@ breadcrumbs lead to each member's root, portable unless localized, and a lock fi
 the tree gate on each member and checks the master's frontmatter and that each member's root has a breadcrumb that
 resolves.
 
-**No marketplace.** SkillTree is a program and lists nothing, so three modules are no part of its design and leave it
-in 0.6.0, once the lowest layer that lists things carries them: `registry.py` (a `registry.json` of entries with trust
+**No marketplace.** SkillTree is a program and lists nothing, and its papers describe no registry, so three modules are
+no part of its design and leave it in 0.5.0, once the lowest layer that lists things carries them: `registry.py` (a `registry.json` of entries with trust
 levels, the gate on a contributed entry, a maintainer's promotion, a search above a trust floor), `federation.py` (an
 entry of kind `registry` treated as a child registry, walked, flattened and checked) and `marketplace.py` (a local
 publish list with a notify hook). Until then they stay as released; their lines are accounted for below because the
@@ -42,7 +42,7 @@ Imported by `__init__.py` and the command line's `exchange` group. It imports ma
 
 ## `src/skilltree/federation.py` — 109 lines
 
-Leaves SkillTree in 0.6.0. Imported by `__init__.py`; called by its tests.
+Leaves SkillTree in 0.5.0. Imported by `__init__.py`; called by its tests.
 
 | lines | what it is | what it does | called by | calls |
 |---|---|---|---|---|
@@ -57,7 +57,7 @@ Leaves SkillTree in 0.6.0. Imported by `__init__.py`; called by its tests.
 
 ## `src/skilltree/registry.py` — 120 lines
 
-Leaves SkillTree in 0.6.0. Imported by `__init__.py` and `federation.py`.
+Leaves SkillTree in 0.5.0. Imported by `__init__.py` and `federation.py`.
 
 | lines | what it is | what it does | called by | calls |
 |---|---|---|---|---|
@@ -72,7 +72,7 @@ Leaves SkillTree in 0.6.0. Imported by `__init__.py` and `federation.py`.
 
 ## `src/skilltree/marketplace.py` — 86 lines
 
-Leaves SkillTree in 0.6.0. Not re-exported by `__init__.py`; imported by its tests.
+Leaves SkillTree in 0.5.0. Not re-exported by `__init__.py`; imported by its tests.
 
 | lines | what it is | what it does | called by | calls |
 |---|---|---|---|---|

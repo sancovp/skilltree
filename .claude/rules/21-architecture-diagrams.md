@@ -27,7 +27,7 @@ flowchart TB
   subgraph OPS["OPERATIONS"]
     COH["cohere.py — discover · cohere · emit · unemit · relink · the notice · §3"]:::ops
     FOREST["forest.py — project · link_tree · build_forest · §4"]:::ops
-    TOME["tome.py — the row operation: a pointer row added to a node's table · §4"]:::ops
+    DET["detect.py · rows.py — the detectors plugged in, and the rows each adds to a node · §4"]:::ops
     NAV["mapper.py · search.py — map and search · §5"]:::ops
     MANY["exchange.py · reports.py — many trees · §6"]:::ops
   end
@@ -35,7 +35,7 @@ flowchart TB
   subgraph CORE["THE TREE"]
     MAT["materialize.py — write a tree · §2"]:::core
     VAL["validate.py — the gate · §2"]:::core
-    MODEL["model.py — TreeNode · SkillTree · coordinates · row tables · §2"]:::core
+    MODEL["model.py — TreeNode · SkillTree · coordinates · §2"]:::core
   end
 
   subgraph FACE["THE PUBLIC FACE · §9"]
@@ -48,20 +48,22 @@ flowchart TB
     FTS["SQLite FTS5 · SEAM: build_index / search"]:::dep
     YAML["PyYAML, optional · SEAM: load_exchange"]:::dep
     CC["Claude Code · SEAM: the Read tool loads a folder's layer"]:::dep
-    UP["programs that import skilltree, found by the release flow's search · SEAM: the library's names, the command line, a Read of a node · §10"]:::dep
+    UP["packages that plug a detector into SkillTree and the programs that import it, found by the release flow's search · SEAM: the library's names, the command line, a Read of a node · §10"]:::dep
   end
 
-  CLI --> COH & FOREST & TOME & NAV & MANY & MAT & VAL
+  CLI --> COH & FOREST & NAV & MANY & MAT & VAL
   CLI --> CLICK
   SKILL --> CLI
-  API --> COH & FOREST & TOME & NAV & MANY & MAT & VAL
+  API --> COH & FOREST & NAV & MANY & MAT & VAL
   COH --> MODEL
+  COH --> DET
+  API --> DET
+  DET --> MODEL
+  UP -.->|"registers its detectors"| DET
   COH -->|"the one frontmatter writer"| MAT
   FOREST --> MODEL
   FOREST --> COH
   FOREST --> MAT
-  TOME --> MODEL
-  TOME --> COH
   NAV --> MODEL
   NAV --> FTS
   MANY --> MAT & VAL & MODEL

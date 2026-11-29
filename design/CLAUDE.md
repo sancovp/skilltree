@@ -6,7 +6,7 @@ The pages of SkillTree's design, each linked from the section of `../DESIGN.md` 
 |---|---|
 | `the-tree.md` | the model, coordinates, writing a tree and the gate — `__init__.py`, `model.py`, `materialize.py`, `validate.py` line by line |
 | `coherence.md` | discover, cohere, emit, unemit, relink and the notice — `cohere.py` line by line |
-| `surfacing-and-rows.md` | project, forests and the rows a node holds — `forest.py`, `tome.py` line by line |
+| `surfacing-and-rows.md` | project and forests, and the rows a detector adds to a node — `forest.py`, `tome.py` line by line |
 | `navigation.md` | map and search — `mapper.py`, `search.py` line by line |
 | `many-trees.md` | exchanges and the reports queue, and the three marketplace modules that leave — five modules line by line |
 | `the-cli.md` | the command line — `cli.py` line by line |

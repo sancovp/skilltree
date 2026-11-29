@@ -13,7 +13,7 @@ from; the numbered sections after them are the design itself, one section per fe
 - for what SkillTree ends as and how it installs → §1
 - for the tree itself — coordinates, breadcrumbs, the manifest, the gate → §2 · `design/the-tree.md`
 - for keeping a tree coherent — discover, cohere, emit, unemit, relink, the notice → §3 · `design/coherence.md`
-- for surfacing a tree into a skills folder, and for the rows a node holds → §4 · `design/surfacing-and-rows.md`
+- for surfacing a tree into a skills folder, and what a detector adds to a node → §4 · `design/surfacing-and-rows.md`
 - for map and search → §5 · `design/navigation.md`
 - for many trees at once — exchanges, the reports queue, and the marketplace modules that leave → §6 ·
   `design/many-trees.md`
@@ -88,7 +88,7 @@ The command line, `skilltree <command>`:
 | `validate <root>` | check that every node loads and every breadcrumb leads somewhere |
 | `map <folder> [--write]` | render any folder as one addressed index file |
 | `search <folder> <query> [--scope C] [--ext E] [--limit N]` | ranked search over any folder, optionally inside one branch |
-| `fold <dir> --into <node> --tree <root> [--relative]` | add a pointer row to a node's table: one skill folder registered on a node that holds rows |
+| `fold <dir> --into <node> --tree <root> [--relative]` | add a pointer row to a node's table |
 | `project <root> <target> [--policy progressive\|flat] [--link absolute\|relative] [--node N]` | surface a tree into a skills folder as links |
 | `notify <root> [--rules-dir D]` · `watch <root> [--interval S] [--once]` | write the tree's health into one notice file, once or on a timer |
 | `exchange build <manifest> <repo>` · `exchange validate <manifest> <repo>` | many trees in one repository under one master |
@@ -141,8 +141,8 @@ adapters of a later version.
 - **0.4.0** — trees that ship portable: relative breadcrumbs and manifest paths, localized only at install.
 - **0.4.1** — the install line names this package.
 - **0.4.2** — the design and its face: every file of SkillTree explained in its design, the README written from that design, one roadmap, frontmatter every parser reads, search that finds a tree's skills and answers any query, and no hosted workflow.
-- **0.5.0** — named row tables, under SkillTree's own names: a node holds any number of named tables of pointer rows, one operation adds a row to any of them, and what a table means is its caller's.
-- **0.6.0** — the checks made true: every gate exiting non-zero on a fault, portable rows by default, one rule of addressing, a notice whose remedy fits the installation, and no marketplace code in a program that lists nothing.
+- **0.5.0** — detectors: a package plugs in what SkillTree should detect in a folder beyond a skill, and what a node holds for it; SkillTree itself knows only skills, and the marketplace modules are gone.
+- **0.6.0** — the checks made true: every gate exiting non-zero on a fault, one rule of addressing, and a notice whose remedy fits the installation.
 - **0.7.0** — versioned skills: a skill placed again keeps its history, and descent and search go to its newest version.
 - **0.8.0** — adapters for other coding agents: the same tree walked under Codex and under Gemini, each by its own emulation of descent.
 - **1.0.0** — the positional map: wherever the agent stands, it is shown the branches above it and around it, and skills placed by the graph that owns them are restored when missing.
@@ -248,21 +248,22 @@ links a node into its own folder. `link_tree` is the progressive projection unde
 writes one forest root whose breadcrumbs lead to several trees' roots and links it to the top; `list_links` and
 `unlink` show and remove links, never a real folder.
 
-**Rows on a node.** A node can hold pointer rows: each row names a skill folder that lives somewhere else, says what
-it is for, and says where its `SKILL.md` is. A node's rows live in the manifest, which is their only source; the
-node's tables are generated from them by every writer of the node, so a re-cohere regenerates a table and never wipes
-it. One operation writes a row: it registers one skill folder on a named node, upserting by the row's name, then
-rewrites only that node's `SKILL.md`. A row's path is stored relative to the node's own skill folder by default, so a
-committed tree validates and projects from any checkout; an absolute row is the explicit choice. `validate` checks the
-round trip: every row is in the node's table and resolves, and a table row the manifest does not hold is warned on.
+**Detectors — how SkillTree learns a kind of thing it does not know.** SkillTree knows one kind of thing, a skill
+folder, which is what its two papers describe. Every other kind — an agent's folder, a chapter, a volume — belongs to
+a layer built on SkillTree, and SkillTree never names one. So SkillTree has one extension point: a **detector**, a
+plug-in a package registers under the Python entry-point group `skilltree.detectors`. A detector gives SkillTree
+four things for its kind: how to recognize one in a folder; what a row for it holds; the heading of its table; and
+the check a row must pass, each finding saying what is wrong, why, and what fixes it. SkillTree does the rest the same way for every kind: `discover` asks each registered
+detector about each folder, a node holds the rows a detector returns, kept in the manifest under the detector's
+name, every writer of the node renders one table per detector, `validate` runs each detector's check, and a flat
+projection links every row. Several packages register detectors at once, each for its own kinds, and none knows
+another's. With no detector installed SkillTree is exactly what its papers describe.
 
-**Named tables, and SkillTree's own names.** A node holds any number of named tables, the heading of each given by
-whoever adds the row; a table is its heading and three columns — the row's name, what it is for, and its skill as
-`name (path)`, the shape every reader of such a table parses. SkillTree gives a table no meaning: which kinds of thing
-a table holds, and what a node full of tables is called, belong to the program that adds the rows (§10). The operation
-is `add_row`, in `rows.py`, with the command `add-row`. The names of 0.3.0 — the function and command `fold`, the
-module `tome`, the heading `## Frameworks` and the manifest field `frameworks` — stay as aliases of it, reading and
-writing the one table headed "Frameworks", so every tree written and every caller made before reads and runs unchanged.
+**Rows on a node.** A row is a pointer: a name, what it is for, where its skill lives, and whatever else its detector
+adds. One operation adds a row by hand, naming the detector's kind, upserting by the row's name and rewriting only
+that node; a row's path is stored relative to the node's own skill folder by default. The row operation of 0.3.0 —
+`fold`, writing a table headed "Frameworks" — is the row operation with no detector named: a plain pointer row that
+SkillTree stores, shows and checks for a resolving path, and gives no meaning.
 
 The files, line by line: `design/surfacing-and-rows.md`.
 
@@ -299,11 +300,11 @@ breadcrumb of the master, and the command exits non-zero on any error.
 not exist (`report-missed`), or one that should have been used and was not (`mark-problem`), into a JSON file; whoever
 improves the tree reads the open ones and closes each with what was done (`resolve`).
 
-**SkillTree keeps no marketplace.** It is a program and has nothing to list, so a registry of published things, its
-trust levels and its contribution gate, a local publish list, and the walk from a registry to its child registries are
-no part of it. The three modules that hold them — `registry.py`, `federation.py` and `marketplace.py` — leave SkillTree
-in 0.6.0 for the lowest layer that has things to list, and until that layer carries them they stay as released,
-unchanged and unextended.
+**SkillTree keeps no marketplace.** It is a program and has nothing to list, and its papers describe no registry: a
+registry of published things, its trust levels and its contribution gate, a local publish list, and the walk from a
+registry to its child registries are no part of it. The three modules that hold them — `registry.py`, `federation.py`
+and `marketplace.py` — leave in 0.5.0 for the lowest layer that has things to list, and until it carries them they
+stay as released, unchanged and unextended.
 
 The files, line by line: `design/many-trees.md`.
 
@@ -359,10 +360,14 @@ The files, line by line: `design/the-public-face.md`.
   make one; SkillTree arranges skills made that way.
 - **Above it.** SkillTree holds no name, file, import or step of anything built on it. Whatever is built on it reaches
   it through three doors — the library, the command line, and a Read of a node — and keeps its own words for what it
-  does with them: what the rows of a node mean, what it lists or sells, which Reads it offers next. So a tree's rows
-  carry no kind of SkillTree's choosing (§4), SkillTree keeps no marketplace (§6), and SkillTree gates nothing: a node
+  does with them: what a tree's nodes point at, what it lists or sells, which Reads it offers next. So SkillTree knows no kind of thing
+  but a skill (§4), keeps no marketplace (§6), and gates nothing: a node
   is entered by a Read, and a system that decides which Reads to offer next makes a gated flow a sequence of Reads
   over a SkillTree, in that system.
+- **The measure of what belongs, and the one door upward.** SkillTree holds what its papers describe (`papers/`, §9)
+  and one extension point, the detector (§4). A layer built on SkillTree teaches it that layer's kinds by plugging a
+  detector in; SkillTree runs whatever detectors are installed and names none of them, so each layer above adds its
+  own without SkillTree, or any other layer, changing.
 - **Not breaking what imports it.** A version changes names other programs call, so the release flow finds every
   program that imports `skilltree` by searching for it, and each one that calls a changed name changes in its own
   project as its own version (`.claude/rules/22-seq-release-skilltree.md`). That search is the release's, and its

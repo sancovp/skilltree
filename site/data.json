@@ -47,16 +47,16 @@
     },
     {
       "id": "0.5.0",
-      "title": "named row tables, under SkillTree's own names",
+      "title": "detectors",
       "status": "in_progress",
-      "blurb": "a node holds any number of named tables of pointer rows, one operation adds a row to any of them, and what a table means is its caller's",
+      "blurb": "a package plugs in what SkillTree should detect in a folder beyond a skill, and what a node holds for it; SkillTree itself knows only skills, and the marketplace modules are gone",
       "items": []
     },
     {
       "id": "0.6.0",
       "title": "the checks made true",
       "status": "planned",
-      "blurb": "every gate exiting non-zero on a fault, portable rows by default, one rule of addressing, a notice whose remedy fits the installation, and no marketplace code in a program that lists nothing",
+      "blurb": "every gate exiting non-zero on a fault, one rule of addressing, and a notice whose remedy fits the installation",
       "items": []
     },
     {

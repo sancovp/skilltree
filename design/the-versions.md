@@ -86,43 +86,46 @@ wholeness, coverage and read-order checks on the folder, and the reachability ch
 output equal to the committed file; a fresh reader, given only the design, answering where any file's lines are and
 what they do.
 
-## 0.5.0 — named row tables, under SkillTree's own names
+## 0.5.0 — detectors
 
-**At its end:** a node holds any number of named tables of pointer rows, one operation adds a row to any of them, and
-every name in the code is SkillTree's own: nothing in the package names a thing built on it (`DESIGN.md` §10).
+**At its end:** SkillTree knows one kind of thing, a skill folder, and any package teaches it another by plugging in a
+detector. Nothing in the package names a thing built on it (`DESIGN.md` §4 · §10).
 
-- **The rows.** `TreeNode.tables` maps a table's heading to its rows, each row `name`, `what_for` and `skill_path`
-  (a skill folder's `SKILL.md`). A manifest's `frameworks` field is read as the table headed "Frameworks" and written
-  back under the same field, so a manifest of 0.3.0 loads and saves unchanged.
-- **The tables.** `row_tables` renders each table that has rows as `## <heading>` and the three columns of 0.3.0, in
-  the order the tables were first given; coherence's generated tail and its regenerating pattern take the headings
-  from the node's tables and no longer from a fixed list.
-- **The operation.** `rows.py` holds `add_row(skill_dir, into=, tree_root=, table=, name=, what_for=, relative=)`:
-  it refuses a missing manifest, a folder with no `SKILL.md` and a node the tree does not hold, upserts by name within
-  the table, saves the manifest and rewrites only that node. The command line gains `add-row … --table <heading>`.
-- **The aliases.** `fold(…)` is `add_row(…, table="Frameworks")`; `skilltree.tome` imports as `skilltree.rows`; the
-  command `fold` stays. A caller or a tree of an earlier version is untouched.
-- **The gate.** `_check_rows` checks each table's round trip and every path resolving.
-- **Flat projection** links every row of every table.
-- **What it does not hold.** Which kinds of thing a table holds — a skill, a chapter, an agent's folder, an app — what
-  each kind's row must carry, and what a node of such tables is called are the caller's, written and checked in the
-  caller's own project. A program that needs a table of its own kind passes its heading to `add_row`.
+- **The detector.** `detect.py` defines it: a `Detector` has a `kind` (its name), `detect(folder)` returning a row or
+  nothing, `heading` (its table's heading), `columns` (what a row shows beyond name, purpose and path) and
+  `check(row, node_dir)` returning findings, each with its kind, the file it is in, what is wrong, why, and the fix. Detectors are found through the entry-point group `skilltree.detectors`,
+  and `register(detector)` adds one in a running program; `detectors()` lists them.
+- **The rows.** `TreeNode.rows` maps a detector's kind to its rows; the manifest stores them under that kind. A
+  manifest's `frameworks` field is read as the rows of the plain kind and written back under the same field, so a
+  manifest of 0.3.0 loads and saves unchanged.
+- **One path for every kind.** `discover` asks each detector about each folder it reads and puts what it returns on
+  the node; `materialize` and coherence's rewrite render one table per kind that has rows; `validate` checks every
+  row's path and runs its detector's check; `project`'s flat policy links every row of every kind. A row whose
+  detector is not installed is kept, shown and checked for its path, and reported once as of an unknown kind.
+- **By hand.** `add_row(target, into=, tree_root=, kind=, relative=True)` adds one row; `fold` is `add_row` with the
+  plain kind, and the module `tome` imports as `rows`. The command line gains `detectors` and `fold --kind`.
+- **What SkillTree ships.** No detector. Its own source names no agent, chapter, volume or tome.
+- **The marketplace leaves.** `registry.py`, `federation.py` and `marketplace.py`, their tests and their names in
+  `__init__.py` are removed, once the lowest layer that lists things carries them and no program imports them from
+  SkillTree, which the release flow's search shows. The two faults found in them — a second, local registry beside
+  the first, and a parent check that passes any parent whose name holds `github` — are fixed where they land.
+- **What the papers decide.** Each remaining module is judged against the papers read whole before this version is
+  built, the exchange and the reports queue among them.
 
-**What changes:** `model.py`, `tome.py` renamed `rows.py` with its alias, `materialize.py`, `cohere.py`, `validate.py`,
-`forest.py`, `cli.py`, `tests/test_tome.py` renamed `tests/test_rows.py`, the plugin's skill
-`skills/skilltree/SKILL.md` (its command table says what the command does in SkillTree's words), their group pages.
-**Proof:** a row added to two tables of one node, added again and refused; each table regenerated by a re-cohere; a
-manifest of 0.3.0 loaded, saved and equal; `fold` and `add_row(table="Frameworks")` writing the same bytes; a node of
-several tables projected flat; and a search of the package's source for the name of anything built on it finding
-nothing.
+**What changes:** `detect.py` (new), `model.py`, `tome.py` renamed `rows.py` with its alias, `materialize.py`,
+`cohere.py`, `validate.py`, `forest.py`, `cli.py`, `__init__.py`; `registry.py`, `federation.py`, `marketplace.py` and
+their three test files removed; `tests/test_tome.py` renamed `tests/test_rows.py`, and a new test file for detectors;
+the plugin's skill `skills/skilltree/SKILL.md`; their group pages. **Proof:** a test detector registered both ways
+finds its kind in a folder, its rows land on the node, its table is written and regenerated, its check fails a bad
+row; two detectors on one tree each see only their own kind; a row of an uninstalled detector is kept and reported; a
+manifest of 0.3.0 loads, saves and is equal; and a search of the package's source for the name of anything built on
+it finds nothing.
 
 ## 0.6.0 — the checks made true
 
 **At its end:** every check SkillTree makes tells the truth, and every default is portable.
 
 - **Every gate exits on a fault.** `cli exchange_validate` exits 1 on an error, as `validate` does.
-- **Portable rows by default.** `add_row` stores its path relative to the node's skill folder unless
-  `relative=False`; the command line's `--relative` becomes `--absolute`.
 - **What it needs, declared.** `pyproject.toml` gains the optional dependency `yaml` (PyYAML), and `load_exchange`
   refuses a YAML manifest without it in one line naming the extra.
 - **`extra_node` reported.** `cohere` reports a node folder on disk, with its own `.claude/skills/`, that the manifest
@@ -134,20 +137,13 @@ nothing.
 - **A remedy that fits.** `write_notifications` and the `notify`/`watch` commands take a remedy (`--remedy`, a line the
   notice prints under its findings); the default is `skilltree emit <root>`; an installation whose skills folder is a
   read-only release passes the line that re-makes it in a new release. The plugin's skill says both.
-- **No marketplace.** `registry.py`, `federation.py` and `marketplace.py`, their tests and their names in
-  `__init__.py` are removed: SkillTree lists nothing (`DESIGN.md` §6). This item is built only once the lowest layer
-  that lists things carries the three modules itself and no program imports them from SkillTree, which the release
-  flow's search shows; the two faults found in them — a second, local registry beside the first, and a parent check
-  that passes any parent whose name holds `github` — are fixed where the modules land.
 - **The map writes only where it may.** `write_map` refuses a folder that is a platform's loaded skills folder (named
   `skills` inside a `.claude`) and says where to write instead.
 - **Every surface tested.** The command line (through click's runner), `register_child`, `demo` and `exchange validate`
   get tests.
 - **The stylesheet** keeps only the rules its pages use, and has one for every class they use.
 
-**What changes:** `model.py`, `cohere.py`, `rows.py`, `search.py`, `mapper.py`, `cli.py`, `__init__.py`; `registry.py`,
-`federation.py`, `marketplace.py`, `tests/test_registry.py`, `tests/test_federation.py` and `tests/test_marketplace.py`
-removed; `pyproject.toml`, `skills/skilltree/SKILL.md`, `site/style.css`,
+**What changes:** `model.py`, `cohere.py`, `search.py`, `mapper.py`, `cli.py`, `pyproject.toml`, `skills/skilltree/SKILL.md`, `site/style.css`,
 a test per item, and every group page that covers a changed file. **Proof:** a test per item, each failing on the code
 of 0.5.0.
 

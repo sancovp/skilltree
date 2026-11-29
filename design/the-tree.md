@@ -3,7 +3,7 @@
 REFERENCE DETAIL — READ when its topic is the active task; NOT deprecated, NOT skippable
 
 Details `DESIGN.md` §2 and the library's names in ITS INTERFACE. The versions that change these files are in
-`the-versions.md` (0.4.2 for the one frontmatter writer, 0.5.0 for a node's named row tables, 0.6.0 for the identity
+`the-versions.md` (0.4.2 for the one frontmatter writer, 0.5.0 for a node's rows held per detector's kind, 0.6.0 for the identity
 parser in the model, 0.7.0 for versioned nodes).
 
 ## The design of this group
@@ -13,7 +13,7 @@ The tree is one data model and two operations on it. `model.py` holds the model 
 saves and loads the manifest with its source paths relative to itself, `assign_coords` (root `0`, child *i* `c.i`),
 `skill_name` (`<coord>-<name>` with a coordinate, the plain name without), `find_node` (by name or coordinate, with
 the path of names to it), `compose_summary` (a branch's short and full summary, a template), `crumb_path` (a
-breadcrumb's path, relative to the node's folder or absolute), and `tome_table` (the table of a node that holds rows, from its rows; `row_tables` from 0.5.0). In the
+breadcrumb's path, relative to the node's folder or absolute), and `tome_table` (the table of a node that holds rows, from its rows; one table per detector's kind from 0.5.0). In the
 design, reading an identity back into its coordinate and name is the model's too (`parse_identity`, 0.6.0), so no
 module keeps a pattern of its own for it.
 

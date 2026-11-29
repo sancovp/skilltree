@@ -71,7 +71,7 @@ The command line, `skilltree <command>`:
 | `validate <root>` | check that every node loads and every breadcrumb leads somewhere |
 | `map <folder> [--write]` | render any folder as one addressed index file |
 | `search <folder> <query> [--scope C] [--ext E] [--limit N]` | ranked search over any folder, optionally inside one branch |
-| `fold <dir> --into <node> --tree <root> [--relative]` | add a pointer row to a node's table: one skill folder registered on a node that holds rows |
+| `fold <dir> --into <node> --tree <root> [--relative]` | add a pointer row to a node's table |
 | `project <root> <target> [--policy progressive\|flat] [--link absolute\|relative] [--node N]` | surface a tree into a skills folder as links |
 | `notify <root> [--rules-dir D]` · `watch <root> [--interval S] [--once]` | write the tree's health into one notice file, once or on a timer |
 | `exchange build <manifest> <repo>` · `exchange validate <manifest> <repo>` | many trees in one repository under one master |
@@ -128,8 +128,8 @@ adapters of a later version.
 | **0.4.0** | trees that ship portable: relative breadcrumbs and manifest paths, localized only at install. | reached |
 | **0.4.1** | the install line names this package. | reached |
 | **0.4.2** | the design and its face: every file of SkillTree explained in its design, the README written from that design, one roadmap, frontmatter every parser reads, search that finds a tree's skills and answers any query, and no hosted workflow. | reached |
-| **0.5.0** | named row tables, under SkillTree's own names: a node holds any number of named tables of pointer rows, one operation adds a row to any of them, and what a table means is its caller's. | next |
-| **0.6.0** | the checks made true: every gate exiting non-zero on a fault, portable rows by default, one rule of addressing, a notice whose remedy fits the installation, and no marketplace code in a program that lists nothing. | next |
+| **0.5.0** | detectors: a package plugs in what SkillTree should detect in a folder beyond a skill, and what a node holds for it; SkillTree itself knows only skills, and the marketplace modules are gone. | next |
+| **0.6.0** | the checks made true: every gate exiting non-zero on a fault, one rule of addressing, and a notice whose remedy fits the installation. | next |
 | **0.7.0** | versioned skills: a skill placed again keeps its history, and descent and search go to its newest version. | next |
 | **0.8.0** | adapters for other coding agents: the same tree walked under Codex and under Gemini, each by its own emulation of descent. | next |
 | **1.0.0** | the positional map: wherever the agent stands, it is shown the branches above it and around it, and skills placed by the graph that owns them are restored when missing. | next |

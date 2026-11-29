@@ -150,7 +150,7 @@ Exchanges (`exchange.py`).
 
 ## `tests/test_federation.py` — 69 lines
 
-Federation (`federation.py`), a module that leaves SkillTree in 0.6.0 with this test.
+Federation (`federation.py`), a module that leaves SkillTree in 0.5.0 with this test.
 
 | lines | what it is | what it proves |
 |---|---|---|
@@ -167,7 +167,7 @@ Federation (`federation.py`), a module that leaves SkillTree in 0.6.0 with this 
 
 ## `tests/test_registry.py` — 77 lines
 
-The registry (`registry.py`), a module that leaves SkillTree in 0.6.0 with this test.
+The registry (`registry.py`), a module that leaves SkillTree in 0.5.0 with this test.
 
 | lines | what it is | what it proves |
 |---|---|---|
@@ -184,7 +184,7 @@ The registry (`registry.py`), a module that leaves SkillTree in 0.6.0 with this 
 
 ## `tests/test_marketplace.py` — 33 lines
 
-The local publish list (`marketplace.py`), a module that leaves SkillTree in 0.6.0 with this test.
+The local publish list (`marketplace.py`), a module that leaves SkillTree in 0.5.0 with this test.
 
 | lines | what it is | what it proves |
 |---|---|---|

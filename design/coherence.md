@@ -3,7 +3,7 @@
 REFERENCE DETAIL — READ when its topic is the active task; NOT deprecated, NOT skippable
 
 Details `DESIGN.md` §3. The versions that change this file are in `the-versions.md`: 0.4.2 (its frontmatter through
-`materialize._front`), 0.5.0 (every named row table of a node regenerated), 0.6.0 (`extra_node` reported, no strays from
+`materialize._front`), 0.5.0 (`discover` asking each detector, and one table per kind in the generated tail), 0.6.0 (`extra_node` reported, no strays from
 `emit`, the identity parser from the model, the notice's remedy fitted to the installation), 1.0.0 (the positional map
 and restoring projections).
 
