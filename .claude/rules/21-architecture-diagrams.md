@@ -29,6 +29,7 @@ flowchart TB
     FOREST["forest.py — project · link_tree · build_forest · §4"]:::ops
     DET["detect.py · rows.py — the detectors plugged in, and the rows each adds to a node · §4"]:::ops
     NAV["mapper.py · search.py — map and search · §5"]:::ops
+    ADAPT["adapters/ — a node's layer written for Codex and Gemini · §12"]:::ops
   end
 
   subgraph CORE["THE TREE"]
@@ -46,6 +47,7 @@ flowchart TB
     CLICK["click · SEAM: the command group"]:::dep
     FTS["SQLite FTS5 · SEAM: build_index / search"]:::dep
     CC["Claude Code · SEAM: the Read tool loads a folder's layer"]:::dep
+    AGENTS["Codex · Gemini · SEAM: each loads the skills of an .agents/skills folder"]:::dep
     UP["packages that plug a detector or a search tagger into SkillTree, the layer that holds exchanges, reports and a marketplace, and the programs that import it, found by the release flow's search · SEAM: the library's names, the command line, a Read of a node · §10"]:::dep
   end
 
@@ -67,6 +69,11 @@ flowchart TB
   MAT --> MODEL
   VAL --> MODEL
   MAT -.->|"writes the breadcrumbs it walks"| CC
+  CLI --> ADAPT
+  API --> ADAPT
+  ADAPT --> MODEL
+  ADAPT -->|"the one frontmatter writer"| MAT
+  ADAPT -.->|"writes the layer each reads"| AGENTS
   UP --> API
 ```
 

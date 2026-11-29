@@ -285,3 +285,24 @@ names to import.
 | 184-191 | `test_the_manifest_keeps_its_versions_across_a_load_and_save` | a manifest's `versions` survive a save and a load unchanged |
 | 192-204 | `test_the_command_line_places_and_searches_every_version` | `place` through click's runner, `search` answering the newest and `--all-versions` every version, and `place` into a node that does not exist exiting 1 |
 
+## `tests/test_adapters.py` — 134 lines
+
+The adapters (0.8.0): `adapters/__init__.py`, `adapters/codex.py`, `adapters/gemini.py` and the `adapt` command. Each
+agent's reader is recorded as code: Codex loads each skill folder one level under `.agents/skills` in the folder it
+starts in, Gemini every `SKILL.md` under `.agents/skills` at any depth. Every test here fails on 0.7.0, which has no
+`skilltree.adapters` to import.
+
+| lines | what it is | what it proves |
+|---|---|---|
+| 1-17 | docstring and imports | — |
+| 18-26 | `codex_reads` | the recorded Codex reader: the skills one level under a start folder's `.agents/skills` |
+| 27-32 | `gemini_reads` | the recorded Gemini reader: every `SKILL.md` under a folder's `.agents/skills`, however deep |
+| 33-43 | `_tree` | the fixture: a coordinated tree, a root with `debug` (two leaves) and `explain` |
+| 44-47 | `ROOT_LAYER` and `DEBUG_LAYER` | the identities each layer holds: the node's own and each child's |
+| 48-66 | `test_codex_reads_exactly_the_root_layer_and_descends_by_restarting_at_the_child` | Codex started at the root reads exactly the root's layer with its index summaries, each descend line naming `skilltree adapt codex` and a restart and no Read-tool line; descending writes the child's layer into the child's folder, and a leaf carries no descend block |
+| 67-82 | `test_gemini_holds_one_layer_at_a_time_in_one_folder` | Gemini's folder holds the root's layer and nothing below it, each descend line naming `skilltree adapt gemini` and a reload; descending replaces it with the child's layer, the root's skills gone |
+| 83-94 | `test_an_adapter_removes_only_what_it_wrote` | a skill of the folder's own survives every layer change, and the marker names what was written |
+| 95-105 | `test_the_tree_itself_is_never_changed_by_an_adapter` | every file of the tree outside the `.agents` folders is byte for byte the same after the Gemini and Codex adapters wrote layers from it, and the tree is still coherent and valid with Codex's layer in a node's folder |
+| 106-121 | `test_an_unknown_node_or_agent_is_refused` | a node the tree lacks and an agent with no adapter each raise, naming what is missing |
+| 122-134 | `test_the_command_line_adapts_and_descends` | `adapt codex` and `adapt gemini --node` through click's runner write the layers the readers then load, and `adapt gemini` with no target exits 1 |
+

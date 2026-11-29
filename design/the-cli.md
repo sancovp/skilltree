@@ -15,7 +15,7 @@ as arguments, calls the library function or functions that do its work — impor
 tried failed. The notice's folder defaults to Claude Code's own folder under
 the user's home and takes any other path.
 
-## `src/skilltree/cli.py` — 364 lines
+## `src/skilltree/cli.py` — 390 lines
 
 The `skilltree` console script (`pyproject.toml` `[project.scripts]`), and the door the plugin's skill runs.
 
@@ -38,8 +38,9 @@ The `skilltree` console script (`pyproject.toml` `[project.scripts]`), and the d
 | 224-235 | `validate` | the gate; exits non-zero on an error | a person, a script, a review | `validate` |
 | 236-263 | `fold` | adds a pointer row for a target to a node's table: `--kind` names a kind a detector speaks for, else a plain row; the path relative to the node's skill folder unless `--absolute` | a person, an agent | `rows.add_row` |
 | 264-289 | `place` | places a skill folder under a node, `--into`, `--tree`, `--name`, `--kind`, `--description`, `--localize`: a new child, or the next version of a child of that name; prints what it placed and the journal; exits 1 on a refusal | a person, an agent | `cohere.place` |
-| 290-305 | `detectors` | lists the detectors installed: each kind, its table's heading and columns, and who speaks for it; a plug-in that failed to load is named and the command exits 1 | a person, an agent | `detect.detectors`, `detect.load_errors` |
-| 306-323 | `project` | links a tree into a skills folder by a policy and a link form | a person, an installer | `forest.project` |
-| 324-360 | `demo` | builds a small tree in a temporary folder, shows the root's breadcrumbs, a path down, the gate passing, then the gate catching a renamed child | a person trying it | `materialize`, `validate` |
-| 361-364 | `__main__` | runs the group when the module is run | `python -m skilltree.cli` | `main` |
+| 290-315 | `adapt` | writes a node's layer for another coding agent, `adapt <agent> <root> [<target>] --node`: `codex` into the node's own folder unless a target is named, printing where Codex is started; `gemini` into the target it requires; prints the skills written; exits 1 on an unknown node or a missing target | a person, an agent under Codex or Gemini | `adapters.adapter`, `codex.write`, `gemini.write` |
+| 316-331 | `detectors` | lists the detectors installed: each kind, its table's heading and columns, and who speaks for it; a plug-in that failed to load is named and the command exits 1 | a person, an agent | `detect.detectors`, `detect.load_errors` |
+| 332-349 | `project` | links a tree into a skills folder by a policy and a link form | a person, an installer | `forest.project` |
+| 350-386 | `demo` | builds a small tree in a temporary folder, shows the root's breadcrumbs, a path down, the gate passing, then the gate catching a renamed child | a person trying it | `materialize`, `validate` |
+| 387-390 | `__main__` | runs the group when the module is run | `python -m skilltree.cli` | `main` |
 

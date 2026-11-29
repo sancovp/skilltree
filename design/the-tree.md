@@ -38,7 +38,7 @@ fail; warnings report an unknown kind, an undeclared breadcrumb and an undeclare
 `__init__.py` is the library's face: the version, read from the installed distribution or, in a checkout that is not
 installed, from `pyproject.toml`, and every public name re-exported from its module.
 
-## `src/skilltree/__init__.py` — 66 lines
+## `src/skilltree/__init__.py` — 69 lines
 
 The package's entry: every name a caller imports from `skilltree`, and its version. It imports from every module of
 the package and is imported by every caller of the library and by the tests.
@@ -47,9 +47,9 @@ the package and is imported by every caller of the library and by the tests.
 |---|---|---|---|---|
 | 1-7 | the module's docstring | says what a SkillTree is: skill dirs wired by Read-breadcrumbs, the validator as the system | — | — |
 | 8-19 | the version | `__version__` from the installed `agent-skilltree` distribution; when the package is not installed, the version `pyproject.toml` two folders up states, else `0+unknown` | callers of the library; `cli.py`'s `--version` reads the distribution itself | `importlib.metadata`, `tomllib` |
-| 20-47 | the re-exports | imports each public name from its module: materialize, model (the version names among them), forest, detect, rows, search, mapper, cohere (`place` among them), validate | every `from skilltree import …` | every module of the package |
-| 48-53 | the rows module's earlier name | makes `skilltree.tome`, the name 0.3.0 gave the rows module, answer with `rows`, as an import and as an attribute | the programs that import the module by that name | `sys.modules` |
-| 54-66 | `__all__` | the list of public names, the library's interface | `from skilltree import *` | — |
+| 20-49 | the re-exports | imports each public name from its module: materialize, model (the version names among them), forest, detect, rows, search, mapper, cohere (`place` among them), validate, and the `adapters` package with `adapter` and `ADAPTERS` | every `from skilltree import …` | every module of the package |
+| 50-55 | the rows module's earlier name | makes `skilltree.tome`, the name 0.3.0 gave the rows module, answer with `rows`, as an import and as an attribute | the programs that import the module by that name | `sys.modules` |
+| 56-69 | `__all__` | the list of public names, the library's interface | `from skilltree import *` | — |
 
 ## `src/skilltree/model.py` — 316 lines
 

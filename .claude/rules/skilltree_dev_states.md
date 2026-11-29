@@ -19,8 +19,8 @@ Phases: DESIGNED · BUILT · RELEASED (`22-seq-release-skilltree.md`). The READM
 | 0.4.2 | the design and its face — 0.4.2 | ● | ● | ● |
 | 0.5.0 | detectors — 0.5.0 | ● | ● | ● |
 | 0.6.0 | the checks made true — 0.6.0 | ● | ● | ● |
-| 0.7.0 | versioned skills — 0.7.0 | ● | ● | |
-| 0.8.0 | adapters for other coding agents — 0.8.0 | ● | | |
+| 0.7.0 | versioned skills — 0.7.0 | ● | ● | ● |
+| 0.8.0 | adapters for other coding agents — 0.8.0 | ● | ● | |
 | 1.0.0 | the positional map — 1.0.0 | ● | | |
 
 ## THE GAPS
@@ -70,4 +70,4 @@ Phases: RAISED · PUT · RULED · CLEARED. Questions only the owner can answer.
 | Do `registry.py`, `federation.py` and `marketplace.py` leave in 0.6.0, after the layer that lists things carries them, or sooner (`DESIGN.md` §6)? | ● | ● | ● | ● |
 | Is what SkillTree detects beyond a skill added by detectors plugged into it, in place of a fork of it (`DESIGN.md` §4)? | ● | ● | ● | ● |
 | Do the exchange and the reports queue, which the papers do not name, stay in SkillTree or leave with the rows (`design/the-versions.md` 0.5.0)? | ● | ● | ● | ● |
-| At 1.0.0, does SkillTree's positional map reflect treeshell's zones — the folders the basis treeshell's nav reflects — or stand on its own (`design/the-versions.md` 1.0.0)? | ● | | | |
+| At 1.0.0, does SkillTree's positional map reflect treeshell's zones — the folders the basis treeshell's nav reflects — or stand on its own (`design/the-versions.md` 1.0.0)? | ● | ● | ● | |

@@ -73,6 +73,7 @@ The command line, `skilltree <command>`:
 | `map <folder> [--write]` | render any folder as one addressed index file |
 | `search <folder> <query> [--scope C] [--ext E] [--limit N] [--all-versions]` | ranked search over any folder, optionally inside one branch; a skill kept in several versions answers with its newest unless every version is asked for |
 | `fold <target> --into <node> --tree <root> [--kind K] [--what-for TEXT] [--name NAME] [--absolute]` | add a pointer row to a node's table; `--kind` names a kind a detector speaks for |
+| `adapt codex\|gemini <root> [<target>] [--node N]` | write the layer of a node — its skill and each child's, with their summaries — into the `.agents/skills/` folder Codex or Gemini reads, each skill saying how to descend under that agent |
 | `detectors` | list the detectors installed: each kind SkillTree has been taught beyond a skill |
 | `project <root> <target> [--policy progressive\|flat] [--link absolute\|relative] [--node N]` | surface a tree into a skills folder as links |
 | `notify <root> [--rules-dir D] [--remedy TEXT]` · `watch <root> [--interval S] [--once] [--remedy TEXT]` | write the tree's health into one notice file, once or on a timer |
@@ -80,7 +81,8 @@ The command line, `skilltree <command>`:
 
 The library, `import skilltree`: `SkillTree`, `TreeNode`, `parse_identity`, `parse_version`, `version_identity`,
 `logical_name` and `newest` (the model), `materialize` and `validate` (write and
-check), `discover`, `cohere`, `emit`, `place`, `unemit` and `watch` (coherence), `project`, `link_tree` and `build_forest` (surfacing), `Detector`, `Problem`, `detectors`, `register`, `add_row` and `fold` (detectors and rows), and `build_map`, `build_index` and `search` (navigation).
+check), `discover`, `cohere`, `emit`, `place`, `unemit` and `watch` (coherence), `project`, `link_tree` and `build_forest` (surfacing), `Detector`, `Problem`, `detectors`, `register`, `add_row` and `fold` (detectors and rows), `build_map`, `build_index` and `search` (navigation), and `adapters`,
+`adapter` and `ADAPTERS` (other coding agents).
 
 </details>
 
@@ -113,8 +115,8 @@ tree announces itself.
 
 Python 3.11 or later and the `click` package, which pip installs with it. Search uses SQLite's FTS5, which ships with
 Python. Walking a tree by its breadcrumbs needs a coding
-agent whose file reader loads a folder's skills when it reads a file there — Claude Code does; other agents need the
-adapters of a later version.
+agent whose file reader loads a folder's skills when it reads a file there, as Claude Code's does; Codex and Gemini,
+which load skills from an `.agents/skills/` folder instead, walk the same tree through `skilltree adapt`.
 
 ## Roadmap
 
@@ -128,7 +130,7 @@ adapters of a later version.
 | **0.4.2** | the design and its face: every file of SkillTree explained in its design, the README written from that design, one roadmap, frontmatter every parser reads, search that finds a tree's skills and answers any query, and no hosted workflow. | reached |
 | **0.5.0** | detectors: a package plugs in what SkillTree should detect in a folder beyond a skill, and what a node holds for it; SkillTree itself knows only skills and names nothing built on it, and the exchange, the reports queue and the marketplace modules are gone. | reached |
 | **0.6.0** | the checks made true: every gate exiting non-zero on a fault, one rule of addressing, and a notice whose remedy fits the installation. | reached |
-| **0.7.0** | versioned skills: a skill placed again keeps its history, and descent and search go to its newest version. | next |
+| **0.7.0** | versioned skills: a skill placed again keeps its history, and descent and search go to its newest version. | reached |
 | **0.8.0** | adapters for other coding agents: the same tree walked under Codex and under Gemini, each by its own emulation of descent. | next |
 | **1.0.0** | the positional map: wherever the agent stands, it is shown the branches above it and around it, and skills placed by the graph that owns them are restored when missing. | next |
 

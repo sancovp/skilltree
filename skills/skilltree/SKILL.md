@@ -1,6 +1,6 @@
 ---
 name: skilltree
-description: "WHAT: turn a flat .claude/skills folder (or any folder of skills) into a walkable coordinate-addressed tree so the model loads one layer at a time instead of the whole pile - the skilltree CLI (discover, cohere, emit, unemit, place, map, search, fold, detectors, project, validate, watch). WHEN: when the user mentions skilltree, skill tree, too many skills, skills all load at once, organize/structure my skills, progressive disclosure for skills, tree-ify a flat skills folder, or a skills folder has grown past the point where tool selection degrades (any of)."
+description: "WHAT: turn a flat .claude/skills folder (or any folder of skills) into a walkable coordinate-addressed tree so the model loads one layer at a time instead of the whole pile - the skilltree CLI (discover, cohere, emit, unemit, place, map, search, fold, adapt, detectors, project, validate, watch). WHEN: when the user mentions skilltree, skill tree, too many skills, skills all load at once, organize/structure my skills, progressive disclosure for skills, tree-ify a flat skills folder, or a skills folder has grown past the point where tool selection degrades (any of)."
 ---
 
 # skilltree — walk the tree, never load the pile
@@ -34,6 +34,7 @@ skilltree --help >/dev/null 2>&1 || pip install agent-skilltree
 | `skilltree map <folder> [--write]` | render ANY flat folder as one coordinate-addressed index (progressive disclosure over a pile) |
 | `skilltree search <folder> <query> [--scope <coord>] [--all-versions]` | FTS5/BM25 retrieval; `--scope` restricts to a coordinate subtree; a skill kept in several versions answers with its newest unless `--all-versions` |
 | `skilltree fold <dir> --into <node> --tree <root> [--kind K]` | add a pointer row to a node's table (idempotent); `--kind` names a kind a detector speaks for |
+| `skilltree adapt codex\|gemini <root> [<target>] [--node <coord>]` | walk the tree under another coding agent: writes the node's layer into the `.agents/skills/` folder Codex (the node's own folder, where Codex is started) or Gemini (the target it reads) loads; each skill written says how to descend under that agent |
 | `skilltree detectors` | list the detectors installed: each kind SkillTree has been taught beyond a skill |
 | `skilltree project <root> <target> [--policy flat\|progressive]` | deploy a tree into a skills dir as symlinks |
 | `skilltree validate <root>` | gate: every breadcrumb must resolve |

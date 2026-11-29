@@ -21,6 +21,7 @@ from; the numbered sections after them are the design itself, one section per fe
 - for the plugin skill, the papers, the site and the build files → §9 · `design/the-public-face.md`
 - for the law of SkillTree's layer — what it stands on, and that it names nothing built on it → §10
 - for every version, each a design of its own → §11 · `design/the-versions.md`
+- for walking a tree under Codex or Gemini, which load skills otherwise than Claude Code → §12 · `design/adapters.md`
 - for releasing a version → the dev flow `.claude/rules/22-seq-release-skilltree.md`
 - for where anything stands → the board, `.claude/rules/skilltree_dev_states.md`; for the history →
   `CHANGELOG.md`
@@ -89,6 +90,7 @@ The command line, `skilltree <command>`:
 | `map <folder> [--write]` | render any folder as one addressed index file |
 | `search <folder> <query> [--scope C] [--ext E] [--limit N] [--all-versions]` | ranked search over any folder, optionally inside one branch; a skill kept in several versions answers with its newest unless every version is asked for |
 | `fold <target> --into <node> --tree <root> [--kind K] [--what-for TEXT] [--name NAME] [--absolute]` | add a pointer row to a node's table; `--kind` names a kind a detector speaks for |
+| `adapt codex\|gemini <root> [<target>] [--node N]` | write the layer of a node — its skill and each child's, with their summaries — into the `.agents/skills/` folder Codex or Gemini reads, each skill saying how to descend under that agent |
 | `detectors` | list the detectors installed: each kind SkillTree has been taught beyond a skill |
 | `project <root> <target> [--policy progressive\|flat] [--link absolute\|relative] [--node N]` | surface a tree into a skills folder as links |
 | `notify <root> [--rules-dir D] [--remedy TEXT]` · `watch <root> [--interval S] [--once] [--remedy TEXT]` | write the tree's health into one notice file, once or on a timer |
@@ -96,7 +98,8 @@ The command line, `skilltree <command>`:
 
 The library, `import skilltree`: `SkillTree`, `TreeNode`, `parse_identity`, `parse_version`, `version_identity`,
 `logical_name` and `newest` (the model), `materialize` and `validate` (write and
-check), `discover`, `cohere`, `emit`, `place`, `unemit` and `watch` (coherence), `project`, `link_tree` and `build_forest` (surfacing), `Detector`, `Problem`, `detectors`, `register`, `add_row` and `fold` (detectors and rows), and `build_map`, `build_index` and `search` (navigation).
+check), `discover`, `cohere`, `emit`, `place`, `unemit` and `watch` (coherence), `project`, `link_tree` and `build_forest` (surfacing), `Detector`, `Problem`, `detectors`, `register`, `add_row` and `fold` (detectors and rows), `build_map`, `build_index` and `search` (navigation), and `adapters`,
+`adapter` and `ADAPTERS` (other coding agents).
 
 ## HOW IT WORKS
 
@@ -127,8 +130,8 @@ tree announces itself.
 
 Python 3.11 or later and the `click` package, which pip installs with it. Search uses SQLite's FTS5, which ships with
 Python. Walking a tree by its breadcrumbs needs a coding
-agent whose file reader loads a folder's skills when it reads a file there — Claude Code does; other agents need the
-adapters of a later version.
+agent whose file reader loads a folder's skills when it reads a file there, as Claude Code's does; Codex and Gemini,
+which load skills from an `.agents/skills/` folder instead, walk the same tree through `skilltree adapt`.
 
 ## ITS VERSIONS
 
@@ -360,7 +363,8 @@ The files, line by line: `design/the-public-face.md`.
 - **Beneath it.** Claude Code's loading of a skills folder, which a Read of a file triggers for that file's folder
   (HOW IT WORKS); Python, `click` and SQLite's FTS5 (WHAT IT NEEDS). In the stack of skill layers it sits above the
   base skill package for Claude Code (`../paia-base-kit/DESIGN.md`), which says what a skill is and gives the steps to
-  make one; SkillTree arranges skills made that way.
+  make one; SkillTree arranges skills made that way. Beneath it too, where a tree is walked under another coding
+  agent, is that agent's own loading of an `.agents/skills/` folder, which the adapters write into (§12).
 - **Above it.** SkillTree holds no name, file, import or step of anything built on it. Whatever is built on it reaches
   it through three doors — the library, the command line, and a Read of a node — and keeps its own words for what it
   does with them: what a tree's nodes point at, what it lists or sells, which Reads it offers next. So SkillTree knows no kind of thing
@@ -384,3 +388,28 @@ The files, line by line: `design/the-public-face.md`.
 Each version is the highest version of this design reachable at its time, written as a design of its own: what
 SkillTree is at its end, what changes in which files, and what proves it. The released versions are the record of how
 the design was reached; the next ones are the way on. Every version, each complete: `design/the-versions.md`.
+
+## §12 Other coding agents — the adapters
+
+Claude Code loads a folder's skills when its Read tool reads a file there, and that is the edge a breadcrumb uses.
+Other coding agents load skills their own way, and the filesystem is the weakest substrate that supports a tree, so
+each needs its own emulation of the edge its platform omits; that each fails differently — Codex hides too much, Gemini
+hides nothing — is the reason for one adapter per agent, not an exception. The tree is never linked into another
+agent's folder. The portable foundation is the `SKILL.md` format and the `.agents/skills/` folder both agents read,
+and the index summaries every branch carries, so routing by metadata works under every agent.
+
+- **The layer.** An adapter writes the layer of the node the agent stands at — that node's own skill and each child's,
+  flattened, each keeping its body, its index summary and its tables — into `<target>/.agents/skills/`. In each skill
+  it writes, the Read-tool descend block is replaced by one line per child saying how to descend under that agent.
+  Before writing, it removes exactly the skills it wrote last, which a marker file in that folder names, and never
+  another skill. The tree's own files — its manifest and every node's `.claude` — are only read; a layer written into a
+  node's folder sits beside its `.claude`, where nothing of the tree reads it, so the tree stays coherent and valid.
+- **Codex**, which reads its skills once, from the folder it starts in: its adapter writes the layer into the node's
+  own folder in the tree (or a target named), and a child's line says to run `skilltree adapt codex` for the child and
+  start Codex again in the child's folder.
+- **Gemini**, which loads every skill under the folder it reads at once: its adapter writes only the current layer
+  into one folder and replaces it with the child's layer as the agent descends, so the rest of the tree stays out —
+  the gate on the eager load the platform does not ship. A child's line says to run `skilltree adapt gemini` for the
+  child and reload skills.
+
+The files, line by line: `design/adapters.md`.

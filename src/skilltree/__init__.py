@@ -44,6 +44,8 @@ from .cohere import (
     render_notifications, write_notifications, watch, NOTIFY_RULE,
 )
 from .validate import Violation, is_valid, validate
+from . import adapters
+from .adapters import ADAPTERS, adapter
 
 # the rows module under the name 0.3.0 gave it, for the programs that import it by that name
 import sys as _sys
@@ -62,5 +64,6 @@ __all__ = [
     "build_map", "write_map",
     "discover", "cohere", "emit", "place", "unemit", "Finding",
     "render_notifications", "write_notifications", "watch", "NOTIFY_RULE",
+    "adapters", "adapter", "ADAPTERS",
     "__version__",
 ]

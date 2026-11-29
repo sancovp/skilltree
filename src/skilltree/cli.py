@@ -289,6 +289,32 @@ def place_cmd(skill: Path, into: str, tree_root: Path, name: str | None, kind: s
     click.echo(f"  journal: {rep['journal']}  (reverse with `skilltree unemit`)")
 
 
+@main.command(name="adapt")
+@click.argument("agent", type=click.Choice(["codex", "gemini"]))
+@click.argument("root", type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.argument("target", required=False, type=click.Path(file_okay=False, path_type=Path))
+@click.option("--node", default=None, help="the node the agent stands at (name or coord; default the root)")
+def adapt_cmd(agent: str, root: Path, target: Path | None, node: str | None) -> None:
+    """Write the layer of a node into TARGET/.agents/skills for another coding agent: the node's skill and
+    each child's, with how to descend under that agent. Codex's TARGET defaults to the node's own folder,
+    where Codex is started; Gemini's is the folder Gemini reads, and is required."""
+    from .adapters import adapter
+    mod = adapter(agent)
+    if agent == "gemini" and target is None:
+        click.echo("✗ gemini needs TARGET: the folder Gemini reads its skills from")
+        raise SystemExit(1)
+    try:
+        rep = mod.write(root, target, node)
+    except ValueError as exc:
+        click.echo(f"✗ {exc}")
+        raise SystemExit(1)
+    click.echo(f"✓ {agent}: layer of {rep['node']} written to {rep['folder']} ({len(rep['skills'])} skill(s))")
+    for name in rep["skills"]:
+        click.echo(f"  - {name}")
+    if rep.get("start_in"):
+        click.echo(f"  start Codex in {rep['start_in']}")
+
+
 @main.command(name="detectors")
 def detectors_cmd() -> None:
     """List the detectors installed: each kind, its table's heading and columns, and who speaks for it."""

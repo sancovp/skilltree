@@ -11,4 +11,5 @@ The pages of SkillTree's design, each linked from the section of `../DESIGN.md` 
 | `the-cli.md` | the command line — `cli.py` line by line |
 | `the-tests.md` | what each test proves, and of which file |
 | `the-public-face.md` | the site, its script and the figure script line by line; the papers, the plugin skill and the build files |
+| `adapters.md` | walking a tree under Codex and Gemini — `adapters/__init__.py`, `codex.py`, `gemini.py` line by line |
 | `the-versions.md` | every version from 0.1.0 to 1.0.0, each a design of its own |
