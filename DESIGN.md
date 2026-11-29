@@ -256,8 +256,8 @@ four things for its kind: how to recognize one in a folder; what a row for it ho
 the check a row must pass, each finding saying what is wrong, why, and what fixes it. SkillTree does the rest the same way for every kind: `discover` asks each registered
 detector about each folder, a node holds the rows a detector returns, kept in the manifest under the detector's
 name, every writer of the node renders one table per detector, `validate` runs each detector's check, and a flat
-projection links every row. Several packages register detectors at once, each for its own kinds, and none knows
-another's. With no detector installed SkillTree is exactly what its papers describe.
+projection links every row. Several packages register detectors at once. Two may speak for one kind: the first says what the kind is, and a
+later one adds its own requirements to that kind as further checks, so a layer deepens a kind without redefining it. With no detector installed SkillTree is exactly what its papers describe.
 
 **Rows on a node.** A row is a pointer: a name, what it is for, where its skill lives, and whatever else its detector
 adds. One operation adds a row by hand, naming the detector's kind, upserting by the row's name and rewriting only

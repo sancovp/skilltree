@@ -102,6 +102,9 @@ detector. Nothing in the package names a thing built on it (`DESIGN.md` §4 · �
   the node; `materialize` and coherence's rewrite render one table per kind that has rows; `validate` checks every
   row's path and runs its detector's check; `project`'s flat policy links every row of every kind. A row whose
   detector is not installed is kept, shown and checked for its path, and reported once as of an unknown kind.
+- **One kind, several detectors.** A detector names the kind it speaks for; when two name the same kind, the rows
+  are one set, found by the first, and every check of both runs on each row, each finding naming the detector it
+  came from.
 - **By hand.** `add_row(target, into=, tree_root=, kind=, relative=True)` adds one row; `fold` is `add_row` with the
   plain kind, and the module `tome` imports as `rows`. The command line gains `detectors` and `fold --kind`.
 - **What SkillTree ships.** No detector. Its own source names no agent, chapter, volume or tome.
