@@ -28,12 +28,11 @@ from pathlib import Path
 from .materialize import _front as _front_text, _read_scalar   # the one frontmatter writer, and its reader
 from .detect import detect_found, heading_of
 from .model import (PLAIN_HEADING, PORTABLE_NOTE, SkillTree, TreeNode, assign_coords, compose_summary,
-                    crumb_path, kind_headings, rows_tables, set_kind_meta, skill_name)
+                    crumb_path, kind_headings, node_skills_dir, parse_identity, rows_tables, set_kind_meta,
+                    skill_name)
 
 # dirs that are never tree nodes
 _SKIP = {".claude", "kb", "__pycache__", ".git", "node_modules", ".aios.src"}
-# a coord-prefixed skill identity: "0.1.2-some-name" → ("0.1.2", "some-name")
-_COORD_RE = re.compile(r"^(\d+(?:\.\d+)*)-(.+)$")
 # Generated sections, in emit order: Index summary → Descend (branches), then one table per kind of
 # row the node holds. Everything from the first of those headings to EOF is regenerated.
 def _strip_generated(body: str, node: TreeNode) -> str:
@@ -46,10 +45,8 @@ def _strip_generated(body: str, node: TreeNode) -> str:
 _CRUMB_RE = re.compile(r"`([^`]+?)/SKILL\.md`")     # the path-before-SKILL.md, verb-agnostic
 _CRUMB = "- {name} ({kind}): Read `{path}`"          # the verb is the Read TOOL, never `cat`
 
-
-def _parse_ident(sdir_name: str) -> tuple[str | None, str]:
-    m = _COORD_RE.match(sdir_name)
-    return (m.group(1), m.group(2)) if m else (None, sdir_name)
+_parse_ident = parse_identity
+_skills_dir = node_skills_dir
 
 
 def _front(skill_md: Path) -> dict:
@@ -64,12 +61,6 @@ def _front(skill_md: Path) -> dict:
     return out
 
 
-def _skills_dir(node_dir: Path) -> Path:
-    """Where a node keeps its skills. A `.claude` dir (the USER level, `~/.claude`)
-    holds them at `<.claude>/skills`; a project/branch dir at `<dir>/.claude/skills`."""
-    return node_dir / "skills" if node_dir.name == ".claude" else node_dir / ".claude" / "skills"
-
-
 def _skill_dirs_in(node_dir: Path) -> list[Path]:
     cs = _skills_dir(node_dir)
     if not cs.exists():
@@ -77,20 +68,34 @@ def _skill_dirs_in(node_dir: Path) -> list[Path]:
     return sorted(d for d in cs.iterdir() if d.is_dir() and (d / "SKILL.md").exists())
 
 
-def _child_dirs(node_dir: Path) -> list[Path]:
-    """Plain sub-dirs that are themselves tree nodes (carry their own .claude/skills)."""
+def _is_tree_child(d: Path, *, detect: bool = False) -> bool:
+    """True when plain subdir `d` is a child node of THIS tree (carries skills under `.claude/skills`, has no
+    standalone `skilltree.json`, and is not an uncoordinated folder claimed by an installed detector)."""
+    if not (d / ".claude" / "skills").is_dir() or (d / "skilltree.json").is_file():
+        return False
+    sdirs = _skill_dirs_in(d)
+    if not sdirs and not _child_dirs(d, detect=detect):
+        return False
+    if detect and sdirs and not any(parse_identity(s.name)[0] for s in sdirs) and detect_found(d):
+        return False
+    return True
+
+
+def _child_dirs(node_dir: Path, *, detect: bool = False) -> list[Path]:
+    """Plain sub-dirs that are themselves tree nodes of this tree."""
     return sorted(d for d in node_dir.iterdir()
-                  if d.is_dir() and d.name not in _SKIP and (d / ".claude" / "skills").exists())
+                  if d.is_dir() and d.name not in _SKIP and not d.name.startswith(".")
+                  and _is_tree_child(d, detect=detect))
 
 
 # ── discover: live filesystem → SkillTree (reality) ──────────────────────────
-def _attach_rows(node: TreeNode, node_dir: Path) -> None:
-    """Ask every detector about each folder beside this node's `.claude` that is not itself a node,
+def _attach_rows(node: TreeNode, node_dir: Path, *, skip_names: set[str] | frozenset[str] = frozenset()) -> None:
+    """Ask every detector about each folder beside this node's `.claude` that is not a child node of this tree,
     and put what each returns on the node. A row's path is absolute here; a tree-making `emit` stores
     it relative to the node's skill folder."""
     for sub in sorted(d for d in node_dir.iterdir()
                       if d.is_dir() and d.name not in _SKIP and not d.name.startswith(".")
-                      and not (d / ".claude" / "skills").exists()):
+                      and d.name not in skip_names):
         for kind, (row, first) in detect_found(sub).items():
             p = Path(row.get("skill_path") or sub)
             row["skill_path"] = str((p if p.is_absolute() else sub / p).resolve())
@@ -109,7 +114,8 @@ def _discover_node(node_dir: Path, detect: bool = False) -> tuple[list[TreeNode]
 
     # children come from the plain sub-dirs that are nodes
     children: list[TreeNode] = []
-    for cd in _child_dirs(node_dir):
+    child_dirs = _child_dirs(node_dir, detect=detect)
+    for cd in child_dirs:
         kids, kstray = _discover_node(cd, detect)
         children.extend(kids)
         strays.extend(kstray)
@@ -119,11 +125,11 @@ def _discover_node(node_dir: Path, detect: bool = False) -> tuple[list[TreeNode]
 
     # an UNCOORDINATED skill ranks LAST (it can't be the root of a coordinated subtree).
     def _key(d: Path):
-        c, _ = _parse_ident(d.name)
+        c, _ = parse_identity(d.name)
         return (c.count(".") if c else 999, c or "~", d.name)
 
     def _leaf(sd: Path) -> TreeNode:
-        coord, name = _parse_ident(sd.name)
+        coord, name = parse_identity(sd.name)
         desc = re.sub(r"^\[[\d.]+\]\s*", "", _front(sd / "SKILL.md").get("description", ""))
         # skill_src = the CURRENT on-disk location (so emit can relocate it when tree-ifying)
         return TreeNode(name=name, kind="skill", description=desc or None,
@@ -138,7 +144,7 @@ def _discover_node(node_dir: Path, detect: bool = False) -> tuple[list[TreeNode]
         node = _leaf(own)
         node.children = children
         if detect:
-            _attach_rows(node, node_dir)
+            _attach_rows(node, node_dir, skip_names={cd.name for cd in child_dirs})
         return [node], strays
     return [_leaf(d) for d in sdirs] + children, strays
 
@@ -155,7 +161,7 @@ def discover(root: str | Path, *, forest_name: str | None = None) -> SkillTree:
         name=forest_name or root.name, kind="sc",
         description=f"(synthesized root over a bare forest of {len(nodes)})",
         children=nodes)
-    _attach_rows(top, root)                 # what the detectors find beside a bare forest is its root's
+    _attach_rows(top, root, skip_names={cd.name for cd in _child_dirs(root, detect=True)})
     return SkillTree(top)
 
 
@@ -205,13 +211,14 @@ def cohere(root: str | Path) -> list[Finding]:
     # walk canon with tree-path; check disk reality at each node
     def walk(node: TreeNode, path: list[str]) -> None:
         ndir = _node_dir(root, path)
+        sdir = _skills_dir(ndir)
         sname = skill_name(node)
-        smd = ndir / ".claude" / "skills" / sname / "SKILL.md"
+        smd = sdir / sname / "SKILL.md"
         # 1. node present on disk at its canonical coord?
         if not smd.exists():
             # maybe present under a DIFFERENT coord (coord drift) or missing entirely
-            alt = sorted((ndir / ".claude" / "skills").glob("*")) if (ndir / ".claude" / "skills").exists() else []
-            alt_named = [a.name for a in alt if _parse_ident(a.name)[1] == node.name]
+            alt = sorted(sdir.glob("*")) if sdir.exists() else []
+            alt_named = [a.name for a in alt if parse_identity(a.name)[1] == node.name]
             if alt_named:
                 findings.append(Finding("coord_drift", node.coord, node.name,
                     f"on disk as {alt_named[0]!r}, canon says {sname!r}"))
@@ -223,7 +230,7 @@ def cohere(root: str | Path) -> list[Finding]:
             if node.children:
                 body = smd.read_text(encoding="utf-8")
                 # compare by PLAIN name (strip the coord prefix); coord drift is its own finding
-                have = {_parse_ident(Path(p).name)[1] for p in _CRUMB_RE.findall(body)}
+                have = {parse_identity(Path(p).name)[1] for p in _CRUMB_RE.findall(body)}
                 want = {c.name for c in node.children}
                 missing = want - have
                 extra = have - want
@@ -237,6 +244,22 @@ def cohere(root: str | Path) -> list[Finding]:
             for s in strays:
                 findings.append(Finding("stray_skill", node.coord, node.name,
                     f"extra skill {s!r} sits in this node's root (not in the tree)"))
+        # 4. node folders on disk under ndir that the manifest does not declare
+        if ndir.is_dir():
+            want_children = {c.name for c in node.children}
+            holder = sdir / sname
+            row_dirs: set[Path] = set()
+            for held in node.rows.values():
+                for r in held:
+                    rp = Path(r.get("skill_path", ""))
+                    if not rp.is_absolute():
+                        rp = holder / rp
+                    target = rp.resolve()
+                    row_dirs.add(target.parent if target.is_file() else target)
+            for cd in _child_dirs(ndir):
+                if cd.name not in want_children and cd.resolve() not in row_dirs:
+                    findings.append(Finding("extra_node", node.coord, cd.name,
+                        f"node folder on disk ({cd}) not declared in manifest"))
         for c in node.children:
             walk(c, path + [c.name])
 
@@ -273,7 +296,7 @@ def _rewrite_node_md(smd: Path, node: TreeNode, node_dir: Path, localize: bool =
     if node.children:
         crumbs = [_CRUMB.format(
             name=skill_name(c), kind=c.kind,
-            path=crumb_path(node_dir / c.name / ".claude" / "skills" / skill_name(c) / "SKILL.md",
+            path=crumb_path(_skills_dir(node_dir / c.name) / skill_name(c) / "SKILL.md",
                             node_dir, localize=localize))
             for c in node.children]
         tail = (f"\n\n## Index summary\n{compose_summary(node, full=True)}\n\n"
@@ -303,11 +326,11 @@ def relink(root: str | Path, *, localize: bool = False) -> dict:
 
     def walk(node: TreeNode, node_dir: Path) -> None:
         nonlocal n
-        smd = node_dir / ".claude" / "skills" / skill_name(node) / "SKILL.md"
+        smd = _skills_dir(node_dir) / skill_name(node) / "SKILL.md"
         if node.children and smd.is_file():
             text = smd.read_text(encoding="utf-8")
             for c in node.children:
-                child_md = node_dir / c.name / ".claude" / "skills" / skill_name(c) / "SKILL.md"
+                child_md = _skills_dir(node_dir / c.name) / skill_name(c) / "SKILL.md"
                 pat = re.compile(r"^(- " + re.escape(skill_name(c)) + r" \(" + re.escape(c.kind)
                                  + r"\): Read `)[^`]+(`)", re.M)
                 path = crumb_path(child_md, node_dir, localize=localize)
@@ -345,7 +368,9 @@ def emit(root: str | Path, *, root_forest: bool = False,
     root = Path(root)
     manifest = root / "skilltree.json"
     synthesized = False
+    prior_manifest: str | None = None
     if manifest.exists():
+        prior_manifest = manifest.read_text(encoding="utf-8")
         tree = SkillTree.load(manifest)
     else:
         if not root_forest:
@@ -354,12 +379,12 @@ def emit(root: str | Path, *, root_forest: bool = False,
         synthesized = True
 
     assign_coords(tree.root)
-    journal: list[dict] = []      # only populated when synthesizing (i.e. when we MOVE)
+    journal: list[dict] = []      # populated whenever emit moves or creates folders
     n = 0
 
     def walk(node: TreeNode, node_dir: Path) -> None:
         nonlocal n
-        target_dir = node_dir / ".claude" / "skills" / skill_name(node)
+        target_dir = _skills_dir(node_dir) / skill_name(node)
         old_src = Path(node.skill_src) if node.skill_src else None
         if synthesized:                     # rows a detector found: stored relative to the node's skill folder
             for held in node.rows.values():
@@ -387,6 +412,18 @@ def emit(root: str | Path, *, root_forest: bool = False,
                                 "skill_md": orig})
                 shutil.move(str(old_src), str(target_dir))
             _rewrite_node_md(target_dir / "SKILL.md", node, node_dir, localize)
+        elif not synthesized and not target_dir.exists():
+            # giving an uncoordinated or drifted node its canonical identity: move the old folder in place
+            same = [d for d in _skill_dirs_in(node_dir)
+                    if parse_identity(d.name)[1] == node.name and d.resolve() != target_dir.resolve()]
+            if same:
+                old_dir = same[0]
+                orig = (old_dir / "SKILL.md").read_text(encoding="utf-8") \
+                    if (old_dir / "SKILL.md").exists() else ""
+                journal.append({"op": "move", "from": str(old_dir), "to": str(target_dir),
+                                "skill_md": orig})
+                shutil.move(str(old_dir), str(target_dir))
+            _rewrite_node_md(target_dir / "SKILL.md", node, node_dir, localize)
         else:
             existed = (target_dir / "SKILL.md").exists()
             _rewrite_node_md(target_dir / "SKILL.md", node, node_dir, localize)
@@ -398,13 +435,20 @@ def emit(root: str | Path, *, root_forest: bool = False,
 
     walk(tree.root, root)
     tree.save(manifest)
+    wrote_journal = False
     if synthesized:
         journal.append({"op": "manifest", "path": str(manifest)})
         (root / JOURNAL).write_text(json.dumps(journal, indent=2), encoding="utf-8")
+        wrote_journal = True
+    elif journal:
+        if prior_manifest is not None:
+            journal.append({"op": "restore_manifest", "path": str(manifest), "content": prior_manifest})
+        (root / JOURNAL).write_text(json.dumps(journal, indent=2), encoding="utf-8")
+        wrote_journal = True
     return {"ok": True, "nodes": n, "synthesized_root": synthesized,
             "root": skill_name(tree.root),
             "moves": sum(1 for e in journal if e["op"] in ("move", "desymlink")),
-            "journal": str(root / JOURNAL) if synthesized else None}
+            "journal": str(root / JOURNAL) if wrote_journal else None}
 
 
 def _prune_empty(d: Path, stop: Path) -> None:
@@ -457,6 +501,8 @@ def unemit(root: str | Path) -> dict:
             p = Path(entry["path"])
             if p.exists():
                 p.unlink()
+        elif op == "restore_manifest":
+            Path(entry["path"]).write_text(entry["content"], encoding="utf-8")
     jpath.unlink()
     return {"ok": True, "moved_back": moved, "removed": removed}
 
@@ -483,7 +529,8 @@ _NOTIFY_HEAD = (
 )
 
 
-def render_notifications(findings: list[Finding], *, root: str | Path) -> str:
+def render_notifications(findings: list[Finding], *, root: str | Path,
+                         remedy: str | None = None) -> str:
     """Render the body of the self-managed `00-system-notifications` rule."""
     lines = [_NOTIFY_HEAD, "## Warnings", ""]
     if not findings:
@@ -494,26 +541,29 @@ def render_notifications(findings: list[Finding], *, root: str | Path) -> str:
     for f in errs + warns:
         sev = _SEVERITY.get(f.kind, "WARN")
         lines.append(f"- {_BADGE[sev]} **{sev}** — {f}")
+    fix_line = remedy if remedy else (
+        "**Run the `skilltree` skill** (the recohere flow). In short: `skilltree emit <root>` "
+        "re-coheres the tree in place (add `--root-forest` to tree-ify a bare forest). This notice "
+        "clears itself on the next check."
+    )
     lines += [
         "", f"## To fix these ({len(errs)} error(s), {len(warns)} warning(s))",
         "",
         f"The SkillTree under `{root}` has **decohered**: its breadcrumbs / coordinates "
         "no longer match the tree's real shape (a bare forest, or stale wiring).",
         "",
-        "**Run the `skilltree` skill** (the recohere flow). In short: `skilltree emit <root>` "
-        "re-coheres the tree in place (add `--root-forest` to tree-ify a bare forest). This notice "
-        "clears itself on the next check.",
+        fix_line,
     ]
     return "\n".join(lines) + "\n"
 
 
 def write_notifications(root: str | Path, *, rules_dir: str | Path,
-                        only_if_changed: bool = True) -> dict:
+                        only_if_changed: bool = True, remedy: str | None = None) -> dict:
     """Run `cohere(root)`, render the verdict, and write the `system_notifications`
     rule into `rules_dir` (e.g. `~/.claude/rules`). Idempotent: only rewrites when
     the content changed (so a nominal tree doesn't churn the file every check)."""
     findings = cohere(root)
-    content = render_notifications(findings, root=Path(root))
+    content = render_notifications(findings, root=Path(root), remedy=remedy)
     rules_dir = Path(rules_dir)
     rules_dir.mkdir(parents=True, exist_ok=True)
     target = rules_dir / NOTIFY_RULE
@@ -526,7 +576,7 @@ def write_notifications(root: str | Path, *, rules_dir: str | Path,
 
 
 def watch(root: str | Path, *, rules_dir: str | Path, interval: float = 300,
-          iterations: int | None = None, sleep=None) -> dict:
+          iterations: int | None = None, sleep=None, remedy: str | None = None) -> dict:
     """The decoherence loop: every `interval` seconds, re-check the tree and refresh
     the notification rule. `iterations` bounds it (None = forever, for the real cron;
     1 = a single check, for tests). READ-ONLY on the tree — only the rule is written."""
@@ -535,7 +585,7 @@ def watch(root: str | Path, *, rules_dir: str | Path, interval: float = 300,
     n = 0
     last: dict = {}
     while iterations is None or n < iterations:
-        last = write_notifications(root, rules_dir=rules_dir)
+        last = write_notifications(root, rules_dir=rules_dir, remedy=remedy)
         n += 1
         if iterations is not None and n >= iterations:
             break

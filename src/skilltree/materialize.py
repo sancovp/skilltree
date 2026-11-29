@@ -19,7 +19,7 @@ from pathlib import Path
 import shutil
 
 from .model import (PORTABLE_NOTE, SkillTree, TreeNode, assign_coords, compose_summary, crumb_path,
-                    rows_tables, skill_name)
+                    node_skills_dir, rows_tables, skill_name)
 
 # A breadcrumb line is parseable by validate.py: `- <name> (<kind>): Read `<path>`` — the path
 # portable (relative to the node's folder) or localized (absolute); see model.crumb_path.
@@ -29,7 +29,7 @@ _CRUMB = "- {name} ({kind}): Read `{path}`"
 
 
 def node_skill_md(node_dir: Path, node_name: str) -> Path:
-    return node_dir / ".claude" / "skills" / node_name / "SKILL.md"
+    return node_skills_dir(node_dir) / node_name / "SKILL.md"
 
 
 def _yaml_scalar(v: str) -> str:

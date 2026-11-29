@@ -51,7 +51,7 @@ class Detector:
         return None
 
     def check(self, row: dict, node_dir: Path) -> list[Problem]:
-        """What is wrong with one row of this kind, held by the node at `node_dir`."""
+        """What is wrong with one row of this kind; `node_dir` is the node's skill folder (where relative `skill_path` resolves)."""
         return []
 
 

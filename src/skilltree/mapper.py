@@ -111,7 +111,16 @@ def build_map(folder: str | Path) -> str:
 
 
 def write_map(folder: str | Path) -> Path:
-    """Write the map to `<folder>/CLAUDE.md`; returns the path."""
-    dest = Path(folder) / "CLAUDE.md"
-    dest.write_text(build_map(folder), encoding="utf-8")
+    """Write the map to `<folder>/CLAUDE.md`; returns the path. Refuses a platform's loaded skills folder
+    (`skills` inside `.claude`), where writing a `CLAUDE.md` would seat an instruction file the owner did not write."""
+    p = Path(folder)
+    resolved = p.resolve()
+    if resolved.name == "skills" and resolved.parent.name == ".claude":
+        raise ValueError(
+            f"refused: {p} is a loaded skills folder (.claude/skills) — writing CLAUDE.md there seats an "
+            "instruction file the owner did not write; run `skilltree map <folder>` without --write, or write into "
+            "a separate folder instead"
+        )
+    dest = p / "CLAUDE.md"
+    dest.write_text(build_map(p), encoding="utf-8")
     return dest

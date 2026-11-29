@@ -17,7 +17,7 @@ import os
 from pathlib import Path
 
 from .detect import for_kind, heading_of
-from .model import PLAIN, SkillTree, find_node, is_row_name, set_kind_meta, skill_name
+from .model import PLAIN, SkillTree, find_node, is_row_name, node_skills_dir, set_kind_meta, skill_name
 
 
 def add_row(target: str | Path, *, into: str, tree_root: str | Path, kind: str = PLAIN,
@@ -62,7 +62,7 @@ def add_row(target: str | Path, *, into: str, tree_root: str | Path, kind: str =
     node_dir = tree_root
     for nm in path[1:]:
         node_dir = node_dir / nm
-    holder_dir = node_dir / ".claude" / "skills" / skill_name(node)
+    holder_dir = node_skills_dir(node_dir) / skill_name(node)
 
     front = _front(smd) if smd.is_file() else {}
     row_name = name or front.get("name") or (tdir.parent.name if tdir.is_file() else tdir.name)

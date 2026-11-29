@@ -113,7 +113,7 @@ The home page.
 | 278-286 | the last call | install, and the Dev Log | — | — |
 | 287-295 | the footer and the script | the project, the licence, the links | — | `app.js` |
 
-## `site/style.css` — 182 lines
+## `site/style.css` — 151 lines
 
 Read by both pages.
 
@@ -121,17 +121,14 @@ Read by both pages.
 |---|---|---|---|---|
 | 1-18 | the palette and the base | colours for dark and light schemes, the body and the main column | both pages | — |
 | 19-36 | the top bar | the brand, the links, the repository button | `index.html` | — |
-| 37-52 | the hero | the eyebrow, the headline, the subline, the buttons (`.btn-gold` among them, which no page uses), the proof line | `index.html` | — |
-| 53-62 | bands and sections | the kicker, the band heading and lede | `index.html` | — |
-| 63-74 | feature rows | text beside a code block | `index.html` | — |
-| 75-88 | the GlyphSteer band | rules for a band no page of this site uses | — | — |
-| 89-93 | the proof grid | rules for a grid no page uses | — | — |
-| 94-99 | section heads | `.sec-head` and `.sec-title`, which no page uses; `.updated`, the roadmap's date | `index.html` | — |
-| 100-109 | the last call and the Dev Log's header | `.finalcta` and `.install`, which no page uses; the header, title and tagline; `h2.legacy`, which no page uses | both pages | — |
-| 110-117 | narrow screens | the layout below 720 pixels | both pages | — |
-| 118-139 | the roadmap and the changelog | the version cards, their status bar and pill, the changelog's entries | `app.js` | — |
-| 140-142 | the footer and inline code | the footer; code | both pages | — |
-| 143-182 | the Dev Log | the list's cards, a post, its navigation (`.pbody .bb`, which no post uses) | `blog.html`, `blog.js` | — |
+| 37-51 | the hero | the eyebrow, the headline, the subline, the buttons, the proof line | `index.html` | — |
+| 52-64 | bands, checklist and CTA | the kicker, the band heading and lede, `.checklist` and `.cta-band` | `index.html` | — |
+| 65-75 | feature rows | text beside a code block | `index.html` | — |
+| 76-81 | timestamp and header | `.updated`, header, title and tagline | both pages | — |
+| 82-87 | narrow screens | the layout below 720 pixels | both pages | — |
+| 88-109 | the roadmap and the changelog | the version cards, their status bar and pill, the changelog's entries | `app.js` | — |
+| 110-112 | the footer and inline code | the footer; code | both pages | — |
+| 113-151 | the Dev Log | the list's cards, a post, its navigation | `blog.html`, `blog.js` | — |
 
 ## `papers/figures/figure1_crossover.py` — 132 lines
 

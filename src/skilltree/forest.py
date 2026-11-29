@@ -21,13 +21,13 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from .model import SkillTree, find_node, row_kinds, skill_name, is_row_name
+from .model import SkillTree, find_node, is_row_name, node_skills_dir, row_kinds, skill_name
 
 _CRUMB = "- {name} ({kind}): Read `{path}`"     # the Read TOOL injects the layer, not `cat`
 
 
 def _skill_dir(node_dir: Path, name: str) -> Path:
-    return Path(node_dir) / ".claude" / "skills" / name
+    return node_skills_dir(node_dir) / name
 
 
 def _symlink(link: Path, target: Path, *, relative: bool = False) -> Path | None:

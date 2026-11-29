@@ -26,6 +26,7 @@ from .model import (
     assign_coords,
     compose_summary,
     find_node,
+    parse_identity,
     rows_table,
     skill_name,
 )
@@ -51,7 +52,7 @@ __all__ = [
     "link_tree", "build_forest", "list_links", "unlink", "project",
     "Detector", "Problem", "detectors", "register", "unregister",
     "add_row", "fold", "rows_table", "find_node", "PLAIN",
-    "assign_coords", "skill_name",
+    "assign_coords", "skill_name", "parse_identity",
     "build_index", "search", "search_tree", "search_folder", "DEFAULT_EXTS",
     "build_map", "write_map",
     "discover", "cohere", "emit", "unemit", "Finding",

@@ -48,3 +48,13 @@ def test_write_map_creates_one_claude_md(tmp_path):
     dest = write_map(root)
     assert dest == root / "CLAUDE.md" and dest.exists()
     assert "skill map" in dest.read_text() and "0.1-a" in dest.read_text()
+
+
+def test_write_map_refuses_loaded_dotclaude_skills_folder(tmp_path):
+    import pytest
+    loaded = tmp_path / "proj" / ".claude" / "skills"
+    _skill(loaded / "a", "a", "x")
+    with pytest.raises(ValueError, match="loaded skills folder"):
+        write_map(loaded)
+    assert not (loaded / "CLAUDE.md").exists()
+

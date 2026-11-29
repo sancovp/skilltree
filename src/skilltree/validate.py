@@ -24,7 +24,8 @@ from pathlib import Path
 import re
 
 from .detect import check_row, for_kind
-from .model import KINDS, PLAIN, SkillTree, TreeNode, is_row_name, kind_heading, kind_headings, row_kinds, skill_name
+from .model import (KINDS, PLAIN, SkillTree, TreeNode, is_row_name, kind_heading, kind_headings,
+                    node_skills_dir, row_kinds, skill_name)
 
 # a breadcrumb is `- <name> (<kind>): Read `<path>`` — match the backticked SKILL.md path;
 # the path is relative to the node's folder (portable) or absolute (localized)
@@ -49,7 +50,7 @@ def _has_frontmatter(skill_md: Path) -> bool:
 
 
 def _skill_md(node_dir: Path, name: str) -> Path:
-    return node_dir / ".claude" / "skills" / name / "SKILL.md"
+    return node_skills_dir(node_dir) / name / "SKILL.md"
 
 
 def _walk(node: TreeNode, node_dir: Path, out: list[Violation]) -> None:
@@ -130,7 +131,7 @@ def _check_rows(node: TreeNode, kind: str, skill_md: Path, node_dir: Path, out: 
             f"rows of kind {kind!r}: no detector for it is installed — kept and shown, not checked"))
         return
     for row in rows:
-        for p in check_row(kind, row, node_dir):
+        for p in check_row(kind, row, skill_md.parent):
             out.append(Violation(p.level, node.name, f"row {row['name']!r} ({kind}): {p}"))
 
 

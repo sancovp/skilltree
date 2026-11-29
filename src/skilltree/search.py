@@ -18,8 +18,8 @@ import sqlite3
 from pathlib import Path
 
 from .materialize import _read_scalar
+from .model import parse_identity
 
-_COORD_NAME = re.compile(r"^([0-9][0-9.]*)-(.+)$")
 _FTS_TERMS = re.compile(r"\w+")
 DEFAULT_EXTS = (".md", ".txt", ".mdx", ".rst")     # folder-mode (foldersearch) corpus
 
@@ -56,15 +56,14 @@ def _read_skill(md: Path, facet_field: str | None = None) -> tuple[str, str, str
     facet_value = fv.group(1).strip() if fv else ""
     version = int(vs.group(1)) if vs else 1
     body = txt.split("---", 2)[-1].strip() if txt.lstrip().startswith("---") else txt.strip()
-    m = _COORD_NAME.match(name)
-    coord = m.group(1) if m else ""
+    coord_or_none, _ = parse_identity(name)
+    coord = coord_or_none or ""
     return coord, name, desc, body, facet_value, version
 
 
 def _logical(name: str) -> str:
     """The stable logical identity of a skill: drop the coord prefix and any `-v<N>` version suffix."""
-    m = _COORD_NAME.match(name)
-    base = m.group(2) if m else name
+    _, base = parse_identity(name)
     return re.sub(r"-v\d+$", "", base)
 
 

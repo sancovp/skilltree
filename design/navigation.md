@@ -23,7 +23,7 @@ read back as its text. A query's words are passed as quoted terms joined as alte
 is searched as a word and a query with no word finds nothing; the ranking is BM25; a scope keeps a coordinate and everything under it; a facet keeps the hits carrying
 one tag, which a caller's tagger made from a frontmatter field the caller names; newest-only keeps each logical skill's highest `version:`.
 
-## `src/skilltree/mapper.py` — 117 lines
+## `src/skilltree/mapper.py` — 126 lines
 
 Imported by `__init__.py` and the command line's `map`. It imports the model's addressing.
 
@@ -37,23 +37,23 @@ Imported by `__init__.py` and the command line's `map`. It imports the model's a
 | 80-90 | `_index` | the addressable index table | `build_map` | `skill_name` |
 | 91-96 | `_branches` | each branch's short summary | `build_map` | `compose_summary` |
 | 97-111 | `build_map` | the whole map text, with the count of skills and the depth | `write_map`, `cli map_cmd`, the tests | `assign_coords`, `build_tree`, `_folder_map`, `_index`, `_branches` |
-| 112-117 | `write_map` | writes the map as `CLAUDE.md` in the folder | `cli map_cmd`, the tests | `build_map` |
+| 112-126 | `write_map` | writes the map as `CLAUDE.md` in the folder; refuses a platform's loaded `.claude/skills` folder | `cli map_cmd`, the tests | `build_map` |
 
-## `src/skilltree/search.py` — 160 lines
+## `src/skilltree/search.py` — 159 lines
 
 Imported by `__init__.py` and the command line's `search`. It imports only the standard library; a tagger for a facet is passed in by the caller, and SkillTree ships none.
 
 | lines | what it is | what it does | called by | calls |
 |---|---|---|---|---|
 | 1-13 | the module's docstring | BM25 with coordinate-scoped search, and when a dense layer joins | — | — |
-| 14-24 | imports and constants | the frontmatter reader from `materialize`; the coordinate-name pattern, the word pattern, folder mode's default extensions | the functions below | — |
+| 14-24 | imports and constants | the frontmatter reader from `materialize`; `parse_identity` from `model`; the word pattern, folder mode's default extensions | the functions below | `model.parse_identity` |
 | 25-33 | `_title` | a non-skill file's title: its first line | `_read_skill` | — |
 | 34-45 | `_corpus` | the files indexed: every `SKILL.md`, or every file of the given extensions whose path below the root has no hidden part | `build_index` | — |
-| 46-61 | `_read_skill` | one file's coordinate, name and description (each a quoted scalar read back as its text, through `materialize._read_scalar`), its body, its value of the facet field when one is named, and its version | `build_index` | `_title`, `_read_scalar` |
-| 62-68 | `_logical` | a skill's identity with its coordinate and any `-vN` suffix removed | `search` | — |
-| 69-101 | `build_index` | the FTS5 table, filled from the corpus: name, description, body and tags indexed; coordinate, path, the facet field's value and version kept; with a tagger and a facet field, each file's value of the field turned into tags by the tagger's `code_tags` | `search_tree`, `search_folder`, callers of the library, the tests | `_corpus`, `_read_skill`, `sqlite3` |
-| 102-107 | `_fts_query` | the query's words as quoted terms joined as alternatives, empty when it has no word | `search` | — |
-| 108-143 | `search` | the ranked hits for a query: its words as quoted terms, an empty query no hit; kept to a coordinate and everything beneath it when scoped; kept to one facet tag when asked, the tag from the tagger's `tag_for` or the facet as given, matched as one quoted phrase, a facet holding no word no hit; the newest version of each skill when asked | `search_tree`, `search_folder`, callers of the library, the tests | `_fts_query`, `_logical` |
-| 144-152 | `search_tree` | indexes a tree's skills and searches them in one call, with a tagger and facet field when given | callers of the library, the tests | `build_index`, `search` |
-| 153-160 | `search_folder` | index any folder and search it in one call | `cli search_cmd`, the tests | `build_index`, `search` |
+| 46-61 | `_read_skill` | one file's coordinate (via `parse_identity`), name and description (each a quoted scalar read back as its text, through `materialize._read_scalar`), its body, its value of the facet field when one is named, and its version | `build_index` | `_title`, `_read_scalar`, `parse_identity` |
+| 62-67 | `_logical` | a skill's identity with its coordinate (via `parse_identity`) and any `-vN` suffix removed | `search` | `parse_identity` |
+| 68-100 | `build_index` | the FTS5 table, filled from the corpus: name, description, body and tags indexed; coordinate, path, the facet field's value and version kept; with a tagger and a facet field, each file's value of the field turned into tags by the tagger's `code_tags` | `search_tree`, `search_folder`, callers of the library, the tests | `_corpus`, `_read_skill`, `sqlite3` |
+| 101-106 | `_fts_query` | the query's words as quoted terms joined as alternatives, empty when it has no word | `search` | — |
+| 107-142 | `search` | the ranked hits for a query: its words as quoted terms, an empty query no hit; kept to a coordinate and everything beneath it when scoped; kept to one facet tag when asked, the tag from the tagger's `tag_for` or the facet as given, matched as one quoted phrase, a facet holding no word no hit; the newest version of each skill when asked | `search_tree`, `search_folder`, callers of the library, the tests | `_fts_query`, `_logical` |
+| 143-151 | `search_tree` | indexes a tree's skills and searches them in one call, with a tagger and facet field when given | callers of the library, the tests | `build_index`, `search` |
+| 152-159 | `search_folder` | index any folder and search it in one call | `cli search_cmd`, the tests | `build_index`, `search` |
 

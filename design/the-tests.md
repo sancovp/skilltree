@@ -28,9 +28,9 @@ The tree written and the gate (`materialize.py`, `validate.py`, `model.py`, `__i
 | 79-84 | `test_the_folder_carries_no_github_workflow` | no hosted runner's workflow is in the folder |
 | 85-91 | `test_json_round_trip_reorganizes_tree` | the manifest written beside a tree loads back with its shape |
 
-## `tests/test_coords.py` — 58 lines
+## `tests/test_coords.py` — 67 lines
 
-Coordinates (`model.assign_coords`, `skill_name`, `materialize`, `forest.link_tree`).
+Coordinates (`model.assign_coords`, `skill_name`, `parse_identity`, `materialize`, `forest.link_tree`).
 
 | lines | what it is | what it proves |
 |---|---|---|
@@ -39,7 +39,8 @@ Coordinates (`model.assign_coords`, `skill_name`, `materialize`, `forest.link_tr
 | 23-30 | `test_assign_coords_addresses_every_node` | every node's coordinate, and the root's identity `0-root` |
 | 31-41 | `test_materialize_with_coords_prefixes_skill_names` | each skill folder and frontmatter `name` carries its coordinate, and the tree passes the gate |
 | 42-51 | `test_link_tree_surfaces_coord_named_symlinks` | the surfaced links carry the coordinates |
-| 52-58 | `test_coords_off_is_unchanged` | without coordinates, plain names |
+| 52-59 | `test_coords_off_is_unchanged` | without coordinates, plain names |
+| 60-67 | `test_parse_identity_is_the_single_address_parser` | `model.parse_identity` parses valid `<coord>-<name>` identities and rejects malformed ones |
 
 ## `tests/test_emit_roundtrip.py` — 82 lines
 
@@ -52,7 +53,7 @@ The lossless round trip (`cohere.emit`, `cohere.unemit`, `cohere.cohere`).
 | 20-33 | `_snapshot` | every file's bytes, every link's target, every folder |
 | 34-82 | `test_emit_then_unemit_is_byte_identical` | a forest with extra files and a symlinked skill is tree-made — extra files carried, the link copied, the root synthesized, the tree coherent, Read breadcrumbs — and undone to a byte-identical snapshot, the link a link again |
 
-## `tests/test_cohere.py` — 202 lines
+## `tests/test_cohere.py` — 266 lines
 
 Discover, cohere and emit (`cohere.py`).
 
@@ -68,9 +69,12 @@ Discover, cohere and emit (`cohere.py`).
 | 106-135 | `test_emit_is_lossless_and_reversible` | moves are journaled, extra files carried, and undone with `SKILL.md` restored verbatim and the scaffold pruned |
 | 136-171 | `test_emit_handles_symlinked_skills` | a symlinked skill is copied with its extra files and its link restored exactly on undo, the link's target never touched |
 | 172-187 | `test_breadcrumbs_instruct_the_read_tool_not_cat` | the descend block says Read and never a literal `cat` |
-| 188-202 | `test_emit_reads_a_quoted_description_back_and_quotes_it_once` | a forest whose skills carry quoted descriptions is rooted with each read back as its text and quoted once |
+| 188-203 | `test_emit_reads_a_quoted_description_back_and_quotes_it_once` | a forest whose skills carry quoted descriptions is rooted with each read back as its text and quoted once |
+| 204-219 | `test_cohere_reports_extra_node_not_in_manifest` | an undeclared node folder on disk is reported as `extra_node` |
+| 220-244 | `test_emit_on_uncoordinated_tree_moves_without_strays_and_reverses` | giving an uncoordinated tree its coordinates moves folders in place leaving no strays, and `unemit` restores it |
+| 245-266 | `test_emit_and_cohere_on_dotclaude_root_use_skills_dir_not_nested_dotclaude` | rooting a `.claude` folder places the root skill in `.claude/skills/`, never `.claude/.claude/skills/`, and round-trips |
 
-## `tests/test_notifications.py` — 60 lines
+## `tests/test_notifications.py` — 73 lines
 
 The notice (`cohere.write_notifications`, `cohere.watch`).
 
@@ -81,7 +85,8 @@ The notice (`cohere.write_notifications`, `cohere.watch`).
 | 22-32 | `test_nominal_tree_writes_systems_nominal` | a coherent tree's notice says nominal and that SkillTree manages it |
 | 33-43 | `test_decohered_tree_writes_error_and_fix_instruction` | a bare forest's notice carries the error and how to fix it, naming the real `--root-forest` flag |
 | 44-51 | `test_write_is_idempotent_when_unchanged` | an unchanged verdict does not rewrite the file |
-| 52-60 | `test_watch_one_iteration_writes_the_rule` | one bounded tick writes the notice without sleeping |
+| 52-61 | `test_watch_one_iteration_writes_the_rule` | one bounded tick writes the notice without sleeping |
+| 62-73 | `test_custom_remedy_replaces_default_fix_line` | a custom `remedy` replaces the default in-place emit line |
 
 ## `tests/test_portable.py` — 109 lines
 
@@ -139,7 +144,7 @@ Surfacing (`forest.link_tree`, `build_forest`, `list_links`, `unlink`).
 | 38-49 | `test_build_forest_makes_one_top_entry_over_many_trees` | one forest root breadcrumbs, by Read, into each tree |
 | 50-59 | `test_list_and_unlink` | links listed as resolving, then removed |
 
-## `tests/test_mapper.py` — 50 lines
+## `tests/test_mapper.py` — 60 lines
 
 The map (`mapper.py`).
 
@@ -149,7 +154,8 @@ The map (`mapper.py`).
 | 10-14 | `_skill` | writes a skill |
 | 15-30 | `test_map_renders_the_three_sections_and_canonical_coords` | the three parts, the coordinates, the identities and the descriptions |
 | 31-43 | `test_build_tree_uses_skilltree_coordinate_code` | the map's coordinates come from the model |
-| 44-50 | `test_write_map_creates_one_claude_md` | one `CLAUDE.md` written |
+| 44-51 | `test_write_map_creates_one_claude_md` | one `CLAUDE.md` written |
+| 52-60 | `test_write_map_refuses_loaded_dotclaude_skills_folder` | `write_map` refuses a loaded `.claude/skills` folder |
 
 ## `tests/test_search.py` — 81 lines
 
@@ -206,7 +212,7 @@ Branch summaries (`model.compose_summary`, `materialize`, `search`).
 | 26-36 | `test_branch_is_retrievable_by_a_descendant_term` | a descendant's term finds its branch, not the sibling |
 | 37-45 | `test_internal_node_description_defaults_to_summary` | a branch with no description gets its summary |
 
-## `tests/test_detect.py` — 304 lines
+## `tests/test_detect.py` — 371 lines
 
 Detectors (`detect.py`, and every path a kind takes: `cohere.discover`, `cohere.emit`, `rows.add_row`, `validate`, `forest.project`).
 
@@ -232,5 +238,22 @@ Detectors (`detect.py`, and every path a kind takes: `cohere.discover`, `cohere.
 | 238-246 | `Escaping` | a test detector that names its row with a path out of any folder |
 | 247-275 | `test_a_row_name_that_is_not_one_folder_name_is_refused_everywhere` | a row named with a path is not taken by `discover` and is listed with its detector, is refused by `add_row`, is an error of the gate when a manifest holds it, and is never linked by a flat projection, which links nothing outside its target |
 | 276-284 | `Cookbook` | a second test detector of the kind `recipe`, with a heading and a column of its own, finding what the first does not |
-| 285-304 | `test_a_kind_takes_its_heading_from_its_defining_detector_on_every_path` | with two detectors of one kind, the kind's heading on a node is the defining detector's after `discover` and still after `add_row`, with no former heading recorded, and the tree passes its gate |
+| 285-305 | `test_a_kind_takes_its_heading_from_its_defining_detector_on_every_path` | with two detectors of one kind, the kind's heading on a node is the defining detector's after `discover` and still after `add_row`, with no former heading recorded, and the tree passes its gate |
+| 306-324 | `RelativePathCheckingDetector` | a test detector whose `check` resolves relative `skill_path` directly against the directory handed to it |
+| 325-336 | `test_detector_check_receives_holder_skill_dir_for_relative_paths` | `validate` hands a detector's `check` the node's skill folder so relative row paths resolve directly |
+| 337-371 | `test_discover_asks_detectors_about_folders_carrying_dotclaude_skills` | `discover` asks detectors about empty `.claude/skills` scaffolds, standalone trees with `skilltree.json`, and uncoordinated detected folders while preserving tree children |
+
+## `tests/test_cli.py` — 135 lines
+
+The command line (`cli.py`) and stylesheet hygiene (`site/style.css`).
+
+| lines | what it is | what it proves |
+|---|---|---|
+| 1-12 | docstring and imports | — |
+| 13-19 | `_flat` | writes a flat skills folder |
+| 20-56 | `test_cli_first_use_lifecycle_and_relink` | `cohere`, `emit --root-forest`, `tree`, `discover`, `validate`, `search --scope`, `relink` and `unemit` through click's runner |
+| 57-88 | `test_cli_build_validate_fold_detectors_and_project` | `build`, `fold`, `detectors`, `project` (`progressive` and `flat`) and `validate` failure exit code |
+| 89-117 | `test_cli_notify_watch_remedy_and_map_refusal` | `notify --remedy`, `watch --once --remedy`, `map` stdout, `map --write` refusal on `.claude/skills` and success on plain folders |
+| 118-124 | `test_cli_demo_runs_and_catches_corruption` | `demo` runs end to end and catches the corrupted breadcrumb |
+| 125-135 | `test_site_stylesheet_has_no_unused_or_missing_page_classes` | `site/style.css` drops unused rules and defines `.checklist` and `.cta-band` |
 

@@ -58,3 +58,16 @@ def test_watch_one_iteration_writes_the_rule(tmp_path):
     rep = watch(d, rules_dir=rules, iterations=1, sleep=lambda *_: None)
     assert rep["checks"] == 1
     assert (rules / NOTIFY_RULE).exists()
+
+
+def test_custom_remedy_replaces_default_fix_line(tmp_path):
+    """An installation whose skills folder is a read-only release passes its own remedy line."""
+    d = _flat(tmp_path / "proj", ["a", "b"])
+    rules = tmp_path / "rules"
+    remedy = "Cut a new release, run `skilltree emit <release>` there, then promote it."
+    rep = write_notifications(d, rules_dir=rules, remedy=remedy)
+    assert rep["nominal"] is False
+    body = (rules / NOTIFY_RULE).read_text()
+    assert remedy in body
+    assert "re-coheres the tree in place" not in body
+

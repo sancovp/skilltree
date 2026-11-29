@@ -109,11 +109,13 @@ _DEFAULT_RULES = Path.home() / ".claude" / "rules"
 @click.argument("root", type=click.Path(exists=True, file_okay=False, path_type=Path))
 @click.option("--rules-dir", type=click.Path(path_type=Path), default=None,
               help="where to write the managed rule (default ~/.claude/rules)")
-def notify_cmd(root: Path, rules_dir: Path | None) -> None:
+@click.option("--remedy", default=None,
+              help="custom remedy line printed under findings (e.g. for a read-only release skills folder)")
+def notify_cmd(root: Path, rules_dir: Path | None, remedy: str | None) -> None:
     """One decoherence check → (re)write the self-managed `system_notifications`
     rule. READ-ONLY on the tree; only the rule file changes. Exit 1 on any drift."""
     from .cohere import write_notifications
-    rep = write_notifications(root, rules_dir=rules_dir or _DEFAULT_RULES)
+    rep = write_notifications(root, rules_dir=rules_dir or _DEFAULT_RULES, remedy=remedy)
     state = "nominal" if rep["nominal"] else f"{rep['errors']} error(s), {rep['warnings']} warning(s)"
     wrote = "rewrote" if rep["changed"] else "unchanged"
     click.echo(f"[SKILLTREE] {state} — {wrote} {rep['path']}")
@@ -126,14 +128,16 @@ def notify_cmd(root: Path, rules_dir: Path | None) -> None:
               help="where to write the managed rule (default ~/.claude/rules)")
 @click.option("--interval", default=300, type=float, help="seconds between checks (default 300)")
 @click.option("--once", is_flag=True, help="run a single check and exit (for testing)")
-def watch_cmd(root: Path, rules_dir: Path | None, interval: float, once: bool) -> None:
+@click.option("--remedy", default=None,
+              help="custom remedy line printed under findings (e.g. for a read-only release skills folder)")
+def watch_cmd(root: Path, rules_dir: Path | None, interval: float, once: bool, remedy: str | None) -> None:
     """The decoherence cron: every --interval seconds, re-check the tree and refresh
     the `system_notifications` rule. Start as a background process. READ-ONLY on the
     tree (it only writes the rule); the FIX is agent-initiated via the skilltree skill."""
     from .cohere import watch
     rd = rules_dir or _DEFAULT_RULES
     click.echo(f"[SKILLTREE] watching {root} every {interval:.0f}s → {rd}")
-    watch(root, rules_dir=rd, interval=interval, iterations=1 if once else None)
+    watch(root, rules_dir=rd, interval=interval, iterations=1 if once else None, remedy=remedy)
 
 
 @main.command(name="tree")
@@ -161,7 +165,11 @@ def map_cmd(folder: Path, write: bool) -> None:
     to the coordinate you need). Uses skilltree's own coordinate scheme."""
     from .mapper import build_map, write_map
     if write:
-        click.echo(f"wrote {write_map(folder)}")
+        try:
+            click.echo(f"wrote {write_map(folder)}")
+        except ValueError as exc:
+            click.echo(f"✗ {exc}")
+            raise SystemExit(1)
     else:
         click.echo(build_map(folder))
 

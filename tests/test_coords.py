@@ -56,3 +56,12 @@ def test_coords_off_is_unchanged(tmp_path: Path):
     assert is_valid(root)
     assert (root / ".claude" / "skills" / "root" / "SKILL.md").is_file()
     assert not (root / ".claude" / "skills" / "0-root").exists()
+
+
+def test_parse_identity_is_the_single_address_parser():
+    from skilltree import parse_identity
+    assert parse_identity("0-root") == ("0", "root")
+    assert parse_identity("0.1.2-my-skill") == ("0.1.2", "my-skill")
+    assert parse_identity("plain-name") == (None, "plain-name")
+    assert parse_identity("0..1-bad") == (None, "0..1-bad")
+

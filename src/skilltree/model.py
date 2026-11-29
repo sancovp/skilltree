@@ -15,10 +15,12 @@ from dataclasses import dataclass, field
 import json
 import os
 from pathlib import Path
+import re
 
 KINDS = ("ac", "cor", "sc", "skill")
 PLAIN = "frameworks"                     # the kind of a row no detector speaks for; also its manifest field
 PLAIN_HEADING = "Frameworks"             # its table's heading, a stable format since 0.3.0
+_COORD_RE = re.compile(r"^(\d+(?:\.\d+)*)-(.+)$")
 
 
 @dataclass
@@ -64,6 +66,18 @@ def skill_name(node: "TreeNode") -> str:
     dir stays the plain `name`; only the skill identity carries the coord.
     """
     return f"{node.coord}-{node.name}" if node.coord else node.name
+
+
+def parse_identity(ident: str) -> tuple[str | None, str]:
+    """Read `<coord>-<name>` back into `(coord, name)`, or `(None, ident)` when uncoordinated."""
+    m = _COORD_RE.match(ident)
+    return (m.group(1), m.group(2)) if m else (None, ident)
+
+
+def node_skills_dir(node_dir: Path) -> Path:
+    """Where a node keeps its skills: `<.claude>/skills` when `node_dir` is a `.claude` dir, else `<dir>/.claude/skills`."""
+    node_dir = Path(node_dir)
+    return node_dir / "skills" if node_dir.name == ".claude" else node_dir / ".claude" / "skills"
 
 
 def compose_summary(node: "TreeNode", *, full: bool = False) -> str:

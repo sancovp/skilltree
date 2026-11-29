@@ -200,3 +200,67 @@ def test_emit_reads_a_quoted_description_back_and_quotes_it_once(tmp_path):
         md = tmp_path / "proj" / n / ".claude" / "skills" / f"{c}-{n}" / "SKILL.md"
         line = next(l for l in md.read_text().splitlines() if l.startswith("description: "))
         assert json.loads(line[len("description: "):]) == f"[{c}] the {n}: skill", line
+
+
+def test_cohere_reports_extra_node_not_in_manifest(tmp_path):
+    """A node folder on disk carrying its own .claude/skills that the manifest does not declare is reported as
+    extra_node."""
+    tree = SkillTree(TreeNode("root", "sc", children=[TreeNode("a", "cor")]))
+    root = tmp_path / "t"
+    materialize(tree, root, coords=True)
+    assert cohere(root) == []
+
+    rogue = root / "rogue" / ".claude" / "skills" / "rogue"
+    rogue.mkdir(parents=True)
+    (rogue / "SKILL.md").write_text("---\nname: rogue\ndescription: rogue\n---\nbody\n")
+
+    findings = cohere(root)
+    assert any(f.kind == "extra_node" and f.name == "rogue" for f in findings), [str(f) for f in findings]
+
+
+def test_emit_on_uncoordinated_tree_moves_without_strays_and_reverses(tmp_path):
+    """Giving an uncoordinated tree its coordinates moves each node's skill folder in place, journaled,
+    leaving no old uncoordinated folders behind as strays; unemit restores it."""
+    tree = SkillTree(TreeNode("root", "sc", children=[
+        TreeNode("a", "cor", children=[TreeNode("a1", "ac")]),
+        TreeNode("b", "ac"),
+    ]))
+    root = tmp_path / "t"
+    materialize(tree, root, coords=False)
+    (root / "a" / ".claude" / "skills" / "a" / "extra.txt").write_text("KEEP-ME")
+
+    rep = emit(root)
+    assert rep["ok"] and rep["moves"] == 4
+    assert cohere(root) == []
+    assert not (root / ".claude" / "skills" / "root").exists()
+    assert not (root / "a" / ".claude" / "skills" / "a").exists()
+    assert (root / "a" / ".claude" / "skills" / "0.1-a" / "extra.txt").read_text() == "KEEP-ME"
+
+    rep2 = unemit(root)
+    assert rep2["ok"] and rep2["moved_back"] == 4
+    assert (root / ".claude" / "skills" / "root" / "SKILL.md").is_file()
+    assert (root / "a" / ".claude" / "skills" / "a" / "extra.txt").read_text() == "KEEP-ME"
+    assert not (root / "a" / ".claude" / "skills" / "0.1-a").exists()
+
+
+def test_emit_and_cohere_on_dotclaude_root_use_skills_dir_not_nested_dotclaude(tmp_path):
+    """Running emit --root-forest on a user-level `.claude` folder places the root skill in `.claude/skills/`,
+    never in `.claude/.claude/skills/` (which Claude Code never loads), and passes cohere + validate + unemit."""
+    from skilltree import is_valid
+    dc = tmp_path / ".claude"
+    for n in ("alpha", "beta"):
+        (dc / "skills" / n).mkdir(parents=True)
+        (dc / "skills" / n / "SKILL.md").write_text(f"---\nname: {n}\ndescription: {n}\n---\nbody {n}\n")
+
+    rep = emit(dc, root_forest=True, forest_name="user-skills")
+    assert rep["ok"]
+    assert not (dc / ".claude").exists()
+    assert (dc / "skills" / "0-user-skills" / "SKILL.md").is_file()
+    assert (dc / "alpha" / ".claude" / "skills" / "0.1-alpha" / "SKILL.md").is_file()
+    assert cohere(dc) == []
+    assert is_valid(dc)
+
+    assert unemit(dc)["ok"]
+    assert (dc / "skills" / "alpha" / "SKILL.md").is_file()
+    assert not (dc / "skills" / "0-user-skills").exists()
+

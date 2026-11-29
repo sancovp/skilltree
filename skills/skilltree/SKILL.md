@@ -36,7 +36,8 @@ skilltree --help >/dev/null 2>&1 || pip install agent-skilltree
 | `skilltree detectors` | list the detectors installed: each kind SkillTree has been taught beyond a skill |
 | `skilltree project <root> <target> [--policy flat\|progressive]` | deploy a tree into a skills dir as symlinks |
 | `skilltree validate <root>` | gate: every breadcrumb must resolve |
-| `skilltree watch <root>` | the decoherence cron — a drifted tree announces itself |
+| `skilltree notify <root> [--rules-dir D] [--remedy TEXT]` | one decoherence check writing the managed notice rule (`--remedy` for a read-only release skills folder) |
+| `skilltree watch <root> [--rules-dir D] [--remedy TEXT]` | the decoherence cron — a drifted tree announces itself |
 
 ## The one law that makes descent work
 
@@ -47,9 +48,11 @@ bytes arrive, the skill does not load). Never descend with `cat`.
 ## The lowest-cost first run (on the user's own skills)
 
 ```bash
-skilltree cohere ~/.claude/skills   # see the drift before changing anything
-skilltree emit ~/.claude/skills --root-forest   # tree-ify (reversible: unemit)
+skilltree cohere ~/.claude                      # see the drift before changing anything
+skilltree emit ~/.claude --root-forest          # tree-ify (reversible: unemit)
 ```
+
+For an installation whose skills folder is a read-only release, pass `--remedy` to `notify` / `watch` and run `emit` on the new release while it is writable, then promote it.
 
 ## Going deeper
 

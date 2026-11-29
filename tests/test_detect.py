@@ -302,3 +302,70 @@ def test_a_kind_takes_its_heading_from_its_defining_detector_on_every_path(tmp_p
     assert add_row(stew / "recipe.txt", into=rootname, tree_root=flat, kind="recipe", serves="4")["ok"]
     assert meta()["heading"] == "Recipes" and "former" not in meta()        # add_row: the same one
     assert is_valid(flat)
+
+
+class RelativePathCheckingDetector(Detector):
+    """A detector whose check resolves the row's relative skill_path directly against the dir handed to check()."""
+    def __init__(self):
+        super().__init__(kind="kit", heading="Kits", name="relpath-test")
+
+    def detect(self, folder: Path):
+        if (folder / ".claude").is_dir() and (folder / "KIT.md").is_file():
+            return {"name": folder.name, "what_for": "a kit", "skill_path": "KIT.md"}
+        return None
+
+    def check(self, row: dict, node_dir: Path):
+        target = Path(row["skill_path"])
+        if not target.is_absolute():
+            target = Path(node_dir) / target
+        if not target.is_file():
+            return [Problem(kind="unresolvable-from-base", detail=f"cannot read {target}", level="error")]
+        return []
+
+
+def test_detector_check_receives_holder_skill_dir_for_relative_paths(tmp_path: Path, plugged):
+    """validate hands a detector's check() the node's skill folder so relative row paths resolve directly."""
+    plugged(RelativePathCheckingDetector())
+    root = _tree(tmp_path)
+    kit = tmp_path / "my-kit"
+    (kit / ".claude").mkdir(parents=True)
+    (kit / "KIT.md").write_text("# my kit\n")
+    assert add_row(kit / "KIT.md", into="mains", tree_root=root, kind="kit")["ok"]
+    errs = [v for v in validate(root) if v.severity == "error"]
+    assert errs == [], [str(e) for e in errs]
+
+
+def test_discover_asks_detectors_about_folders_carrying_dotclaude_skills(tmp_path: Path, plugged):
+    """discover asks detectors about folders carrying `.claude/skills` (empty scaffold, standalone tree with
+    skilltree.json, or uncoordinated detected folder) while preserving normal coordinated child nodes."""
+    plugged(RelativePathCheckingDetector())
+    flat = tmp_path / "home"
+    for n in ("alpha", "beta"):
+        (flat / ".claude" / "skills" / n).mkdir(parents=True)
+        (flat / ".claude" / "skills" / n / "SKILL.md").write_text(f"---\nname: {n}\ndescription: {n}\n---\nbody\n")
+
+    # 1. folder with empty .claude/skills scaffold
+    k1 = flat / "kit-empty"
+    (k1 / ".claude" / "skills").mkdir(parents=True)
+    (k1 / "KIT.md").write_text("# empty skills scaffold\n")
+
+    # 2. standalone nested tree carrying its own skilltree.json + .claude/skills
+    k2 = flat / "kit-tree"
+    materialize(SkillTree(TreeNode("kit-tree", "sc")), k2, coords=True)
+    (k2 / "KIT.md").write_text("# standalone tree\n")
+
+    # 3. folder with uncoordinated .claude/skills/<skill>
+    k3 = flat / "kit-skill"
+    (k3 / ".claude" / "skills" / "helper").mkdir(parents=True)
+    (k3 / ".claude" / "skills" / "helper" / "SKILL.md").write_text("---\nname: helper\ndescription: h\n---\nb\n")
+    (k3 / "KIT.md").write_text("# folder with skills\n")
+
+    live = discover(flat)
+    assert sorted(r["name"] for r in live.root.rows.get("kit", [])) == ["kit-empty", "kit-skill", "kit-tree"]
+    assert sorted(c.name for c in live.root.children) == ["alpha", "beta"]
+
+    assert emit(flat, root_forest=True)["ok"]
+    assert is_valid(flat)
+    from skilltree.cohere import cohere
+    assert cohere(flat) == []
+
