@@ -238,6 +238,8 @@ The files, line by line: `design/coherence.md`.
 
 ## §4 Surfacing and the tome — project, forests, fold, volumes
 
+**A layer knows itself and what is beneath it, never what is above.** SkillTree is a program beneath ChainCompiler and SkillTome and holds nothing of theirs. What this section calls a volume and a tome are SkillTome's things: SkillTree's part is one tree operation, a row added to a node and that node's table redrawn, and it carries a name of SkillTree's own. The tome's words, and the typed volume planned as 0.5.0, are SkillTome's.
+
 **Projecting.** One operation, `project`, puts a tree in front of a platform by symlinks, never copies, so the tree
 stays the only source and edits reach every place it is seen. *Progressive*: the root and its first-layer branches are
 linked into the target skills folder; everything deeper stays behind breadcrumbs. *Flat*: a volume node's held rows
@@ -288,6 +290,8 @@ meaning-based layer joins only when misses that BM25 cannot catch are recorded.
 The files, line by line: `design/navigation.md`.
 
 ## §6 Many trees — exchanges, registries, federation, the reports queue
+
+**A layer knows itself and what is beneath it, never what is above.** SkillTree is a program and sells nothing, so it keeps no marketplace. Several trees under one master tree, the exchange, is a tree operation and is SkillTree's. The registry, its trust levels and gate, the local publish list and the walk from a registry to its children are a marketplace's, and belong to ChainCompiler, the lowest layer with things to list (`../chaincompiler/DESIGN.md` §15).
 
 **An exchange** is several trees in one repository under one master: a manifest (JSON, or YAML when PyYAML is
 installed) names the members and the master; `build` writes each member under `trees/<name>/` and a master skill whose
