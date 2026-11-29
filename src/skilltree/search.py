@@ -18,7 +18,7 @@ import sqlite3
 from pathlib import Path
 
 from .materialize import _read_scalar
-from .model import parse_identity
+from .model import parse_identity, parse_version
 
 _FTS_TERMS = re.compile(r"\w+")
 DEFAULT_EXTS = (".md", ".txt", ".mdx", ".rst")     # folder-mode (foldersearch) corpus
@@ -62,9 +62,9 @@ def _read_skill(md: Path, facet_field: str | None = None) -> tuple[str, str, str
 
 
 def _logical(name: str) -> str:
-    """The stable logical identity of a skill: drop the coord prefix and any `-v<N>` version suffix."""
-    _, base = parse_identity(name)
-    return re.sub(r"-v\d+$", "", base)
+    """The identity every version of a skill shares: its name with any `-v<N>` version suffix removed, its coordinate
+    kept, so two skills of one name in different branches stay apart."""
+    return parse_version(name)[0]
 
 
 def build_index(root_dir: str | Path, db_path: str = ":memory:",
@@ -108,11 +108,11 @@ def _fts_query(q: str) -> str:
 
 def search(con: sqlite3.Connection, query: str, *, scope_coord: str | None = None,
            facet: str | None = None, tagger=None, limit: int = 10,
-           newest_only: bool = False) -> list[dict]:
+           newest_only: bool = True) -> list[dict]:
     """BM25-ranked search, optionally scoped to a coordinate subtree and/or kept to one facet
     (`facet`: a tag, or a value the tagger's `tag_for` turns into its tag).
-    `newest_only=True` forwards only the **newest `version` per logical skill** (history kept on disk,
-    but search returns the latest) — the self-expansion/freshness routing."""
+    By default it answers with the **newest `version` of each skill** — older versions stay on disk and
+    are reached by their identities; `newest_only=False` answers every version."""
     match = _fts_query(query)
     if not match:                          # a query with no word finds nothing
         return []
@@ -133,18 +133,24 @@ def search(con: sqlite3.Connection, query: str, *, scope_coord: str | None = Non
              "version": int(r[5]) if str(r[5]).isdigit() else 1, "score": r[6]}
             for r in con.execute(sql, params)]
     if newest_only:
-        best: dict[str, dict] = {}
-        for h in hits:                     # keep the highest version per logical name
+        # only an identity that carries `-v<N>` is a version; every other hit stands as it is
+        kept: list[dict] = []
+        best: dict[str, tuple[int, dict]] = {}
+        for h in hits:
+            number = parse_version(h["name"])[1]
+            if number is None:
+                kept.append(h)
+                continue
             k = _logical(h["name"])
-            if k not in best or h["version"] > best[k]["version"]:
-                best[k] = h
-        hits = sorted(best.values(), key=lambda h: h["score"])
+            if k not in best or number > best[k][0]:
+                best[k] = (number, h)
+        hits = sorted(kept + [h for _, h in best.values()], key=lambda h: h["score"])
     return hits[:limit]
 
 
 def search_tree(root_dir: str | Path, query: str, *, scope_coord: str | None = None,
                 facet: str | None = None, tagger=None, facet_field: str | None = None,
-                limit: int = 10, newest_only: bool = False) -> list[dict]:
+                limit: int = 10, newest_only: bool = True) -> list[dict]:
     """Convenience: index a SKILL.md tree and search it in one call."""
     return search(build_index(root_dir, tagger=tagger, facet_field=facet_field), query,
                   scope_coord=scope_coord, facet=facet, tagger=tagger, limit=limit,
@@ -152,8 +158,10 @@ def search_tree(root_dir: str | Path, query: str, *, scope_coord: str | None = N
 
 
 def search_folder(folder: str | Path, query: str, *, scope_coord: str | None = None,
-                  exts: "tuple[str, ...] | None" = DEFAULT_EXTS, limit: int = 10) -> list[dict]:
+                  exts: "tuple[str, ...] | None" = DEFAULT_EXTS, limit: int = 10,
+                  newest_only: bool = True) -> list[dict]:
     """Convenience: index ANY folder's text files and
     BM25-search them in one call. `scope_coord` restricts to a coordinate subtree when the folder
     carries skilltree coordinates; on a plain folder it is simply coordinate-free search."""
-    return search(build_index(folder, exts=exts), query, scope_coord=scope_coord, limit=limit)
+    return search(build_index(folder, exts=exts), query, scope_coord=scope_coord, limit=limit,
+                  newest_only=newest_only)

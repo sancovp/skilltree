@@ -91,9 +91,9 @@ def relink_cmd(root: Path, localize: bool) -> None:
 @main.command(name="unemit")
 @click.argument("root", type=click.Path(exists=True, file_okay=False, path_type=Path))
 def unemit_cmd(root: Path) -> None:
-    """Reverse the last tree-ifying `emit`: replay `.emit-journal.json` backwards —
-    move every relocated skill dir back, restore its SKILL.md, drop the synthesized
-    root + manifest. Lossless undo."""
+    """Reverse the last journaled step — a tree-making `emit` or a `place`: replay `.emit-journal.json`
+    backwards — move every relocated skill dir back, restore its SKILL.md and every file the step
+    rewrote, drop what it created. Run it again to undo the step before. Lossless undo."""
     from .cohere import unemit
     rep = unemit(root)
     if not rep.get("ok"):
@@ -181,13 +181,17 @@ def map_cmd(folder: Path, write: bool) -> None:
               help="restrict to a coordinate subtree, e.g. 0.1 (when the folder carries skilltree coordinates)")
 @click.option("--ext", default=None, help="comma-separated extensions (default: SKILL.md files when any, else .md,.txt,.mdx,.rst)")
 @click.option("--limit", default=10, type=int)
-def search_cmd(folder: Path, query: str, scope_coord: str | None, ext: str | None, limit: int) -> None:
+@click.option("--all-versions", is_flag=True, help="answer every version of a skill, not only its newest")
+def search_cmd(folder: Path, query: str, scope_coord: str | None, ext: str | None, limit: int,
+               all_versions: bool) -> None:
     """FTS5/BM25 search over ANY folder: its skills when it holds any SKILL.md, else its text files
-    (or the --ext files). `--scope` restricts to a coordinate subtree when names carry coordinates."""
+    (or the --ext files). `--scope` restricts to a coordinate subtree when names carry coordinates.
+    A skill kept in several versions is answered by its newest unless --all-versions."""
     from .search import search_folder, DEFAULT_EXTS
     exts = (tuple(e if e.startswith(".") else "." + e for e in ext.split(",")) if ext
             else None if any(folder.rglob("SKILL.md")) else DEFAULT_EXTS)
-    hits = search_folder(folder, query, scope_coord=scope_coord, exts=exts, limit=limit)
+    hits = search_folder(folder, query, scope_coord=scope_coord, exts=exts, limit=limit,
+                         newest_only=not all_versions)
     where = f" in {scope_coord}" if scope_coord else ""
     if not hits:
         click.echo(f"(no matches{where} for: {query})")
@@ -257,6 +261,32 @@ def fold_cmd(target: Path, into: str, tree_root: Path, kind: str | None, what_fo
     verb = "updated" if rep["updated"] else "added"
     click.echo(f"✓ {verb} row {rep['row']['name']!r} on node {rep['node']!r} "
                f"({rep['rows']} row(s) of kind {rep['kind']})")
+
+
+@main.command(name="place")
+@click.argument("skill", type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.option("--into", required=True, help="the node the skill is placed under (name or coord)")
+@click.option("--tree", "tree_root", required=True,
+              type=click.Path(exists=True, file_okay=False, path_type=Path),
+              help="the materialized tree root (holds skilltree.json)")
+@click.option("--name", default=None, help="the node's name (default: the skill's frontmatter name)")
+@click.option("--kind", default="skill", help="the node's kind when it is new: ac, cor, sc or skill")
+@click.option("--description", default=None, help="the node's description (default: the skill's)")
+@click.option("--localize", is_flag=True, help="write breadcrumbs absolute for THIS machine; default is portable")
+def place_cmd(skill: Path, into: str, tree_root: Path, name: str | None, kind: str,
+              description: str | None, localize: bool) -> None:
+    """Place the skill folder SKILL under a node. A new name becomes a new child; a name the node has
+    becomes the child's next version — the earlier kept on disk, the breadcrumb led to the newest.
+    Journaled: `skilltree unemit` undoes it."""
+    from .cohere import place
+    rep = place(skill, into=into, tree_root=tree_root, name=name, kind=kind,
+                description=description, localize=localize)
+    if not rep.get("ok"):
+        click.echo(f"✗ {rep.get('error')}")
+        raise SystemExit(1)
+    what = f"version {rep['version']} of" if rep.get("version") else "new node"
+    click.echo(f"✓ placed {what} {rep['node']} under {rep['parent']}")
+    click.echo(f"  journal: {rep['journal']}  (reverse with `skilltree unemit`)")
 
 
 @main.command(name="detectors")

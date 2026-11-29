@@ -257,3 +257,31 @@ The command line (`cli.py`) and stylesheet hygiene (`site/style.css`).
 | 118-124 | `test_cli_demo_runs_and_catches_corruption` | `demo` runs end to end and catches the corrupted breadcrumb |
 | 125-135 | `test_site_stylesheet_has_no_unused_or_missing_page_classes` | `site/style.css` drops unused rules and defines `.checklist` and `.cta-band` |
 
+## `tests/test_versions.py` — 204 lines
+
+Versioned skills (0.7.0): `cohere.place`, versions in `discover`, `cohere` and `emit`, the journal stack in `unemit`,
+the model's version names, the manifest's `versions`, `validate`'s version warnings, `search`'s newest-by-default, and
+the `place` and `search --all-versions` commands. Every test here fails on 0.6.0, which has no `place` and no version
+names to import.
+
+| lines | what it is | what it proves |
+|---|---|---|
+| 1-14 | docstring and imports | — |
+| 15-22 | `_skill` | writes a skill folder with a `SKILL.md` and any extra files |
+| 23-31 | `_tree` | the fixture: a coordinated tree, a root with `debug` (from a source skill) and `explain` |
+| 32-44 | `_snapshot` | every path under a folder with its bytes, its link target or `dir`, to compare two states byte for byte |
+| 45-50 | `test_identity_reads_back_with_its_version` | `parse_version` and `logical_name` read `<coord>-<name>-v<N>` back |
+| 51-75 | `test_a_skill_placed_twice_has_two_versions_and_the_breadcrumb_leads_to_the_second` | the earlier skill kept as version 1 and the placed one written as version 2, each with its name and `version:`, the extra files carried, the parent's breadcrumb to version 2 only, the manifest's `versions` and `newest`, `cohere` coherent, the gate clean, the source left in place |
+| 76-85 | `test_a_third_placement_is_version_three` | a third placement is version 3, and the tree stays coherent |
+| 86-96 | `test_search_answers_the_newest_by_default_and_every_version_when_asked` | `search_tree` answers version 2 only, and both with `newest_only=False` |
+| 97-102 | `test_newest_only_leaves_unversioned_skills_of_one_name_apart` | two unversioned skills of one name in different folders are both answered by the default search |
+| 103-112 | `test_unemit_undoes_the_placement_byte_for_byte` | `unemit` returns the tree to its state before the placement, byte for byte |
+| 113-124 | `test_a_new_name_becomes_a_new_child_and_unemit_removes_it` | a new name becomes the next child at its coordinate, coherent, and `unemit` removes it exactly |
+| 125-136 | `test_each_unemit_undoes_one_step_and_the_one_before_stays_undoable` | two placements undone one at a time, each `unemit` returning the state before its step |
+| 137-147 | `test_cohere_reports_a_breadcrumb_to_an_older_version` | a breadcrumb edited back to version 1 is a `stale_version` finding, and `emit` repairs it |
+| 148-156 | `test_discover_reads_the_versions_of_one_skill_as_one_node` | `discover` reads the versions as one node with both numbers, and no version is a stray |
+| 157-173 | `test_emit_gives_every_version_its_coordinate` | rooting a forest that holds two versions of one skill moves both into its node under their coordinated identities, coherent, and `unemit` restores the forest byte for byte |
+| 174-183 | `test_validate_warns_when_a_recorded_version_is_gone` | an older version deleted by hand is a warning, never an error |
+| 184-191 | `test_the_manifest_keeps_its_versions_across_a_load_and_save` | a manifest's `versions` survive a save and a load unchanged |
+| 192-204 | `test_the_command_line_places_and_searches_every_version` | `place` through click's runner, `search` answering the newest and `--all-versions` every version, and `place` into a node that does not exist exiting 1 |
+

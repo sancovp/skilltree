@@ -18,8 +18,8 @@ Phases: DESIGNED · BUILT · RELEASED (`22-seq-release-skilltree.md`). The READM
 | 0.4.1 | the install line — 0.4.1 | ● | ● | ● |
 | 0.4.2 | the design and its face — 0.4.2 | ● | ● | ● |
 | 0.5.0 | detectors — 0.5.0 | ● | ● | ● |
-| 0.6.0 | the checks made true — 0.6.0 | ● | ● | |
-| 0.7.0 | versioned skills — 0.7.0 | ● | | |
+| 0.6.0 | the checks made true — 0.6.0 | ● | ● | ● |
+| 0.7.0 | versioned skills — 0.7.0 | ● | ● | |
 | 0.8.0 | adapters for other coding agents — 0.8.0 | ● | | |
 | 1.0.0 | the positional map — 1.0.0 | ● | | |
 

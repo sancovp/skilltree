@@ -55,14 +55,14 @@
     {
       "id": "0.6.0",
       "title": "the checks made true",
-      "status": "in_progress",
+      "status": "done",
       "blurb": "every gate exiting non-zero on a fault, one rule of addressing, and a notice whose remedy fits the installation",
       "items": []
     },
     {
       "id": "0.7.0",
       "title": "versioned skills",
-      "status": "planned",
+      "status": "in_progress",
       "blurb": "a skill placed again keeps its history, and descent and search go to its newest version",
       "items": []
     },
@@ -82,6 +82,13 @@
     }
   ],
   "changelog": [
+    {
+      "version": "v0.7.0",
+      "date": "2026-11-29",
+      "changes": [
+        "versioned skills"
+      ]
+    },
     {
       "version": "v0.6.0",
       "date": "2026-11-29",

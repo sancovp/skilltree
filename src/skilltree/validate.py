@@ -13,6 +13,8 @@ the things the filesystem won't:
     table row is a warning — the manifest is the source of truth)
   - each kind's detectors: every check of every detector of a kind runs on each of its rows;
     rows whose detector is not installed are kept and reported once
+  - a versioned node: its newest says its version, and every older version it records is on disk
+    (a warning when not — the tree is still walked through the newest)
 
 A non-empty error list is a kill-criterion: someone walking the tree hits a dead
 end the platform would never warn about.
@@ -24,8 +26,8 @@ from pathlib import Path
 import re
 
 from .detect import check_row, for_kind
-from .model import (KINDS, PLAIN, SkillTree, TreeNode, is_row_name, kind_heading, kind_headings,
-                    node_skills_dir, row_kinds, skill_name)
+from .model import (KINDS, PLAIN, SkillTree, TreeNode, is_row_name, kind_heading, kind_headings, newest,
+                    node_skills_dir, row_kinds, skill_name, version_identity)
 
 # a breadcrumb is `- <name> (<kind>): Read `<path>`` — match the backticked SKILL.md path;
 # the path is relative to the node's folder (portable) or absolute (localized)
@@ -62,6 +64,15 @@ def _walk(node: TreeNode, node_dir: Path, out: list[Violation]) -> None:
         return
     if not _has_frontmatter(skill_md):
         out.append(Violation("error", node.name, "SKILL.md lacks name/description frontmatter (won't auto-load)"))
+    if node.versions:
+        # the newest carries its number; every older version recorded stays on disk, reachable by its identity
+        if not re.search(rf"^\s*version:\s*{newest(node)}\s*$", skill_md.read_text(encoding="utf-8"), re.M):
+            out.append(Violation("warning", node.name, f"the newest version's SKILL.md does not say version: {newest(node)}"))
+        for v in node.versions:
+            if v != newest(node) and not _has_frontmatter(_skill_md(node_dir, version_identity(node, v))):
+                out.append(Violation("warning", node.name,
+                    f"version {v} is recorded in the manifest but not on disk as a loadable "
+                    f"{version_identity(node, v)}/SKILL.md"))
 
     child_names = [c.name for c in node.children]
     for d in {n for n in child_names if child_names.count(n) > 1}:

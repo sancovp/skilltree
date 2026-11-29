@@ -81,20 +81,22 @@ The command line, `skilltree <command>`:
 | `discover <root>` · `tree <root>` | read the tree that is actually on disk and print it, every skill by its address |
 | `cohere <root>` | report where the tree on disk has drifted from its recorded shape; exits 1 on any drift |
 | `emit <root> [--root-forest] [--name N] [--localize]` | rewrite addresses and breadcrumbs in place; `--root-forest` turns a flat folder into a tree, moving each skill whole and recording every move |
-| `unemit <root>` | undo the last tree-making `emit` exactly |
+| `unemit <root>` | undo the last journaled step — a tree-making `emit` or a `place` — exactly; run again, the step before |
+| `place <skill> --into <node> --tree <root> [--name N] [--kind K] [--description D]` | put a skill folder under a node: a new name becomes a new child, a name the node has becomes that child's next version, the earlier kept on disk and the breadcrumb led to the newest |
 | `relink <root> [--localize]` | rewrite only the breadcrumb paths: relative (what you ship) or absolute for this machine |
 | `build <manifest> <root> [--localize]` | write a tree from its manifest, then check it |
 | `validate <root>` | check that every node loads and every breadcrumb leads somewhere |
 | `map <folder> [--write]` | render any folder as one addressed index file |
-| `search <folder> <query> [--scope C] [--ext E] [--limit N]` | ranked search over any folder, optionally inside one branch |
+| `search <folder> <query> [--scope C] [--ext E] [--limit N] [--all-versions]` | ranked search over any folder, optionally inside one branch; a skill kept in several versions answers with its newest unless every version is asked for |
 | `fold <target> --into <node> --tree <root> [--kind K] [--what-for TEXT] [--name NAME] [--absolute]` | add a pointer row to a node's table; `--kind` names a kind a detector speaks for |
 | `detectors` | list the detectors installed: each kind SkillTree has been taught beyond a skill |
 | `project <root> <target> [--policy progressive\|flat] [--link absolute\|relative] [--node N]` | surface a tree into a skills folder as links |
 | `notify <root> [--rules-dir D] [--remedy TEXT]` · `watch <root> [--interval S] [--once] [--remedy TEXT]` | write the tree's health into one notice file, once or on a timer |
 | `demo` | build a small tree, walk it, check it, break it, and show the check catching the break |
 
-The library, `import skilltree`: `SkillTree`, `TreeNode` and `parse_identity` (the model), `materialize` and `validate` (write and
-check), `discover`, `cohere`, `emit`, `unemit` and `watch` (coherence), `project`, `link_tree` and `build_forest` (surfacing), `Detector`, `Problem`, `detectors`, `register`, `add_row` and `fold` (detectors and rows), and `build_map`, `build_index` and `search` (navigation).
+The library, `import skilltree`: `SkillTree`, `TreeNode`, `parse_identity`, `parse_version`, `version_identity`,
+`logical_name` and `newest` (the model), `materialize` and `validate` (write and
+check), `discover`, `cohere`, `emit`, `place`, `unemit` and `watch` (coherence), `project`, `link_tree` and `build_forest` (surfacing), `Detector`, `Problem`, `detectors`, `register`, `add_row` and `fold` (detectors and rows), and `build_map`, `build_index` and `search` (navigation).
 
 ## HOW IT WORKS
 
@@ -221,6 +223,14 @@ tree owed its root, never a valid shape.**
   made again exactly as it was, the synthesized root and manifest removed, the emptied folders pruned. The round trip
   is byte for byte.
 - **`relink`** rewrites only breadcrumb paths, portable or localized (§2).
+- **`place`** puts a skill folder under a node, copying it whole. A name the node has no child of becomes a new child;
+  a name it has becomes that child's next **version**: the skill placed so far is kept as `<identity>-v1`, the placed
+  one is written as the next number with `version: N` in its frontmatter, the manifest records every version and the
+  newest, and the parent's breadcrumb leads to the newest, so descent goes forward to the newest while every older
+  version stays on disk, reachable by its identity. `discover` reads the versions of one skill as one node, `cohere`
+  reports a breadcrumb to any version but the newest (`stale_version`), and `emit` moves every version when it gives
+  coordinates. Every step that moves or creates folders keeps the journal of the step before it, so each `unemit`
+  undoes one step, back to the first.
 - **The notice.** `write_notifications` runs `cohere` and writes its verdict into one rule file, `00-system-
   notifications.md`, in the rules folder it is given: each finding with its severity (a bare forest, a missing node
   and a coordinate drift are errors; the rest warnings), then how to fix them; or a line saying the tree is nominal. It
@@ -278,7 +288,9 @@ ranking to `0.1` and everything beneath it — the coordinate is the address and
 words are passed to FTS5 as quoted terms, so any query — one with quotes, an operator word, or no word at all — is
 answered and never raises. A caller may pass a tagger and the
 name of a frontmatter field: the tagger turns each skill's value of that field into tags, a facet the search can filter
-by; SkillTree ships no tagger and names none, so a system that steers retrieval plugs its own in. `newest_only` returns the newest version of each skill (§11, 0.7.0). A
+by; SkillTree ships no tagger and names none, so a system that steers retrieval plugs its own in. A skill kept in
+several versions (§3) answers with its newest by default, and every version when asked (`newest_only=False`,
+`--all-versions`); two skills of one name in different branches stay apart, being keyed by their coordinates. A
 description written as a quoted YAML scalar is read back as its text, and one whose escapes only YAML reads as the
 text inside its quotes — never an error. A dense,
 meaning-based layer joins only when misses that BM25 cannot catch are recorded.

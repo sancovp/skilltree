@@ -39,21 +39,21 @@ Imported by `__init__.py` and the command line's `map`. It imports the model's a
 | 97-111 | `build_map` | the whole map text, with the count of skills and the depth | `write_map`, `cli map_cmd`, the tests | `assign_coords`, `build_tree`, `_folder_map`, `_index`, `_branches` |
 | 112-126 | `write_map` | writes the map as `CLAUDE.md` in the folder; refuses a platform's loaded `.claude/skills` folder | `cli map_cmd`, the tests | `build_map` |
 
-## `src/skilltree/search.py` — 159 lines
+## `src/skilltree/search.py` — 167 lines
 
 Imported by `__init__.py` and the command line's `search`. It imports only the standard library; a tagger for a facet is passed in by the caller, and SkillTree ships none.
 
 | lines | what it is | what it does | called by | calls |
 |---|---|---|---|---|
 | 1-13 | the module's docstring | BM25 with coordinate-scoped search, and when a dense layer joins | — | — |
-| 14-24 | imports and constants | the frontmatter reader from `materialize`; `parse_identity` from `model`; the word pattern, folder mode's default extensions | the functions below | `model.parse_identity` |
+| 14-24 | imports and constants | the frontmatter reader from `materialize`; `parse_identity` and `parse_version` from `model`; the word pattern, folder mode's default extensions | the functions below | `model.parse_identity`, `model.parse_version` |
 | 25-33 | `_title` | a non-skill file's title: its first line | `_read_skill` | — |
 | 34-45 | `_corpus` | the files indexed: every `SKILL.md`, or every file of the given extensions whose path below the root has no hidden part | `build_index` | — |
 | 46-61 | `_read_skill` | one file's coordinate (via `parse_identity`), name and description (each a quoted scalar read back as its text, through `materialize._read_scalar`), its body, its value of the facet field when one is named, and its version | `build_index` | `_title`, `_read_scalar`, `parse_identity` |
-| 62-67 | `_logical` | a skill's identity with its coordinate (via `parse_identity`) and any `-vN` suffix removed | `search` | `parse_identity` |
+| 62-67 | `_logical` | the identity every version of a skill shares: its `-v<N>` suffix removed (via `parse_version`), its coordinate kept, so two skills of one name in different branches stay apart | `search` | `parse_version` |
 | 68-100 | `build_index` | the FTS5 table, filled from the corpus: name, description, body and tags indexed; coordinate, path, the facet field's value and version kept; with a tagger and a facet field, each file's value of the field turned into tags by the tagger's `code_tags` | `search_tree`, `search_folder`, callers of the library, the tests | `_corpus`, `_read_skill`, `sqlite3` |
 | 101-106 | `_fts_query` | the query's words as quoted terms joined as alternatives, empty when it has no word | `search` | — |
-| 107-142 | `search` | the ranked hits for a query: its words as quoted terms, an empty query no hit; kept to a coordinate and everything beneath it when scoped; kept to one facet tag when asked, the tag from the tagger's `tag_for` or the facet as given, matched as one quoted phrase, a facet holding no word no hit; the newest version of each skill when asked | `search_tree`, `search_folder`, callers of the library, the tests | `_fts_query`, `_logical` |
-| 143-151 | `search_tree` | indexes a tree's skills and searches them in one call, with a tagger and facet field when given | callers of the library, the tests | `build_index`, `search` |
-| 152-159 | `search_folder` | index any folder and search it in one call | `cli search_cmd`, the tests | `build_index`, `search` |
+| 107-148 | `search` | the ranked hits for a query: its words as quoted terms, an empty query no hit; kept to a coordinate and everything beneath it when scoped; kept to one facet tag when asked, the tag from the tagger's `tag_for` or the facet as given, matched as one quoted phrase, a facet holding no word no hit; the newest version of each skill by default — only an identity carrying `-v<N>` counts as a version, so unversioned skills of one name in different folders all stand — every version with `newest_only=False` | `search_tree`, `search_folder`, callers of the library, the tests | `_fts_query`, `_logical`, `parse_version` |
+| 149-157 | `search_tree` | indexes a tree's skills and searches them in one call, with a tagger and facet field when given, newest versions by default | callers of the library, the tests | `build_index`, `search` |
+| 158-167 | `search_folder` | index any folder and search it in one call, newest versions by default | `cli search_cmd`, the tests | `build_index`, `search` |
 

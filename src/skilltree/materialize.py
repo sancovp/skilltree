@@ -19,7 +19,7 @@ from pathlib import Path
 import shutil
 
 from .model import (PORTABLE_NOTE, SkillTree, TreeNode, assign_coords, compose_summary, crumb_path,
-                    node_skills_dir, rows_tables, skill_name)
+                    newest, node_skills_dir, rows_tables, skill_name)
 
 # A breadcrumb line is parseable by validate.py: `- <name> (<kind>): Read `<path>`` — the path
 # portable (relative to the node's folder) or localized (absolute); see model.crumb_path.
@@ -59,9 +59,11 @@ def _read_scalar(v: str) -> str:
     return v
 
 
-def _front(name: str, description: str, body: str) -> str:
+def _front(name: str, description: str, body: str, version: int | None = None) -> str:
+    """The one frontmatter writer: `name`, `description` and, for a versioned skill, `version`."""
+    ver = f"version: {int(version)}\n" if version is not None else ""
     return (f"---\nname: {_yaml_scalar(name)}\n"
-            f"description: {_yaml_scalar(description)}\n---\n\n"
+            f"description: {_yaml_scalar(description)}\n{ver}---\n\n"
             f"{body.rstrip()}\n")
 
 
@@ -109,7 +111,7 @@ def _write_node(node: TreeNode, node_dir: Path, root: Path, localize: bool = Fal
     if node.coord:
         desc = f"[{node.coord}] {desc}"
 
-    skill_md.write_text(_front(sname, desc, body), encoding="utf-8")
+    skill_md.write_text(_front(sname, desc, body, newest(node)), encoding="utf-8")
 
     # recurse: each child's dir is a sibling of this node's .claude (tree-path uses plain name)
     for child in node.children:

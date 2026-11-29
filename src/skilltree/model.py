@@ -21,6 +21,7 @@ KINDS = ("ac", "cor", "sc", "skill")
 PLAIN = "frameworks"                     # the kind of a row no detector speaks for; also its manifest field
 PLAIN_HEADING = "Frameworks"             # its table's heading, a stable format since 0.3.0
 _COORD_RE = re.compile(r"^(\d+(?:\.\d+)*)-(.+)$")
+_VERSION_RE = re.compile(r"^(.+)-v(\d+)$")
 
 
 @dataclass
@@ -37,6 +38,9 @@ class TreeNode:
     # how each kind's table is drawn — {"heading", "columns"} — kept with the rows so a table is
     # rendered and regenerated the same way when its detector is not installed.
     row_meta: dict[str, dict] = field(default_factory=dict)
+    # every version of this node's skill kept on disk, each in its own `<identity>-v<N>` folder; empty for a
+    # skill placed once. The newest is the highest number, and it is the one a breadcrumb leads to.
+    versions: list[int] = field(default_factory=list)
 
     @property
     def frameworks(self) -> list[dict]:
@@ -58,20 +62,56 @@ class TreeNode:
             yield from child.edges()
 
 
+def newest(node: "TreeNode") -> int | None:
+    """The newest version of a node's skill, or None for a skill placed once."""
+    return max(node.versions) if node.versions else None
+
+
+def base_identity(node: "TreeNode") -> str:
+    """The node's identity without a version: `<coord>-<name>`, or the plain name when uncoordinated."""
+    return f"{node.coord}-{node.name}" if node.coord else node.name
+
+
+def version_identity(node: "TreeNode", version: int) -> str:
+    """The identity of one version of a node's skill: `<coord>-<name>-v<N>`."""
+    return f"{base_identity(node)}-v{version}"
+
+
 def skill_name(node: "TreeNode") -> str:
     """The skill's identity (frontmatter name + skill-dir name).
 
     With a coord, it is `<coord>-<name>` — so the flat skills list is coord-sorted,
     reveals the tree, and each node is addressable by its coordinate. The tree-PATH
-    dir stays the plain `name`; only the skill identity carries the coord.
+    dir stays the plain `name`; only the skill identity carries the coord. A node with
+    versions is addressed by its newest: `<coord>-<name>-v<N>`, so every breadcrumb, link and
+    check that names the node reaches the newest version.
     """
-    return f"{node.coord}-{node.name}" if node.coord else node.name
+    v = newest(node)
+    return version_identity(node, v) if v is not None else base_identity(node)
 
 
 def parse_identity(ident: str) -> tuple[str | None, str]:
     """Read `<coord>-<name>` back into `(coord, name)`, or `(None, ident)` when uncoordinated."""
     m = _COORD_RE.match(ident)
     return (m.group(1), m.group(2)) if m else (None, ident)
+
+
+def parse_version(ident: str) -> tuple[str, int | None]:
+    """Read `<identity>-v<N>` back into `(identity, N)`, or `(ident, None)` when it carries no version."""
+    m = _VERSION_RE.match(ident)
+    return (m.group(1), int(m.group(2))) if m else (ident, None)
+
+
+def parse_full(ident: str) -> tuple[str | None, str, int | None]:
+    """Read a skill folder's or frontmatter's identity into `(coord, name, version)`."""
+    base, version = parse_version(ident)
+    coord, name = parse_identity(base)
+    return coord, name, version
+
+
+def logical_name(ident: str) -> str:
+    """A skill's name with its coordinate and its version removed — the name every version shares."""
+    return parse_full(ident)[1]
 
 
 def node_skills_dir(node_dir: Path) -> Path:
@@ -221,6 +261,7 @@ class SkillTree:
                             **({"former": list(f)} if (f := n.row_meta.get(k, {}).get("former")) else {}),
                             "items": [dict(r) for r in v]}
                         for k, v in sorted(n.rows.items()) if k != PLAIN and v}) else {}),
+                    **({"versions": sorted(n.versions), "newest": newest(n)} if n.versions else {}),
                     "children": [enc(c) for c in n.children]}
         return {"skilltree": enc(self.root)}
 
@@ -236,6 +277,7 @@ class SkillTree:
             return TreeNode(name=d["name"], kind=d.get("kind", "skill"),
                             skill_src=d.get("skill_src"), description=d.get("description"),
                             coord=d.get("coord"), rows=rows, row_meta=meta,
+                            versions=sorted(int(v) for v in d.get("versions", [])),
                             children=[dec(c) for c in d.get("children", [])])
         return SkillTree(dec(data["skilltree"]))
 

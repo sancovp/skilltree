@@ -65,20 +65,22 @@ The command line, `skilltree <command>`:
 | `discover <root>` · `tree <root>` | read the tree that is actually on disk and print it, every skill by its address |
 | `cohere <root>` | report where the tree on disk has drifted from its recorded shape; exits 1 on any drift |
 | `emit <root> [--root-forest] [--name N] [--localize]` | rewrite addresses and breadcrumbs in place; `--root-forest` turns a flat folder into a tree, moving each skill whole and recording every move |
-| `unemit <root>` | undo the last tree-making `emit` exactly |
+| `unemit <root>` | undo the last journaled step — a tree-making `emit` or a `place` — exactly; run again, the step before |
+| `place <skill> --into <node> --tree <root> [--name N] [--kind K] [--description D]` | put a skill folder under a node: a new name becomes a new child, a name the node has becomes that child's next version, the earlier kept on disk and the breadcrumb led to the newest |
 | `relink <root> [--localize]` | rewrite only the breadcrumb paths: relative (what you ship) or absolute for this machine |
 | `build <manifest> <root> [--localize]` | write a tree from its manifest, then check it |
 | `validate <root>` | check that every node loads and every breadcrumb leads somewhere |
 | `map <folder> [--write]` | render any folder as one addressed index file |
-| `search <folder> <query> [--scope C] [--ext E] [--limit N]` | ranked search over any folder, optionally inside one branch |
+| `search <folder> <query> [--scope C] [--ext E] [--limit N] [--all-versions]` | ranked search over any folder, optionally inside one branch; a skill kept in several versions answers with its newest unless every version is asked for |
 | `fold <target> --into <node> --tree <root> [--kind K] [--what-for TEXT] [--name NAME] [--absolute]` | add a pointer row to a node's table; `--kind` names a kind a detector speaks for |
 | `detectors` | list the detectors installed: each kind SkillTree has been taught beyond a skill |
 | `project <root> <target> [--policy progressive\|flat] [--link absolute\|relative] [--node N]` | surface a tree into a skills folder as links |
 | `notify <root> [--rules-dir D] [--remedy TEXT]` · `watch <root> [--interval S] [--once] [--remedy TEXT]` | write the tree's health into one notice file, once or on a timer |
 | `demo` | build a small tree, walk it, check it, break it, and show the check catching the break |
 
-The library, `import skilltree`: `SkillTree`, `TreeNode` and `parse_identity` (the model), `materialize` and `validate` (write and
-check), `discover`, `cohere`, `emit`, `unemit` and `watch` (coherence), `project`, `link_tree` and `build_forest` (surfacing), `Detector`, `Problem`, `detectors`, `register`, `add_row` and `fold` (detectors and rows), and `build_map`, `build_index` and `search` (navigation).
+The library, `import skilltree`: `SkillTree`, `TreeNode`, `parse_identity`, `parse_version`, `version_identity`,
+`logical_name` and `newest` (the model), `materialize` and `validate` (write and
+check), `discover`, `cohere`, `emit`, `place`, `unemit` and `watch` (coherence), `project`, `link_tree` and `build_forest` (surfacing), `Detector`, `Problem`, `detectors`, `register`, `add_row` and `fold` (detectors and rows), and `build_map`, `build_index` and `search` (navigation).
 
 </details>
 
@@ -125,7 +127,7 @@ adapters of a later version.
 | **0.4.1** | the install line names this package. | reached |
 | **0.4.2** | the design and its face: every file of SkillTree explained in its design, the README written from that design, one roadmap, frontmatter every parser reads, search that finds a tree's skills and answers any query, and no hosted workflow. | reached |
 | **0.5.0** | detectors: a package plugs in what SkillTree should detect in a folder beyond a skill, and what a node holds for it; SkillTree itself knows only skills and names nothing built on it, and the exchange, the reports queue and the marketplace modules are gone. | reached |
-| **0.6.0** | the checks made true: every gate exiting non-zero on a fault, one rule of addressing, and a notice whose remedy fits the installation. | next |
+| **0.6.0** | the checks made true: every gate exiting non-zero on a fault, one rule of addressing, and a notice whose remedy fits the installation. | reached |
 | **0.7.0** | versioned skills: a skill placed again keeps its history, and descent and search go to its newest version. | next |
 | **0.8.0** | adapters for other coding agents: the same tree walked under Codex and under Gemini, each by its own emulation of descent. | next |
 | **1.0.0** | the positional map: wherever the agent stands, it is shown the branches above it and around it, and skills placed by the graph that owns them are restored when missing. | next |

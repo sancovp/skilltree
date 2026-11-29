@@ -1,6 +1,6 @@
 ---
 name: skilltree
-description: "WHAT: turn a flat .claude/skills folder (or any folder of skills) into a walkable coordinate-addressed tree so the model loads one layer at a time instead of the whole pile - the skilltree CLI (discover, cohere, emit, unemit, map, search, fold, detectors, project, validate, watch). WHEN: when the user mentions skilltree, skill tree, too many skills, skills all load at once, organize/structure my skills, progressive disclosure for skills, tree-ify a flat skills folder, or a skills folder has grown past the point where tool selection degrades (any of)."
+description: "WHAT: turn a flat .claude/skills folder (or any folder of skills) into a walkable coordinate-addressed tree so the model loads one layer at a time instead of the whole pile - the skilltree CLI (discover, cohere, emit, unemit, place, map, search, fold, detectors, project, validate, watch). WHEN: when the user mentions skilltree, skill tree, too many skills, skills all load at once, organize/structure my skills, progressive disclosure for skills, tree-ify a flat skills folder, or a skills folder has grown past the point where tool selection degrades (any of)."
 ---
 
 # skilltree — walk the tree, never load the pile
@@ -29,9 +29,10 @@ skilltree --help >/dev/null 2>&1 || pip install agent-skilltree
 | `skilltree cohere <root>` | report drift between reality and the coherent shape (a bare forest, stale breadcrumbs, flat drops) |
 | `skilltree emit <root> [--root-forest] [--localize]` | re-cohere in place; `--root-forest` tree-ifies a flat forest (lossless — every move journaled); breadcrumbs portable unless `--localize` |
 | `skilltree relink <root> [--localize]` | rewrite only the breadcrumb paths: portable (relative to each node's folder — what you commit and ship) or absolute for this machine (`--localize`, after installing a tree) |
-| `skilltree unemit <root>` | reverse the last emit, byte-for-byte |
+| `skilltree unemit <root>` | reverse the last journaled step (a tree-making emit or a place), byte-for-byte; run again for the step before |
+| `skilltree place <skill> --into <node> --tree <root>` | put a skill folder under a node: a new name is a new child, a name the node already has becomes its next version (the earlier kept as `-v1`, the breadcrumb led to the newest) |
 | `skilltree map <folder> [--write]` | render ANY flat folder as one coordinate-addressed index (progressive disclosure over a pile) |
-| `skilltree search <folder> <query> [--scope <coord>]` | FTS5/BM25 retrieval; `--scope` restricts to a coordinate subtree |
+| `skilltree search <folder> <query> [--scope <coord>] [--all-versions]` | FTS5/BM25 retrieval; `--scope` restricts to a coordinate subtree; a skill kept in several versions answers with its newest unless `--all-versions` |
 | `skilltree fold <dir> --into <node> --tree <root> [--kind K]` | add a pointer row to a node's table (idempotent); `--kind` names a kind a detector speaks for |
 | `skilltree detectors` | list the detectors installed: each kind SkillTree has been taught beyond a skill |
 | `skilltree project <root> <target> [--policy flat\|progressive]` | deploy a tree into a skills dir as symlinks |

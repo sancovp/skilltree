@@ -28,8 +28,9 @@ from pathlib import Path
 from .materialize import _front as _front_text, _read_scalar   # the one frontmatter writer, and its reader
 from .detect import detect_found, heading_of
 from .model import (PLAIN_HEADING, PORTABLE_NOTE, SkillTree, TreeNode, assign_coords, compose_summary,
-                    crumb_path, kind_headings, node_skills_dir, parse_identity, rows_tables, set_kind_meta,
-                    skill_name)
+                    base_identity, crumb_path, find_node, is_row_name, kind_headings, logical_name, newest, node_skills_dir,
+                    parse_full, parse_identity, parse_version, rows_tables, set_kind_meta, skill_name,
+                    version_identity)
 
 # dirs that are never tree nodes
 _SKIP = {".claude", "kb", "__pycache__", ".git", "node_modules", ".aios.src"}
@@ -123,30 +124,41 @@ def _discover_node(node_dir: Path, detect: bool = False) -> tuple[list[TreeNode]
     if not sdirs:
         return children, strays           # a plain container dir (e.g. the discover root)
 
-    # an UNCOORDINATED skill ranks LAST (it can't be the root of a coordinated subtree).
-    def _key(d: Path):
-        c, _ = parse_identity(d.name)
-        return (c.count(".") if c else 999, c or "~", d.name)
+    # the versions of one skill (`<identity>-v<N>` folders) are one skill: group the folders by identity
+    groups: dict[str, list[Path]] = {}
+    for d in sdirs:
+        groups.setdefault(parse_version(d.name)[0], []).append(d)
 
-    def _leaf(sd: Path) -> TreeNode:
-        coord, name = parse_identity(sd.name)
+    def _head(group: list[Path]) -> Path:
+        """The newest version in a group of folders of one skill."""
+        return max(group, key=lambda d: (parse_version(d.name)[1] or 0, d.name))
+
+    # an UNCOORDINATED skill ranks LAST (it can't be the root of a coordinated subtree).
+    def _key(group: list[Path]):
+        c, _ = parse_identity(parse_version(_head(group).name)[0])
+        return (c.count(".") if c else 999, c or "~", _head(group).name)
+
+    def _leaf(group: list[Path]) -> TreeNode:
+        sd = _head(group)
+        coord, name, _ = parse_full(sd.name)
         desc = re.sub(r"^\[[\d.]+\]\s*", "", _front(sd / "SKILL.md").get("description", ""))
-        # skill_src = the CURRENT on-disk location (so emit can relocate it when tree-ifying)
+        versions = sorted(v for d in group if (v := parse_version(d.name)[1]) is not None)
+        # skill_src = the CURRENT on-disk location of the newest version (so emit can relocate it)
         return TreeNode(name=name, kind="skill", description=desc or None,
-                        coord=coord, skill_src=str(sd))
+                        coord=coord, skill_src=str(sd), versions=versions)
 
     # A node OWNS its subtree only when there's real NESTING (child node-dirs) or it is
     # a lone skill. A pile of many skills with no nesting is a FLAT FOREST — even if a few
     # carry leftover coord prefixes (those are just oddly-named flat skills, not a root).
-    if children or len(sdirs) == 1:
-        own = sorted(sdirs, key=_key)[0]
-        strays.extend(d.name for d in sdirs if d is not own)
+    if children or len(groups) == 1:
+        own = sorted(groups.values(), key=_key)[0]
+        strays.extend(d.name for d in sdirs if d not in own)
         node = _leaf(own)
         node.children = children
         if detect:
             _attach_rows(node, node_dir, skip_names={cd.name for cd in child_dirs})
         return [node], strays
-    return [_leaf(d) for d in sdirs] + children, strays
+    return [_leaf(g) for g in sorted(groups.values(), key=lambda g: _head(g).name)] + children, strays
 
 
 def discover(root: str | Path, *, forest_name: str | None = None) -> SkillTree:
@@ -168,7 +180,7 @@ def discover(root: str | Path, *, forest_name: str | None = None) -> SkillTree:
 # ── cohere: reality vs the engineered shape → drift findings ─────────────────
 @dataclass
 class Finding:
-    kind: str           # bare_forest | uncoordinated | coord_drift | stale_breadcrumb | stray_skill | missing_node | extra_node
+    kind: str           # bare_forest | uncoordinated | coord_drift | stale_breadcrumb | stale_version | stray_skill | missing_node | extra_node
     coord: str | None
     name: str
     detail: str
@@ -218,7 +230,7 @@ def cohere(root: str | Path) -> list[Finding]:
         if not smd.exists():
             # maybe present under a DIFFERENT coord (coord drift) or missing entirely
             alt = sorted(sdir.glob("*")) if sdir.exists() else []
-            alt_named = [a.name for a in alt if parse_identity(a.name)[1] == node.name]
+            alt_named = [a.name for a in alt if logical_name(a.name) == node.name]
             if alt_named:
                 findings.append(Finding("coord_drift", node.coord, node.name,
                     f"on disk as {alt_named[0]!r}, canon says {sname!r}"))
@@ -229,9 +241,17 @@ def cohere(root: str | Path) -> list[Finding]:
             # 2. branch breadcrumbs match the real children?
             if node.children:
                 body = smd.read_text(encoding="utf-8")
-                # compare by PLAIN name (strip the coord prefix); coord drift is its own finding
-                have = {parse_identity(Path(p).name)[1] for p in _CRUMB_RE.findall(body)}
+                # compare by PLAIN name (strip the coord prefix and the version); coord drift is its own finding
+                crumbs = [parse_full(Path(p).name) for p in _CRUMB_RE.findall(body)]
+                have = {name for _, name, _ in crumbs}
                 want = {c.name for c in node.children}
+                by_name = {c.name: c for c in node.children}
+                for _, name, version in crumbs:
+                    child = by_name.get(name)
+                    if child is not None and version != newest(child):
+                        findings.append(Finding("stale_version", child.coord, child.name,
+                            f"breadcrumb leads to {'version ' + str(version) if version else 'the unversioned skill'}, "
+                            f"the newest is {'version ' + str(newest(child)) if newest(child) else 'unversioned'}"))
                 missing = want - have
                 extra = have - want
                 if missing or extra:
@@ -310,7 +330,20 @@ def _rewrite_node_md(smd: Path, node: TreeNode, node_dir: Path, localize: bool =
     tables = rows_tables(node)             # regenerate every row table from the model rows
     if tables:
         tail += f"\n\n{tables}"
-    smd.write_text(_front_text(sname, desc, f"{base}{tail}"), encoding="utf-8")
+    smd.write_text(_front_text(sname, desc, f"{base}{tail}", newest(node)), encoding="utf-8")
+
+
+def _rewrite_version_md(smd: Path, node: TreeNode, version: int) -> None:
+    """Give an older version's SKILL.md the frontmatter of its identity — `<coord>-<name>-v<N>`, its coordinate in
+    the description, `version: N` — keeping everything below the frontmatter as it is."""
+    if not smd.is_file():
+        return
+    text = smd.read_text(encoding="utf-8")
+    body = text.split("---", 2)[-1] if text.lstrip().startswith("---") else text
+    desc = re.sub(r"^\[[\d.]+\]\s*", "", _front(smd).get("description", "") or f"{node.kind} node {node.name}")
+    if node.coord:
+        desc = f"[{node.coord}] {desc}"
+    smd.write_text(_front_text(version_identity(node, version), desc, body.strip(), version), encoding="utf-8")
 
 
 def relink(root: str | Path, *, localize: bool = False) -> dict:
@@ -394,35 +427,28 @@ def emit(root: str | Path, *, root_forest: bool = False,
                                                                 os.path.realpath(target_dir))).as_posix()
         if synthesized and old_src and old_src.exists() \
                 and old_src.resolve() != target_dir.resolve():
-            # LOSSLESS relocation into the nested node-dir, journaled for unemit.
-            target_dir.parent.mkdir(parents=True, exist_ok=True)
-            if old_src.is_symlink():
-                # a symlink'd skill (the common ~/.claude case): de-symlink — copy the
-                # RESOLVED content into the node-dir (so coord/breadcrumbs are writable),
-                # drop the link, journal it so unemit recreates the EXACT symlink.
-                journal.append({"op": "desymlink", "symlink": str(old_src),
-                                "link": os.readlink(old_src), "to": str(target_dir)})
-                shutil.copytree(old_src.resolve(), target_dir, symlinks=False)
-                old_src.unlink()
-            else:
-                # a real dir: move the WHOLE dir (baggage and all), journal the bytes.
-                orig = (old_src / "SKILL.md").read_text(encoding="utf-8") \
-                    if (old_src / "SKILL.md").exists() else ""
-                journal.append({"op": "move", "from": str(old_src), "to": str(target_dir),
-                                "skill_md": orig})
-                shutil.move(str(old_src), str(target_dir))
+            # LOSSLESS relocation into the nested node-dir, journaled for unemit: the newest version, then each
+            # older version beside it.
+            _relocate(old_src, target_dir, journal)
+            older = parse_version(old_src.name)[0]
+            for v in node.versions:
+                if v != newest(node):
+                    _relocate(old_src.parent / f"{older}-v{v}",
+                              _skills_dir(node_dir) / version_identity(node, v), journal)
             _rewrite_node_md(target_dir / "SKILL.md", node, node_dir, localize)
-        elif not synthesized and not target_dir.exists():
-            # giving an uncoordinated or drifted node its canonical identity: move the old folder in place
-            same = [d for d in _skill_dirs_in(node_dir)
-                    if parse_identity(d.name)[1] == node.name and d.resolve() != target_dir.resolve()]
-            if same:
-                old_dir = same[0]
-                orig = (old_dir / "SKILL.md").read_text(encoding="utf-8") \
-                    if (old_dir / "SKILL.md").exists() else ""
-                journal.append({"op": "move", "from": str(old_dir), "to": str(target_dir),
-                                "skill_md": orig})
-                shutil.move(str(old_dir), str(target_dir))
+        elif not synthesized:
+            # giving an uncoordinated or drifted node its canonical identity: move each version's folder in place
+            for v in (node.versions or [None]):
+                want = target_dir if v == newest(node) else _skills_dir(node_dir) / version_identity(node, v)
+                if want.exists():
+                    continue
+                same = [d for d in _skill_dirs_in(node_dir)
+                        if parse_full(d.name)[1:] == (node.name, v) and d.resolve() != want.resolve()]
+                if same:
+                    _relocate(same[0], want, journal)
+            for v in node.versions:
+                if v != newest(node):
+                    _rewrite_version_md(_skills_dir(node_dir) / version_identity(node, v) / "SKILL.md", node, v)
             _rewrite_node_md(target_dir / "SKILL.md", node, node_dir, localize)
         else:
             existed = (target_dir / "SKILL.md").exists()
@@ -438,17 +464,122 @@ def emit(root: str | Path, *, root_forest: bool = False,
     wrote_journal = False
     if synthesized:
         journal.append({"op": "manifest", "path": str(manifest)})
-        (root / JOURNAL).write_text(json.dumps(journal, indent=2), encoding="utf-8")
+        _write_journal(root, journal)
         wrote_journal = True
     elif journal:
         if prior_manifest is not None:
             journal.append({"op": "restore_manifest", "path": str(manifest), "content": prior_manifest})
-        (root / JOURNAL).write_text(json.dumps(journal, indent=2), encoding="utf-8")
+        _write_journal(root, journal)
         wrote_journal = True
     return {"ok": True, "nodes": n, "synthesized_root": synthesized,
             "root": skill_name(tree.root),
             "moves": sum(1 for e in journal if e["op"] in ("move", "desymlink")),
             "journal": str(root / JOURNAL) if wrote_journal else None}
+
+
+def _relocate(src: Path, dst: Path, journal: list[dict]) -> None:
+    """Move one skill folder whole to `dst`, journaled so `unemit` puts it back exactly. A symlinked skill is copied
+    from what it points at and the link removed, so its new home is writable; the journal recreates the link."""
+    if not (src.exists() or src.is_symlink()) or src.resolve() == dst.resolve():
+        return
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if src.is_symlink():
+        journal.append({"op": "desymlink", "symlink": str(src), "link": os.readlink(src), "to": str(dst)})
+        shutil.copytree(src.resolve(), dst, symlinks=False)
+        src.unlink()
+    else:
+        orig = (src / "SKILL.md").read_text(encoding="utf-8") if (src / "SKILL.md").exists() else ""
+        journal.append({"op": "move", "from": str(src), "to": str(dst), "skill_md": orig})
+        shutil.move(str(src), str(dst))
+
+
+def _stacked(root: Path) -> list[Path]:
+    """The earlier journals kept under the current one, oldest first."""
+    found = [(int(m.group(1)), p) for p in root.glob(".emit-journal.*.json")
+             if (m := re.fullmatch(r"\.emit-journal\.(\d+)\.json", p.name))]
+    return [p for _, p in sorted(found)]
+
+
+def _write_journal(root: Path, entries: list[dict]) -> None:
+    """Write a new journal, keeping the one it replaces beneath it, so each `unemit` undoes one step and the step
+    before it stays undoable."""
+    current = root / JOURNAL
+    if current.exists():
+        below = _stacked(root)
+        nxt = (int(re.fullmatch(r"\.emit-journal\.(\d+)\.json", below[-1].name).group(1)) + 1) if below else 1
+        current.rename(root / f".emit-journal.{nxt}.json")
+    current.write_text(json.dumps(entries, indent=2), encoding="utf-8")
+
+
+def place(skill_dir: str | Path, *, into: str, tree_root: str | Path, name: str | None = None,
+          kind: str = "skill", description: str | None = None, localize: bool = False) -> dict:
+    """Place a skill folder in a tree as a child of the node `into` (a name or a coordinate).
+
+    A name the node has no child of becomes a new child, the folder copied whole into its node. A name it has becomes
+    a new VERSION of that child: the child's skill folder so far is kept as `<identity>-v<N>`, the placed one is
+    written as the next version, the manifest records every version and the newest, and the parent's breadcrumb leads
+    to the newest. The source folder is copied, never moved. Every change is journaled, so `unemit` undoes the
+    placement exactly."""
+    root = Path(tree_root)
+    manifest = root / "skilltree.json"
+    src = Path(skill_dir)
+    if not manifest.is_file():
+        return {"ok": False, "error": f"no skilltree.json manifest at {root}"}
+    if not (src / "SKILL.md").is_file():
+        return {"ok": False, "error": f"{src} holds no SKILL.md"}
+    prior_manifest = manifest.read_text(encoding="utf-8")
+    tree = SkillTree.load(manifest)
+    assign_coords(tree.root)
+    hit = find_node(tree.root, into)
+    if hit is None:
+        return {"ok": False, "error": f"no node {into!r} in the tree at {root}"}
+    parent, path = hit
+    front = _front(src / "SKILL.md")
+    nm = name or logical_name(front.get("name") or src.name)
+    if not is_row_name(nm):
+        return {"ok": False, "error": f"{nm!r} is not a folder name a node can have"}
+    desc = description or re.sub(r"^\[[\d.]+\]\s*", "", front.get("description", "")) or None
+
+    parent_dir = _node_dir(root, path)
+    parent_md = _skills_dir(parent_dir) / skill_name(parent) / "SKILL.md"
+    journal: list[dict] = []
+    if parent_md.is_file():
+        journal.append({"op": "restore_file", "path": str(parent_md),
+                        "content": parent_md.read_text(encoding="utf-8")})
+    child = next((c for c in parent.children if c.name == nm), None)
+    child_dir = parent_dir / nm
+    if child is None:
+        child = TreeNode(nm, kind, description=desc)
+        parent.children.append(child)
+        assign_coords(tree.root)
+        if not child_dir.exists():
+            journal.append({"op": "create", "path": str(child_dir)})
+        version = None
+    else:
+        if not child.versions:            # the skill placed so far becomes version 1
+            child.versions = [1]
+            first = _skills_dir(child_dir) / version_identity(child, 1)
+            _relocate(_skills_dir(child_dir) / base_identity(child), first, journal)
+            _rewrite_version_md(first / "SKILL.md", child, 1)
+        version = max(child.versions) + 1
+        child.versions.append(version)
+        if desc:
+            child.description = desc
+    target = _skills_dir(child_dir) / skill_name(child)
+    if target.exists():
+        return {"ok": False, "error": f"{target} already exists"}
+    if version is not None:
+        journal.append({"op": "create", "path": str(target)})
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(src, target, symlinks=False)
+    child.skill_src = str(target)
+    _rewrite_node_md(target / "SKILL.md", child, child_dir, localize)
+    _rewrite_node_md(parent_md, parent, parent_dir, localize)
+    tree.save(manifest)
+    journal.append({"op": "restore_manifest", "path": str(manifest), "content": prior_manifest})
+    _write_journal(root, journal)
+    return {"ok": True, "node": skill_name(child), "parent": skill_name(parent), "version": version,
+            "path": str(target), "journal": str(root / JOURNAL)}
 
 
 def _prune_empty(d: Path, stop: Path) -> None:
@@ -461,10 +592,11 @@ def _prune_empty(d: Path, stop: Path) -> None:
 
 
 def unemit(root: str | Path) -> dict:
-    """Reverse the last tree-ifying `emit` by replaying `.emit-journal.json`
-    backwards: move every relocated dir back to where it came from, restore its
-    original SKILL.md, delete the synthesized root + manifest, prune the empty
-    nesting. A clean, lossless undo — nothing was destroyed, only moved-with-a-receipt."""
+    """Reverse the last journaled step — a tree-making `emit`, an `emit` that moved folders, or a `place` — by
+    replaying `.emit-journal.json` backwards: move every relocated dir back to where it came from, restore its
+    original SKILL.md and every file the step rewrote, remove what the step created, restore or delete the
+    manifest, prune the empty nesting. The journal of the step before it then becomes the one the next
+    `unemit` undoes. A clean, lossless undo — nothing was destroyed, only moved-with-a-receipt."""
     root = Path(root)
     jpath = root / JOURNAL
     if not jpath.exists():
@@ -503,7 +635,12 @@ def unemit(root: str | Path) -> dict:
                 p.unlink()
         elif op == "restore_manifest":
             Path(entry["path"]).write_text(entry["content"], encoding="utf-8")
+        elif op == "restore_file":
+            Path(entry["path"]).write_text(entry["content"], encoding="utf-8")
     jpath.unlink()
+    below = _stacked(root)
+    if below:                                       # the step before this one becomes the one to undo next
+        below[-1].rename(jpath)
     return {"ok": True, "moved_back": moved, "removed": removed}
 
 
@@ -515,7 +652,7 @@ def unemit(root: str | Path) -> dict:
 # agent-initiated, because emit can move real skills); it only rewrites this rule.
 _SEVERITY = {
     "bare_forest": "ERROR", "missing_node": "ERROR", "coord_drift": "ERROR",
-    "stale_breadcrumb": "WARN", "stray_skill": "WARN", "uncoordinated": "WARN",
+    "stale_breadcrumb": "WARN", "stale_version": "WARN", "stray_skill": "WARN", "uncoordinated": "WARN",
     "extra_node": "WARN",
 }
 _BADGE = {"ERROR": "🔴", "WARN": "🟡"}

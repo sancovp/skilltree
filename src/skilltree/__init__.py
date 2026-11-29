@@ -26,9 +26,13 @@ from .model import (
     assign_coords,
     compose_summary,
     find_node,
+    logical_name,
+    newest,
     parse_identity,
+    parse_version,
     rows_table,
     skill_name,
+    version_identity,
 )
 from .forest import build_forest, link_tree, list_links, project, unlink
 from .detect import Detector, Problem, detectors, register, unregister
@@ -36,7 +40,7 @@ from .rows import add_row, fold
 from .search import build_index, search, search_tree, search_folder, DEFAULT_EXTS
 from .mapper import build_map, write_map
 from .cohere import (
-    Finding, cohere, discover, emit, unemit,
+    Finding, cohere, discover, emit, place, unemit,
     render_notifications, write_notifications, watch, NOTIFY_RULE,
 )
 from .validate import Violation, is_valid, validate
@@ -53,9 +57,10 @@ __all__ = [
     "Detector", "Problem", "detectors", "register", "unregister",
     "add_row", "fold", "rows_table", "find_node", "PLAIN",
     "assign_coords", "skill_name", "parse_identity",
+    "parse_version", "version_identity", "logical_name", "newest",
     "build_index", "search", "search_tree", "search_folder", "DEFAULT_EXTS",
     "build_map", "write_map",
-    "discover", "cohere", "emit", "unemit", "Finding",
+    "discover", "cohere", "emit", "place", "unemit", "Finding",
     "render_notifications", "write_notifications", "watch", "NOTIFY_RULE",
     "__version__",
 ]
