@@ -26,18 +26,23 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .materialize import _front as _front_text, _read_scalar   # the one frontmatter writer, and its reader
-from .model import (PORTABLE_NOTE, SkillTree, TreeNode, assign_coords, compose_summary, crumb_path,
-                    skill_name, tome_table)
+from .detect import detect_found, heading_of
+from .model import (PLAIN_HEADING, PORTABLE_NOTE, SkillTree, TreeNode, assign_coords, compose_summary,
+                    crumb_path, kind_headings, rows_tables, set_kind_meta, skill_name)
 
 # dirs that are never tree nodes
 _SKIP = {".claude", "kb", "__pycache__", ".git", "node_modules", ".aios.src"}
 # a coord-prefixed skill identity: "0.1.2-some-name" → ("0.1.2", "some-name")
 _COORD_RE = re.compile(r"^(\d+(?:\.\d+)*)-(.+)$")
-# everything from the first generated section to EOF (materialize appends them last).
-# Generated sections, in emit order: Index summary → Descend (branches), then the
-# `## Frameworks` tome table (any node with frameworks rows) — leftmost heading wins,
-# so a leaf-with-table strips from Frameworks and a branch strips from Index summary.
-_SECT_RE = re.compile(r"\n+## (?:Index summary|Frameworks)\b.*\Z", re.S)
+# Generated sections, in emit order: Index summary → Descend (branches), then one table per kind of
+# row the node holds. Everything from the first of those headings to EOF is regenerated.
+def _strip_generated(body: str, node: TreeNode) -> str:
+    """A SKILL.md body with its generated tail removed: from the leftmost generated heading to EOF."""
+    heads = ["Index summary", PLAIN_HEADING] + [h for k in node.rows for h in kind_headings(node, k)]
+    alts = "|".join(re.escape(h) for h in dict.fromkeys(heads))
+    return re.sub(rf"\n+## (?:{alts})(?=[ \t]*(?:\n|\Z)).*\Z", "", body, flags=re.S)
+
+
 _CRUMB_RE = re.compile(r"`([^`]+?)/SKILL\.md`")     # the path-before-SKILL.md, verb-agnostic
 _CRUMB = "- {name} ({kind}): Read `{path}`"          # the verb is the Read TOOL, never `cat`
 
@@ -79,17 +84,33 @@ def _child_dirs(node_dir: Path) -> list[Path]:
 
 
 # ── discover: live filesystem → SkillTree (reality) ──────────────────────────
-def _discover_node(node_dir: Path) -> tuple[list[TreeNode], list[str]]:
+def _attach_rows(node: TreeNode, node_dir: Path) -> None:
+    """Ask every detector about each folder beside this node's `.claude` that is not itself a node,
+    and put what each returns on the node. A row's path is absolute here; a tree-making `emit` stores
+    it relative to the node's skill folder."""
+    for sub in sorted(d for d in node_dir.iterdir()
+                      if d.is_dir() and d.name not in _SKIP and not d.name.startswith(".")
+                      and not (d / ".claude" / "skills").exists()):
+        for kind, (row, first) in detect_found(sub).items():
+            p = Path(row.get("skill_path") or sub)
+            row["skill_path"] = str((p if p.is_absolute() else sub / p).resolve())
+            row.setdefault("what_for", "")
+            node.rows.setdefault(kind, []).append(row)
+            set_kind_meta(node, kind, heading_of(first), first.columns)
+
+
+def _discover_node(node_dir: Path, detect: bool = False) -> tuple[list[TreeNode], list[str]]:
     """Reconstruct the node(s) rooted at `node_dir`. Returns (nodes, strays):
     `strays` = names of extra skills sharing a node's .claude/skills (a decoherence
-    smell — a proper node owns exactly one skill in its own root)."""
+    smell — a proper node owns exactly one skill in its own root). With `detect`, each node that
+    owns its folder also takes the rows the installed detectors find beside it."""
     sdirs = _skill_dirs_in(node_dir)
     strays: list[str] = []
 
     # children come from the plain sub-dirs that are nodes
     children: list[TreeNode] = []
     for cd in _child_dirs(node_dir):
-        kids, kstray = _discover_node(cd)
+        kids, kstray = _discover_node(cd, detect)
         children.extend(kids)
         strays.extend(kstray)
 
@@ -116,6 +137,8 @@ def _discover_node(node_dir: Path) -> tuple[list[TreeNode], list[str]]:
         strays.extend(d.name for d in sdirs if d is not own)
         node = _leaf(own)
         node.children = children
+        if detect:
+            _attach_rows(node, node_dir)
         return [node], strays
     return [_leaf(d) for d in sdirs] + children, strays
 
@@ -125,13 +148,15 @@ def discover(root: str | Path, *, forest_name: str | None = None) -> SkillTree:
     ACTUALLY is. A bare forest (many roots, no single parent) is wrapped in a
     SYNTHESIZED root so the result is always a tree (the thing it should become)."""
     root = Path(root)
-    nodes, _ = _discover_node(root)
+    nodes, _ = _discover_node(root, detect=True)
     if len(nodes) == 1:
         return SkillTree(nodes[0])
-    return SkillTree(TreeNode(
+    top = TreeNode(
         name=forest_name or root.name, kind="sc",
         description=f"(synthesized root over a bare forest of {len(nodes)})",
-        children=nodes))
+        children=nodes)
+    _attach_rows(top, root)                 # what the detectors find beside a bare forest is its root's
+    return SkillTree(top)
 
 
 # ── cohere: reality vs the engineered shape → drift findings ─────────────────
@@ -228,7 +253,7 @@ def _rewrite_node_md(smd: Path, node: TreeNode, node_dir: Path, localize: bool =
 
     def _base_from(text: str) -> str:
         body = text.split("---", 2)[-1] if text.lstrip().startswith("---") else text
-        return _SECT_RE.sub("", body).strip()
+        return _strip_generated(body, node).strip()
 
     src_md = Path(node.skill_src) / "SKILL.md" if node.skill_src else None
     if smd.exists():                                   # in-place re-cohere: keep existing body
@@ -259,15 +284,16 @@ def _rewrite_node_md(smd: Path, node: TreeNode, node_dir: Path, localize: bool =
                 + ("" if localize else f" {PORTABLE_NOTE}") + "\n\n" + "\n".join(crumbs))
     else:
         tail = ""
-    if node.frameworks:                     # regenerate the tome table from the model rows
-        tail += f"\n\n{tome_table(node)}"
+    tables = rows_tables(node)             # regenerate every row table from the model rows
+    if tables:
+        tail += f"\n\n{tables}"
     smd.write_text(_front_text(sname, desc, f"{base}{tail}"), encoding="utf-8")
 
 
 def relink(root: str | Path, *, localize: bool = False) -> dict:
     """Rewrite ONLY the breadcrumb paths of a materialized tree, in place: PORTABLE (relative
     to each node's folder — the shipped form) or LOCALIZED (absolute for this machine — the
-    install-time step). Coords, names, bodies and tome tables are untouched."""
+    install-time step). Coords, names, bodies and row tables are untouched."""
     root = Path(root)
     manifest = root / "skilltree.json"
     if not manifest.is_file():
@@ -335,6 +361,12 @@ def emit(root: str | Path, *, root_forest: bool = False,
         nonlocal n
         target_dir = node_dir / ".claude" / "skills" / skill_name(node)
         old_src = Path(node.skill_src) if node.skill_src else None
+        if synthesized:                     # rows a detector found: stored relative to the node's skill folder
+            for held in node.rows.values():
+                for row in held:
+                    if os.path.isabs(row.get("skill_path", "")):
+                        row["skill_path"] = Path(os.path.relpath(os.path.realpath(row["skill_path"]),
+                                                                os.path.realpath(target_dir))).as_posix()
         if synthesized and old_src and old_src.exists() \
                 and old_src.resolve() != target_dir.resolve():
             # LOSSLESS relocation into the nested node-dir, journaled for unemit.

@@ -17,6 +17,8 @@ import os
 from pathlib import Path
 
 KINDS = ("ac", "cor", "sc", "skill")
+PLAIN = "frameworks"                     # the kind of a row no detector speaks for; also its manifest field
+PLAIN_HEADING = "Frameworks"             # its table's heading, a stable format since 0.3.0
 
 
 @dataclass
@@ -27,10 +29,21 @@ class TreeNode:
     description: str | None = None   # SKILL.md description (so it auto-loads / is searchable)
     coord: str | None = None         # hierarchical address (e.g. "0.1.2"); set by assign_coords
     children: list["TreeNode"] = field(default_factory=list)
-    # tome pointer-table rows (the SkillVolume binding): each row registers a framework
-    # this node HOLDS — {"name", "what_for", "skill_path" (abs path to its SKILL.md)}.
-    # Rendered as the `## Frameworks` table by tome_table(); added by tome.fold().
-    frameworks: list[dict] = field(default_factory=list)
+    # pointer rows this node holds, by kind: each row {"name", "what_for", "skill_path", …} points at a
+    # folder or a file. The plain kind (PLAIN) has no detector; any other kind is a detector's (detect.py).
+    rows: dict[str, list[dict]] = field(default_factory=dict)
+    # how each kind's table is drawn — {"heading", "columns"} — kept with the rows so a table is
+    # rendered and regenerated the same way when its detector is not installed.
+    row_meta: dict[str, dict] = field(default_factory=dict)
+
+    @property
+    def frameworks(self) -> list[dict]:
+        """The rows of the plain kind (the manifest's `frameworks` field)."""
+        return self.rows.setdefault(PLAIN, [])
+
+    @frameworks.setter
+    def frameworks(self, value: list[dict]) -> None:
+        self.rows[PLAIN] = value
 
     def walk(self):
         yield self
@@ -87,24 +100,72 @@ def crumb_path(child_md: Path, node_dir: Path, *, localize: bool = False) -> str
     return Path(os.path.relpath(os.path.abspath(child_md), os.path.abspath(node_dir))).as_posix()
 
 
-TOME_HEADING = "## Frameworks"
+def is_row_name(name) -> bool:
+    """A row's name becomes a folder name in a flat projection, so it is one path segment: no separator,
+    never `.` or `..`, never empty."""
+    return (isinstance(name, str) and bool(name.strip()) and name not in (".", "..")
+            and "/" not in name and os.sep not in name and "\\" not in name and "\x00" not in name)
 
 
-def tome_table(node: "TreeNode") -> str:
-    """Render a node's tome pointer-table (the `## Frameworks` registry) from the model.
+def kind_heading(node: "TreeNode", kind: str) -> str:
+    """The heading text of one kind's table on this node."""
+    return PLAIN_HEADING if kind == PLAIN else (node.row_meta.get(kind, {}).get("heading") or f"Rows: {kind}")
 
-    The table is GENERATED — the manifest's `frameworks` rows are the source of truth,
-    and both materialize and cohere's in-place rewrite re-emit it (so a re-cohere can
-    never wipe or drift a folded row). The 'Framework skill' cell is `name (<path to
-    SKILL.md>)`, the path relative to the volume's skill folder or absolute — the shape
-    the flat projector (`project(policy="flat")`) and every tome-table reader parse.
+
+def kind_headings(node: "TreeNode", kind: str) -> list[str]:
+    """Every heading this kind's table can stand under on this node: the current one first, then the
+    one it carries while no detector has named it, then each one it carried before. A writer removes
+    all of them before it writes the current one, so a kind never keeps two tables."""
+    if kind == PLAIN:
+        return [PLAIN_HEADING]
+    meta = node.row_meta.get(kind, {})
+    return list(dict.fromkeys([kind_heading(node, kind), f"Rows: {kind}"] + list(meta.get("former", []))))
+
+
+def set_kind_meta(node: "TreeNode", kind: str, heading: str = "", columns=()) -> None:
+    """Record a kind's heading and columns on a node, keeping what it already held: columns a row was
+    given earlier stay after the ones named now, and a heading that changes is remembered as a former
+    one."""
+    known = node.row_meta.get(kind, {})
+    old = known.get("heading", "")
+    new = heading or old
+    former = [h for h in known.get("former", []) if h != new]
+    if old and old != new and old not in former:
+        former.append(old)
+    cols = list(dict.fromkeys(list(columns) + list(known.get("columns", []))))
+    node.row_meta[kind] = {"heading": new, "columns": cols, **({"former": former} if former else {})}
+
+
+def row_kinds(node: "TreeNode") -> list[str]:
+    """The kinds this node holds rows of: the plain kind first, the rest by name."""
+    return [k for k in [PLAIN] + sorted(k for k in node.rows if k != PLAIN) if node.rows.get(k)]
+
+
+def rows_table(node: "TreeNode", kind: str = PLAIN) -> str:
+    """Render one kind's pointer table from the model.
+
+    The table is GENERATED — the manifest's rows are the source of truth, and both materialize and
+    cohere's in-place rewrite re-emit it (so a re-cohere can never wipe or drift a row). The last
+    cell is `name (<path>)`, the path relative to the node's skill folder or absolute — the shape the
+    flat projector and every reader of such a table parse. The plain kind keeps its 0.3.0 header.
     """
-    lines = [TOME_HEADING, "",
-             "| Framework | What it's for | Framework skill |",
-             "|---|---|---|"]
-    for r in node.frameworks:
-        lines.append(f"| {r['name']} | {r.get('what_for', '')} | {r['name']} ({r['skill_path']}) |")
+    rows = node.rows.get(kind, [])
+    if kind == PLAIN:
+        head, extra = ["Framework", "What it's for", "Framework skill"], []
+    else:
+        extra = list(node.row_meta.get(kind, {}).get("columns", []))
+        head = ["Name", "What it's for"] + extra + ["Path"]
+    lines = [f"## {kind_heading(node, kind)}", "",
+             "| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
+    for r in rows:
+        cells = [r["name"], r.get("what_for", "")] + [str(r.get(c, "")) for c in extra]
+        lines.append("| " + " | ".join(cells) + f" | {r['name']} ({r['skill_path']}) |")
     return "\n".join(lines)
+
+
+def rows_tables(node: "TreeNode") -> str:
+    """Every table this node holds, in `row_kinds` order (empty when it holds no row)."""
+    return "\n\n".join(rows_table(node, k) for k in row_kinds(node))
 
 
 def find_node(root: "TreeNode", selector: str) -> tuple["TreeNode", list[str]] | None:
@@ -139,17 +200,28 @@ class SkillTree:
         def enc(n: TreeNode) -> dict:
             return {"name": n.name, "kind": n.kind, "skill_src": n.skill_src,
                     "description": n.description, "coord": n.coord,
-                    "frameworks": [dict(r) for r in n.frameworks],
+                    "frameworks": [dict(r) for r in n.rows.get(PLAIN, [])],
+                    **({"rows": others} if (others := {
+                        k: {"heading": n.row_meta.get(k, {}).get("heading", ""),
+                            "columns": list(n.row_meta.get(k, {}).get("columns", [])),
+                            **({"former": list(f)} if (f := n.row_meta.get(k, {}).get("former")) else {}),
+                            "items": [dict(r) for r in v]}
+                        for k, v in sorted(n.rows.items()) if k != PLAIN and v}) else {}),
                     "children": [enc(c) for c in n.children]}
         return {"skilltree": enc(self.root)}
 
     @staticmethod
     def from_manifest(data: dict) -> "SkillTree":
         def dec(d: dict) -> TreeNode:
+            rows = {k: [dict(r) for r in v.get("items", [])] for k, v in d.get("rows", {}).items()}
+            if d.get("frameworks"):
+                rows[PLAIN] = [dict(r) for r in d["frameworks"]]
+            meta = {k: {"heading": v.get("heading", ""), "columns": list(v.get("columns", [])),
+                        **({"former": list(v["former"])} if v.get("former") else {})}
+                    for k, v in d.get("rows", {}).items()}
             return TreeNode(name=d["name"], kind=d.get("kind", "skill"),
                             skill_src=d.get("skill_src"), description=d.get("description"),
-                            coord=d.get("coord"),
-                            frameworks=[dict(r) for r in d.get("frameworks", [])],
+                            coord=d.get("coord"), rows=rows, row_meta=meta,
                             children=[dec(c) for c in d.get("children", [])])
         return SkillTree(dec(data["skilltree"]))
 

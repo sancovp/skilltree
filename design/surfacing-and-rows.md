@@ -3,7 +3,7 @@
 REFERENCE DETAIL — READ when its topic is the active task; NOT deprecated, NOT skippable
 
 Details `DESIGN.md` §4. The versions that change these files are in `the-versions.md`: 0.5.0 (detectors, a node's rows
-held per detector's kind, `tome.py` renamed `rows.py`), 1.0.0 (a missing projection restored).
+held per kind, `rows.py`), 1.0.0 (a missing projection restored).
 
 ## The design of this group
 
@@ -16,34 +16,68 @@ replaces an existing link or file at the same path, refuses to link a path onto 
 or relative. `link_tree` is the progressive projection kept under its first name, `build_forest` one forest root over
 several trees, and `list_links` and `unlink` see and remove links, touching no real folder.
 
-**Rows on a node** are pointers a node holds: a name, what the thing is for, and where its skill lives. `tome.py` and
-its function `fold` add one by hand, by name, and rewrite only that node's `SKILL.md`. From 0.5.0 a row belongs to a
-detector's kind (`DESIGN.md` §4): a package plugs a detector in, SkillTree finds that kind in folders and holds its
-rows, and the module becomes `rows.py`, its function `add_row`, with `fold` as the row operation of the plain kind.
-SkillTree gives a row no meaning and its source names no kind but a skill.
+**Detectors** are `detect.py`. SkillTree knows a skill folder and nothing else; a package teaches it another kind by
+plugging in a detector, under the entry-point group `skilltree.detectors` or by `register` in a running program. A
+detector names its kind, recognizes one in a folder, says what its table shows, and checks a row, returning problems
+that are plain records: a kind, a level, a file, what is wrong, why, and the fix. Two detectors may name one kind: the
+first defines it and both check it. SkillTree ships no detector and its source names no kind but a skill.
 
-## `src/skilltree/forest.py` — 178 lines
+**Rows on a node** are pointers a node holds, by kind: a name, what the thing is for, where it lives, and whatever its
+detector's columns add. `discover` puts on a node the rows the detectors find in the folders beside it; `rows.py`'s
+`add_row` adds one by hand, by name, and rewrites only that node's `SKILL.md`; `fold` is `add_row` with the plain kind,
+a pointer row no detector speaks for. A node keeps each kind's heading and columns with its rows, so its tables are
+written, regenerated and checked for resolving paths the same way when the detector is not installed. A kind has
+one table on a node: a heading that changes replaces the table under the earlier one, and columns recorded earlier
+are kept after the ones a detector names. A row's name is one path segment, refused anywhere else, since a flat
+projection makes it a folder name; where two detectors speak for one kind, the first in load order gives the kind its
+heading and columns on every path.
+
+## `src/skilltree/forest.py` — 180 lines
 
 Imported by `__init__.py` and the command line's `project`. It imports the model, and coherence's `relink`.
 
 | lines | what it is | what it does | called by | calls |
 |---|---|---|---|---|
 | 1-18 | the module's docstring | why a tree is surfaced by links, and the two policies | — | — |
-| 19-27 | imports and `_CRUMB` | the breadcrumb line a forest root writes | `build_forest` | — |
-| 28-31 | `_skill_dir` | a node's skill folder | `project`, `build_forest` | — |
-| 32-47 | `_symlink` | one link made or replaced, absolute or relative; a link onto its own target refused | `project`, `build_forest` | `os.path.relpath` |
-| 48-121 | `project` | localizes the tree, then the progressive or the flat projection; a flat projection never links the node into its own folder | `link_tree`, `cli project_cmd`, the tests | `cohere.relink`, `SkillTree.load`, `find_node`, `skill_name`, `_symlink` |
-| 122-130 | `link_tree` | the progressive, absolute projection | the tests, callers of the earlier name | `project` |
-| 131-156 | `build_forest` | a forest root whose breadcrumbs lead to each member tree's root, linked into the skills folder | the tests | `SkillTree.load`, `_yaml_scalar`, `_symlink` |
-| 157-167 | `list_links` | every link in a skills folder and whether it resolves | the tests | — |
-| 168-178 | `unlink` | removes named links, never a real folder | the tests | — |
+| 19-26 | imports and `_CRUMB` | the breadcrumb line a forest root writes | `build_forest` | — |
+| 27-30 | `_skill_dir` | a node's skill folder | `project`, `build_forest` | — |
+| 31-46 | `_symlink` | one link made or replaced, absolute or relative; a link onto its own target refused | `project`, `build_forest` | `os.path.relpath` |
+| 47-122 | `project` | localizes the tree's breadcrumbs, then links: progressive, the root and its first-layer branches; flat, what every row of every kind of the chosen node points at (a folder, or the folder that holds the file) and the node itself, never a node into its own folder; absolute or relative links; returns the links made; a row whose name is not one path segment is never linked. | `link_tree`, `cli project_cmd`, callers of the library, the tests | `cohere.relink`, `SkillTree.load`, `find_node`, `row_kinds`, `_symlink` |
+| 123-131 | `link_tree` | the progressive, absolute projection | the tests, callers of the earlier name | `project` |
+| 132-157 | `build_forest` | a forest root whose breadcrumbs lead to each member tree's root, linked into the skills folder | the tests | `SkillTree.load`, `_yaml_scalar`, `_symlink` |
+| 158-168 | `list_links` | every link in a skills folder and whether it resolves | the tests | — |
+| 169-180 | `unlink` | removes named links, never a real folder | the tests | — |
 
-## `src/skilltree/tome.py` — 86 lines
+## `src/skilltree/rows.py` — 106 lines
 
-Renamed `rows.py` in 0.5.0. Imported by `__init__.py` and the command line's `fold`; the programs outside SkillTree that import it are found by the release flow's search and are written nowhere in this design.
+The one operation that adds a row by hand. Imported by `__init__.py` — which also answers `skilltree.tome`, the name 0.3.0 gave this module, with it — and by the command line's `fold`; the programs outside SkillTree that import it are found by the release flow's search and are written nowhere in this design.
 
 | lines | what it is | what it does | called by | calls |
 |---|---|---|---|---|
-| 1-15 | the module's docstring | what a node that holds rows is, and `fold` as the operation that adds one | — | — |
-| 16-22 | imports | the model | — | — |
-| 23-86 | `fold` | refuses a missing manifest, a folder with no `SKILL.md` and an unknown node; builds the row from the skill folder's frontmatter (name, what it is for) and its path, relative to the node's skill folder or absolute; upserts it by name; saves the manifest; rewrites only the node's `SKILL.md`; reports the row and the count | `cli fold_cmd`, the tests, programs that import SkillTree | `SkillTree.load`, `find_node`, `skill_name`, `cohere._front`, `cohere._rewrite_node_md`, `SkillTree.save` |
+| 1-13 | the module's docstring | what a row is, the plain kind and a detector's kind, `add_row` as the operation that adds one, and `fold` as `add_row` with the plain kind | — | — |
+| 14-20 | imports | the detectors' `for_kind` and `heading_of`; the model | — | — |
+| 21-99 | `add_row` | refuses a missing manifest, a plain-kind target with no `SKILL.md`, a target that does not exist and an unknown node; points the row at the target's `SKILL.md` when it has one, else at the target; names it from the skill's frontmatter, else its folder (a file's folder), and refuses a name that is not one path segment; stores its path relative to the node's skill folder unless asked for absolute; records the kind's heading and columns from its defining detector, or the extra keys given when none is installed, keeping every column the kind already had (`model.set_kind_meta`); upserts by name; saves the manifest; rewrites only the node's `SKILL.md`; reports the row and whether it replaced one | `fold`, `cli fold_cmd`, callers of the library, the tests | `cohere._front`, `cohere._rewrite_node_md`, `find_node`, `SkillTree.load`, `SkillTree.save`, `detect.for_kind`, `model.set_kind_meta` |
+| 100-106 | `fold` | `add_row` with the plain kind | callers of the library, the tests | `add_row` |
+
+## `src/skilltree/detect.py` — 149 lines
+
+The detectors: the one way a package teaches SkillTree a kind beyond a skill (`DESIGN.md` §4). Imported by `__init__.py`, `rows.py`, `cohere.py`, `validate.py` and the command line's `detectors`. It imports only the standard library.
+
+| lines | what it is | what it does | called by | calls |
+|---|---|---|---|---|
+| 1-12 | the module's docstring | what a detector is, the one path every kind takes through SkillTree, how one is registered, and that SkillTree ships none | — | — |
+| 13-20 | imports and constants | `GROUP`, the entry-point group `skilltree.detectors`; `LEVELS`, a finding's two levels | — | `importlib.metadata.entry_points` |
+| 21-38 | `Problem` | one thing a check found wrong with a row, a plain record: its kind, exactly what is wrong, its level (error or warning), the file, why it is wrong, what fixes it, and the detector it came from; printed as one line | a detector's `check`, `check_row`, `validate._check_rows` | — |
+| 39-55 | `Detector` | a detector for one kind: `kind`, `heading`, `columns`, `name`; `detect(folder)` returns a row or nothing; `check(row, node_dir)` returns problems; a package subclasses it or passes any object with the same members | packages that plug a kind in, the tests | — |
+| 56-66 | `register` | the list of detectors added in a running program and the list of load errors; adds a detector once | a program that plugs a detector in without installing a package, the tests | — |
+| 67-71 | `unregister` | removes a registered detector | the tests | — |
+| 72-83 | `_from_entry_points` | loads every entry point of the group in name order, making an instance of a class or a factory; a plug-in that fails to load is recorded with its reason and skipped | `detectors` | `entry_points` |
+| 84-88 | `detectors` | every detector installed, then every one registered | `for_kind`, `detect_rows`, `cli detectors_cmd`, the tests | `_from_entry_points` |
+| 89-95 | `load_errors` | the entry points that failed at the last `detectors` call | `cli detectors_cmd` | — |
+| 96-100 | `for_kind` | the detectors that speak for a kind, the defining one first | `check_row`, `rows.add_row`, `validate._check_rows` | `detectors` |
+| 101-104 | `who` | a detector's name for a finding: its `name`, else its kind | `check_row`, `cli detectors_cmd` | — |
+| 105-108 | `heading_of` | a detector's table heading: its `heading`, else its kind capitalized | `rows.add_row`, `cohere._attach_rows`, `cli detectors_cmd` | — |
+| 109-132 | `detect_found` | asks every detector about one folder, loading the detectors once: kind → the row found, by the first detector of the kind to return one, and the kind's defining detector, the first of that kind in the same load; a row whose name is not one path segment is not taken and is kept for `load_errors` | `detect_rows`, `cohere._attach_rows` | `detectors`, `model.is_row_name` |
+| 133-137 | `detect_rows` | the same reading as kind → row alone | callers of the library, the tests | `detect_found` |
+| 138-149 | `check_row` | every check of every detector of a kind on one row, each problem stamped with the detector it came from and held to the two levels | `validate._check_rows` | `for_kind`, `who` |
+

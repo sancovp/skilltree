@@ -8,9 +8,11 @@ the things the filesystem won't:
   - every non-leaf node's body has a Read breadcrumb for EACH of its children
   - every breadcrumb path actually resolves to a file (no dead ends)
   - sibling names are unique (their dirs collide otherwise)
-  - tome-table round-trip: a node with `frameworks` rows carries the `## Frameworks`
-    table, every manifest row appears in it, and every row's target SKILL.md resolves
-    (an undeclared table row is a warning — the manifest is the source of truth)
+  - row tables round-trip: a node that holds rows carries one table per kind, every
+    manifest row appears in its table, and every row's target resolves (an undeclared
+    table row is a warning — the manifest is the source of truth)
+  - each kind's detectors: every check of every detector of a kind runs on each of its rows;
+    rows whose detector is not installed are kept and reported once
 
 A non-empty error list is a kill-criterion: someone walking the tree hits a dead
 end the platform would never warn about.
@@ -21,14 +23,15 @@ from dataclasses import dataclass
 from pathlib import Path
 import re
 
-from .model import KINDS, TOME_HEADING, SkillTree, TreeNode, skill_name
+from .detect import check_row, for_kind
+from .model import KINDS, PLAIN, SkillTree, TreeNode, is_row_name, kind_heading, kind_headings, row_kinds, skill_name
 
 # a breadcrumb is `- <name> (<kind>): Read `<path>`` — match the backticked SKILL.md path;
 # the path is relative to the node's folder (portable) or absolute (localized)
 # (verb-agnostic, so it survives wording tweaks; the verb is the Read tool, never `cat`)
 _CRUMB_RE = re.compile(r"`([^`]+/SKILL\.md)`")
-# a tome-table data row: `| name | what-for | name (path) |` (skip header/separator rows)
-_TOME_ROW_RE = re.compile(r"^\|\s*([^|]+?)\s*\|[^|]*\|[^|]*\|\s*$", re.M)
+# a table line's first cell: `| name | … |`
+_ROW_RE = re.compile(r"^\|\s*([^|]+?)\s*\|")
 
 
 @dataclass
@@ -77,38 +80,58 @@ def _walk(node: TreeNode, node_dir: Path, out: list[Violation]) -> None:
             elif p not in expected:
                 out.append(Violation("warning", node.name, f"breadcrumb `{p}` is not a declared child"))
 
-    if node.frameworks:
-        _check_tome(node, skill_md, out)
+    for kind in row_kinds(node):
+        _check_rows(node, kind, skill_md, node_dir, out)
 
     for child in node.children:
         _walk(child, node_dir / child.name, out)
 
 
-def _check_tome(node: TreeNode, skill_md: Path, out: list[Violation]) -> None:
-    """Tome-table round-trip: the manifest rows are the source of truth; the table
-    in SKILL.md must carry every one, and every row's target must resolve. An
-    undeclared table row is only a warning (fix by folding it or re-emitting)."""
+def _check_rows(node: TreeNode, kind: str, skill_md: Path, node_dir: Path, out: list[Violation]) -> None:
+    """One kind's table round-trip, then its detectors' checks. The manifest rows are the source of
+    truth; the table in SKILL.md must carry every one, and every row's target must resolve. An
+    undeclared table row is only a warning (fix by adding it or re-emitting)."""
     text = skill_md.read_text(encoding="utf-8")
-    if TOME_HEADING not in text:
+    heading = kind_heading(node, kind)
+    found = re.search(rf"^## {re.escape(heading)}[ \t]*$", text, re.M)
+    rows = [r for r in node.rows[kind] if is_row_name(r.get("name"))]
+    for r in node.rows[kind]:
+        if not is_row_name(r.get("name")):
+            out.append(Violation("error", node.name,
+                f"row {r.get('name')!r} ({kind}): a row's name is one path segment"))
+    if not found:
         out.append(Violation("error", node.name,
-            "frameworks rows declared but no ## Frameworks table in SKILL.md (re-emit the node)"))
+            f"{kind} rows declared but no ## {heading} table in SKILL.md (re-emit the node)"))
         return
-    section = re.split(r"\n#{1,6} ", text.split(TOME_HEADING, 1)[1])[0]
-    in_table = {n for n in _TOME_ROW_RE.findall(section)
-                if n != "Framework" and not re.fullmatch(r":?-+:?", n)}
-    for row in node.frameworks:
+    for stale in kind_headings(node, kind)[1:]:
+        if re.search(rf"^## {re.escape(stale)}[ \t]*$", text, re.M):
+            out.append(Violation("error", node.name,
+                f"{kind} rows: a second table stands under ## {stale} beside ## {heading} (re-emit the node)"))
+    section = re.split(r"\n#{1,6} ", text[found.end():])[0]
+    lines = [l for l in section.splitlines() if l.startswith("|")]
+    in_table = {m.group(1) for l in lines[2:] if (m := _ROW_RE.match(l))}      # past the header and separator
+    for row in rows:
         if row["name"] not in in_table:
             out.append(Violation("error", node.name,
-                f"tome row {row['name']!r} declared in manifest but missing from the ## Frameworks table"))
+                f"row {row['name']!r} ({kind}) declared in the manifest but missing from the ## {heading} table"))
         target = Path(row.get("skill_path", ""))
         if not target.is_absolute():          # relative rows resolve against the holder dir
             target = skill_md.parent / target
-        if not target.is_file():
+        if not (target.is_file() if kind == PLAIN else target.exists()):   # a plain row names a skill's file
             out.append(Violation("error", node.name,
-                f"tome row {row['name']!r}: target does not resolve ({target})"))
-    for extra in sorted(in_table - {r["name"] for r in node.frameworks}):
+                f"row {row['name']!r} ({kind}): target does not resolve ({target})"))
+    for extra in sorted(in_table - {r["name"] for r in rows}):
         out.append(Violation("warning", node.name,
             f"table row {extra!r} is not declared in the manifest"))
+    if kind == PLAIN:
+        return
+    if not for_kind(kind):
+        out.append(Violation("warning", node.name,
+            f"rows of kind {kind!r}: no detector for it is installed — kept and shown, not checked"))
+        return
+    for row in rows:
+        for p in check_row(kind, row, node_dir):
+            out.append(Violation(p.level, node.name, f"row {row['name']!r} ({kind}): {p}"))
 
 
 def validate(root: str | Path, tree: SkillTree | None = None) -> list[Violation]:

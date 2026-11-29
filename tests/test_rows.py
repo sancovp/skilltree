@@ -1,4 +1,4 @@
-"""Tome bind-op tests: fold, the generated ## Frameworks table, the
+"""Rows of the plain kind: fold, the generated ## Frameworks table, the
 validate round-trip, and project(policy="flat"/"progressive")."""
 from __future__ import annotations
 
@@ -28,10 +28,10 @@ def _framework(tmp_path: Path, name: str, desc: str = "does the thing") -> Path:
 
 
 def _volume_tree(tmp_path: Path) -> Path:
-    tree = SkillTree(TreeNode("my-tome", "sc", description="the tome root", children=[
-        TreeNode("patterns", "sc", description="the pattern volume"),
+    tree = SkillTree(TreeNode("my-shelf", "sc", description="the shelf root", children=[
+        TreeNode("patterns", "sc", description="the pattern branch"),
     ]))
-    root = tmp_path / "tome_tree"
+    root = tmp_path / "shelf_tree"
     materialize(tree, root)
     return root
 
@@ -39,7 +39,7 @@ def _volume_tree(tmp_path: Path) -> Path:
 def test_fold_adds_row_and_emits_table(tmp_path: Path):
     root = _volume_tree(tmp_path)
     fw = _framework(tmp_path, "alpha", "greek things")
-    rep = fold(fw, into="patterns", tree_root=root)
+    rep = fold(fw, into="patterns", tree_root=root, relative=False)
     assert rep["ok"] and not rep["updated"] and rep["rows"] == 1
     # manifest carries the row
     tree = SkillTree.load(root / "skilltree.json")
@@ -166,20 +166,20 @@ def test_project_flat_self_clobber_guard(tmp_path: Path):
 
 
 def test_relative_fold_survives_relocation(tmp_path: Path):
-    # a repo-committed tome: relative rows must validate + project from ANY checkout path
+    # a committed tree: relative rows must validate + project from ANY checkout path
     site_a = tmp_path / "checkout_a"
     site_a.mkdir()
     root = _volume_tree(site_a)
     fw = _framework(site_a, "alpha")
-    rep = fold(fw, into="patterns", tree_root=root, relative=True)
+    rep = fold(fw, into="patterns", tree_root=root)            # relative is the default
     assert rep["ok"] and not Path(rep["row"]["skill_path"]).is_absolute()
     assert is_valid(root)
     # relocate the WHOLE checkout (tree + framework move together, like a fresh CI clone)
     site_b = tmp_path / "checkout_b"
     site_a.rename(site_b)
-    root_b = site_b / "tome_tree"
+    root_b = site_b / "shelf_tree"
     # emit re-coheres at the NEW location from the manifest (the portable canon). The
-    # relative tome rows need no rewrite — that is the point of --relative.
+    # relative rows need no rewrite — that is the point of a relative path.
     assert emit(root_b)["ok"]
     assert is_valid(root_b)                             # emit + validate = the CI gate flow
     links = project(root_b, tmp_path / "flat_b", policy="flat", node="patterns")
@@ -194,4 +194,25 @@ def test_project_progressive_matches_link_tree(tmp_path: Path):
     b = tmp_path / "user_b"
     via_project = {p.name for p in project(root, a, policy="progressive")}
     via_link_tree = {p.name for p in link_tree(root, user_skills_dir=b)}
-    assert via_project == via_link_tree == {"my-tome", "patterns"}
+    assert via_project == via_link_tree == {"my-shelf", "patterns"}
+
+
+def test_a_manifest_of_the_plain_kind_loads_and_saves_equal(tmp_path: Path):
+    # a manifest written before rows had kinds holds its rows under `frameworks`, and still does
+    import json
+    root = _volume_tree(tmp_path)
+    fold(_framework(tmp_path, "alpha"), into="patterns", tree_root=root)
+    before = json.loads((root / "skilltree.json").read_text())
+    assert "rows" not in json.dumps(before)                      # no key a 0.3.0 reader lacks
+    tree = SkillTree.load(root / "skilltree.json")
+    tree.save(root / "skilltree.json")
+    assert json.loads((root / "skilltree.json").read_text()) == before
+    assert tree.to_manifest()["skilltree"]["children"][0]["frameworks"][0]["name"] == "alpha"
+
+
+def test_the_rows_module_answers_to_its_earlier_name():
+    import skilltree
+    from skilltree import rows
+    import importlib
+    assert importlib.import_module("skilltree." + "to" + "me") is rows
+    assert getattr(skilltree, "to" + "me").fold is rows.fold

@@ -102,7 +102,7 @@ detector. Nothing in the package names a thing built on it (`DESIGN.md` §4 · �
 - **One path for every kind.** `discover` asks each detector about each folder it reads and puts what it returns on
   the node; `materialize` and coherence's rewrite render one table per kind that has rows; `validate` checks every
   row's path and runs its detector's check; `project`'s flat policy links every row of every kind. A row whose
-  detector is not installed is kept, shown and checked for its path, and reported once as of an unknown kind.
+  detector is not installed is kept, shown and checked for its path, and reported once on its node as of an unknown kind. A kind has one table on a node: its heading and columns are recorded with its rows, columns recorded earlier are kept when a detector names its own, and when the heading changes — a detector arriving for rows added without one — every writer removes the table under the earlier heading before it writes the current one, and the gate refuses a node that carries both. Where two detectors speak for one kind, the first in load order defines it: its heading and columns are the kind's wherever a row of it is written, whichever detector found the row. A row's name is one path segment — it becomes a folder name in a flat projection — so a detector's row, a row added by hand and a row in a manifest are each refused under any other name, and a flat projection links nothing outside its target.
 - **One kind, several detectors.** A detector names the kind it speaks for; when two name the same kind, the rows
   are one set, found by the first, and every check of both runs on each row, each finding naming the detector it
   came from.
@@ -112,10 +112,13 @@ detector. Nothing in the package names a thing built on it (`DESIGN.md` §4 · �
 - **Five modules leave.** `exchange.py`, `reports.py`, `registry.py`, `federation.py` and `marketplace.py`, their
   five test files, their names in `__init__.py`, and the commands `exchange build`, `exchange validate`,
   `report-missed`, `mark-problem` and `reports` are removed. The papers, read whole, name exchange and federation as
-  a later layer and name no reports queue and no registry. Before this version is built the five modules and their
-  tests are moved unchanged into the lowest layer that lists things, as a change of that layer's own, and the one
-  program that imports any of them from SkillTree imports them from there; the release flow's search then shows no
-  importer. The faults found in them — a second, local registry beside the first, a parent check that passes any
+  a later layer and name no reports queue and no registry. The lowest layer that lists things takes the five
+  modules and their tests in, unchanged, from this repository's history, with that layer's own next release; two
+  programs of that layer read them from SkillTree — a script run by hand, which imports the registry, and its published
+  self-interpreter, which reads the two exchange names on every run and whose requirement admits this version — and
+  both read them from that layer's own package from that release on. That release follows this one directly; between
+  the two, a fresh install of that layer's published plugin has an interpreter that fails, and this version is released
+  with that gap accepted. The faults found in them — a second, local registry beside the first, a parent check that passes any
   parent whose name holds `github`, an exchange check that prints its errors and exits 0, and a YAML manifest
   needing a package nothing declares — are fixed where they land. `pyproject.toml` and WHAT IT NEEDS name no PyYAML.
 - **Search names no steering system.** `build_index` takes `tagger=` (anything with `code_tags(text)`) and

@@ -17,7 +17,7 @@ Phases: DESIGNED · BUILT · RELEASED (`22-seq-release-skilltree.md`). The READM
 | 0.4.0 | portable trees — 0.4.0 | ● | ● | ● |
 | 0.4.1 | the install line — 0.4.1 | ● | ● | ● |
 | 0.4.2 | the design and its face — 0.4.2 | ● | ● | ● |
-| 0.5.0 | detectors — 0.5.0 | ● | | |
+| 0.5.0 | detectors — 0.5.0 | ● | ● | |
 | 0.6.0 | the checks made true — 0.6.0 | ● | | |
 | 0.7.0 | versioned skills — 0.7.0 | ● | | |
 | 0.8.0 | adapters for other coding agents — 0.8.0 | ● | | |
@@ -38,19 +38,19 @@ that closes it.
 | the site said "56 tests passing", described an older roadmap, and its script read the retired roadmap files and cut wrapped changelog lines — §9 · 0.4.2 | ● | ● | ● |
 | the plugin credits the author under a different name from the package and the papers — §9 · 0.4.2 | ● | ● | ● |
 | the publisher's entry names no README template, and the folder's README links the deleted roadmap files — §9 · 0.4.2 | ● | ● | ● |
-| two programs outside SkillTree call `tome.fold_skill`, which no release has, and a third's specs name "agent-skilltree 0.5.0"; each is served by a detector its own layer plugs in, and changes in its own project — §4 · §10 · 0.5.0 | ● | | |
-| `tome.py`, `fold`, `tome_table`, `_check_tome`, `TOME_HEADING` and the model's `frameworks` field carry the words of a program built on SkillTree; the docstrings name a SkillVolume and a SkillTome — §4 · §10 · 0.5.0 | ● | | |
-| `exchange validate` prints its errors and exits 0; fixed where `exchange.py` lands when it leaves — §6 · 0.5.0 | ● | | |
-| the row operation stores a row's path absolute unless `--relative` is passed — §4 · 0.5.0 | ● | | |
-| a YAML exchange manifest needs PyYAML, which the package does not declare; fixed where `exchange.py` lands when it leaves — §6 · 0.5.0 | ● | | |
+| two programs outside SkillTree call `tome.fold_skill`, which no release has, and a third's specs name "agent-skilltree 0.5.0"; each is served by a detector its own layer plugs in, and changes in its own project — §4 · §10 · 0.5.0 | ● | ● | |
+| `tome.py`, `fold`, `tome_table`, `_check_tome`, `TOME_HEADING` and the model's `frameworks` field carry the words of a program built on SkillTree; the docstrings name a SkillVolume and a SkillTome — §4 · §10 · 0.5.0 | ● | ● | |
+| `exchange validate` prints its errors and exits 0; fixed where `exchange.py` lands when it leaves — §6 · 0.5.0 | ● | ● | |
+| the row operation stores a row's path absolute unless `--relative` is passed — §4 · 0.5.0 | ● | ● | |
+| a YAML exchange manifest needs PyYAML, which the package does not declare; fixed where `exchange.py` lands when it leaves — §6 · 0.5.0 | ● | ● | |
 | `cohere` names `extra_node` and never reports a node the manifest lacks — §3 · 0.6.0 | ● | | |
 | `emit` giving an uncoordinated tree its coordinates leaves the old skill folders behind as strays — §3 · 0.6.0 | ● | | |
 | `cohere.py` and `search.py` each parse a `<coord>-<name>` identity with a pattern of their own — §2 · 0.6.0 | ● | | |
 | the notice's remedy is `emit` in place only, wrong where the skills folder is a read-only release — §3 · 0.6.0 | ● | | |
-| `exchange.py`, `reports.py`, `registry.py`, `federation.py` and `marketplace.py` hold what the papers give to a later layer or do not name; they leave, moved unchanged into the layer that lists things first — §6 · 0.5.0 | ● | | |
-| the federation's parent check passes any parent whose name holds `github`; fixed where `federation.py` lands when it leaves — §6 · 0.5.0 | ● | | |
-| `search.py` names GlyphSteer and reads a `glyphs` field, the words of a system built on SkillTree — §5 · §10 · 0.5.0 | ● | | |
-| the plugin's skill and the command's help say `fold` binds a framework into a volume's tome table — §4 · §9 · 0.5.0 | ● | | |
+| `exchange.py`, `reports.py`, `registry.py`, `federation.py` and `marketplace.py` hold what the papers give to a later layer or do not name; they leave, moved unchanged into the layer that lists things first — §6 · 0.5.0 | ● | ● | |
+| the federation's parent check passes any parent whose name holds `github`; fixed where `federation.py` lands when it leaves — §6 · 0.5.0 | ● | ● | |
+| `search.py` names GlyphSteer and reads a `glyphs` field, the words of a system built on SkillTree — §5 · §10 · 0.5.0 | ● | ● | |
+| the plugin's skill and the command's help say `fold` binds a framework into a volume's tome table — §4 · §9 · 0.5.0 | ● | ● | |
 | `map --write` writes a `CLAUDE.md` into any folder it is given, a loaded skills folder too — §5 · 0.6.0 | ● | | |
 | the command line and `demo` have no test — §8 · 0.6.0 | ● | | |
 | the stylesheet holds rules no page uses (the GlyphSteer band, the proof grid, the section heads, the last call, `.btn-gold`, `.legacy`, `.bb`) and none for `checklist` and `cta-band`, which the home page uses — §9 · 0.6.0 | ● | | |

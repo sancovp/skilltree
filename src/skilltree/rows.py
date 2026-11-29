@@ -1,0 +1,106 @@
+"""rows.py — pointer rows on a node: the one operation that adds a row by hand.
+
+A node can hold pointer rows, by kind (model.TreeNode.rows). A row of the plain kind is a pointer
+SkillTree stores, shows and checks for a path that resolves, and gives no meaning; a row of any other
+kind belongs to a detector (detect.py), which says what its table shows and what a row must pass.
+
+`add_row(target, into=..., kind=...)` adds ONE row to a node. Idempotent — one row per name; adding
+the same name again updates its row in place. The manifest is the source of truth; the node's SKILL.md
+tables are regenerated from it surgically (only that node is rewritten — never a destructive
+re-materialize). `fold` is `add_row` with the plain kind.
+
+The flat deployment of a node's rows is `forest.project(policy="flat")`.
+"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+from .detect import for_kind, heading_of
+from .model import PLAIN, SkillTree, find_node, is_row_name, set_kind_meta, skill_name
+
+
+def add_row(target: str | Path, *, into: str, tree_root: str | Path, kind: str = PLAIN,
+            what_for: str | None = None, name: str | None = None,
+            relative: bool = True, **extra) -> dict:
+    """Add one pointer row to a node's table of `kind` — idempotent by row name. Returns a report
+    dict ({"ok": False, "error": ...} on a bad target — no partial writes happen in that case).
+
+    target     what the row points at: a folder (its SKILL.md when it has one) or a file. A row of
+               the plain kind points at a skill folder, so its target must hold a SKILL.md
+    into       the node that holds the row, by name or coordinate
+    tree_root  the materialized tree root (holds skilltree.json)
+    kind       the row's kind: the plain kind, or the kind a detector speaks for
+    what_for   the row's purpose text (default: the target skill's description)
+    name       the row name (default: the target skill's frontmatter name, else its folder's name —
+               for a file, the folder that holds it)
+    relative   store the row's path RELATIVE to the node's own skill folder (the default: the
+               tree then validates and projects from any place it is copied to); False stores
+               it absolute, for this machine only
+    extra      any further keys of the row, which its detector's columns show
+    """
+    from .cohere import _front, _rewrite_node_md   # frontmatter parse + surgical rewrite
+
+    tree_root = Path(tree_root)
+    manifest = tree_root / "skilltree.json"
+    if not manifest.is_file():
+        return {"ok": False, "error": f"no skilltree.json manifest at {tree_root}"}
+    tdir = Path(target)
+    smd = tdir / "SKILL.md"
+    if kind == PLAIN and not smd.is_file():
+        return {"ok": False, "error": f"target has no SKILL.md: {tdir}"}
+    if not tdir.exists():
+        return {"ok": False, "error": f"target does not exist: {tdir}"}
+    points_at = smd if smd.is_file() else tdir
+
+    tree = SkillTree.load(manifest)
+    hit = find_node(tree.root, into)
+    if hit is None:
+        return {"ok": False, "error": f"no node named/coord {into!r} in {manifest}"}
+    node, path = hit
+
+    node_dir = tree_root
+    for nm in path[1:]:
+        node_dir = node_dir / nm
+    holder_dir = node_dir / ".claude" / "skills" / skill_name(node)
+
+    front = _front(smd) if smd.is_file() else {}
+    row_name = name or front.get("name") or (tdir.parent.name if tdir.is_file() else tdir.name)
+    if not is_row_name(row_name):
+        return {"ok": False, "error": f"a row's name is one path segment, got {row_name!r}"}
+    skill_path = (Path(os.path.relpath(points_at.resolve(), holder_dir.resolve())).as_posix() if relative
+                  else str(points_at.resolve()))
+    row = {"name": row_name,
+           "what_for": what_for or front.get("description", ""),
+           "skill_path": skill_path, **extra}
+    if kind != PLAIN:
+        speakers = for_kind(kind)
+        if speakers:
+            set_kind_meta(node, kind, heading_of(speakers[0]), speakers[0].columns)
+        else:
+            set_kind_meta(node, kind, "", sorted(set(extra) - set(node.row_meta.get(kind, {}).get("columns", []))))
+    held = node.rows.setdefault(kind, [])
+    updated = False
+    for i, r in enumerate(held):
+        if r.get("name") == row_name:       # idempotent: one row per name
+            held[i] = row
+            updated = True
+            break
+    if not updated:
+        held.append(row)
+
+    tree.save(manifest)
+
+    # Surgical in-place rewrite of ONLY this node's SKILL.md (regenerates its generated
+    # tail — tables included — from the model; hand-written body preserved).
+    _rewrite_node_md(holder_dir / "SKILL.md", node, node_dir)
+
+    return {"ok": True, "node": node.name, "coord": node.coord, "kind": kind, "row": row,
+            "updated": updated, "rows": len(held)}
+
+
+def fold(target: str | Path, *, into: str, tree_root: str | Path,
+         what_for: str | None = None, name: str | None = None, relative: bool = True) -> dict:
+    """`add_row` with the plain kind: point a node at one skill folder."""
+    return add_row(target, into=into, tree_root=tree_root, what_for=what_for, name=name,
+                   relative=relative)

@@ -8,8 +8,8 @@ Details `DESIGN.md` §8. Every version in `the-versions.md` names the tests it a
 
 Each test builds what it checks on a real temporary folder (pytest's `tmp_path`), runs the real operation, and reads
 what changed on disk — the files written, the findings returned, the text a command printed. One file per behaviour. The suite runs with
-`pytest` from the project's folder, with the package installed; `test_glyph_search.py` needs GlyphSteer and is skipped
-without it. A test never touches a real `~/.claude`.
+`pytest` from the project's folder, with the package installed; `test_detect.py` registers detectors of its own and
+removes each after its test. A test never touches a real `~/.claude`.
 
 ## `tests/test_skilltree.py` — 91 lines
 
@@ -103,27 +103,29 @@ Portable and localized trees (`model.crumb_path`, `SkillTree.save`/`load`, `mate
 | 87-97 | `test_project_localizes_the_projected_tree` | a projected tree read through its link has absolute breadcrumbs that resolve |
 | 98-109 | `test_relink_switches_paths_and_touches_nothing_else` | `relink` changes only paths, both ways |
 
-## `tests/test_tome.py` — 197 lines
+## `tests/test_rows.py` — 218 lines
 
-Rows on a node (`tome.fold`, `model.tome_table`, `validate._check_tome`, `forest.project`, `cohere.emit`).
+Rows of the plain kind (`rows.fold`, `model.rows_table`, `validate._check_rows`, `forest.project`, `cohere.emit`).
 
 | lines | what it is | what it proves |
 |---|---|---|
-| 1-20 | docstring and imports | — |
-| 21-28 | `_framework` | writes a skill folder a row will point at |
-| 29-37 | `_volume_tree` | a root with one node that will hold rows |
-| 38-55 | `test_fold_adds_row_and_emits_table` | the row in the manifest and the generated table, the gate passing |
-| 56-66 | `test_fold_is_idempotent_one_row_per_framework` | a second `fold` of the same skill folder updates its one row |
-| 67-75 | `test_fold_bad_targets_are_reported` | an unknown node and a folder with no skill are refused |
-| 76-88 | `test_every_writer_quotes_a_coordinate_description` | after `fold` and `emit`, every coordinate-prefixed description is a quoted scalar that reads back as its text |
-| 89-102 | `test_emit_regenerates_table_from_model` | a re-cohere keeps one table, regenerated |
-| 103-119 | `test_validate_round_trip_catches_drift` | a vanished target and a stripped table fail the gate |
-| 120-128 | `test_validate_warns_on_undeclared_table_row` | a table row the manifest lacks is a warning |
-| 129-144 | `test_project_flat_symlinks_rows_and_holder` | a flat projection links every row and the node that holds them, as links to the originals |
-| 145-156 | `test_project_flat_relative_links_and_reruns_cleanly` | relative links, and a clean re-run |
-| 157-166 | `test_project_flat_self_clobber_guard` | projecting into the node's own folder never links it onto itself |
-| 167-189 | `test_relative_fold_survives_relocation` | a tree with relative rows, moved whole, re-coheres, passes and projects |
-| 190-197 | `test_project_progressive_matches_link_tree` | the progressive projection and `link_tree` link the same |
+| 1-19 | docstring and imports | — |
+| 20-27 | `_framework` | writes a skill folder a row will point at |
+| 28-36 | `_volume_tree` | a root with one node that will hold rows |
+| 37-54 | `test_fold_adds_row_and_emits_table` | the row in the manifest and the generated table, the gate passing |
+| 55-65 | `test_fold_is_idempotent_one_row_per_framework` | a second `fold` of the same skill folder updates its one row |
+| 66-74 | `test_fold_bad_targets_are_reported` | an unknown node and a folder with no skill are refused |
+| 75-87 | `test_every_writer_quotes_a_coordinate_description` | after `fold` and `emit`, every coordinate-prefixed description is a quoted scalar that reads back as its text |
+| 88-101 | `test_emit_regenerates_table_from_model` | a re-cohere keeps one table, regenerated |
+| 102-118 | `test_validate_round_trip_catches_drift` | a vanished target and a stripped table fail the gate |
+| 119-127 | `test_validate_warns_on_undeclared_table_row` | a table row the manifest lacks is a warning |
+| 128-143 | `test_project_flat_symlinks_rows_and_holder` | a flat projection links every row and the node that holds them, as links to the originals |
+| 144-155 | `test_project_flat_relative_links_and_reruns_cleanly` | relative links, and a clean re-run |
+| 156-165 | `test_project_flat_self_clobber_guard` | projecting into the node's own folder never links it onto itself |
+| 166-188 | `test_relative_fold_survives_relocation` | a tree with relative rows, moved whole, re-coheres, passes and projects |
+| 189-197 | `test_project_progressive_matches_link_tree` | the progressive projection and `link_tree` link the same |
+| 198-210 | `test_a_manifest_of_the_plain_kind_loads_and_saves_equal` | a manifest holding plain rows alone carries no key a 0.3.0 reader lacks, and loads and saves equal |
+| 211-218 | `test_the_rows_module_answers_to_its_earlier_name` | importing the module by the name 0.3.0 gave it returns the rows module |
 
 ## `tests/test_forest.py` — 59 lines
 
@@ -136,73 +138,6 @@ Surfacing (`forest.link_tree`, `build_forest`, `list_links`, `unlink`).
 | 23-37 | `test_link_tree_surfaces_root_and_branches` | the root and first-layer branches are linked, the deep leaf not |
 | 38-49 | `test_build_forest_makes_one_top_entry_over_many_trees` | one forest root breadcrumbs, by Read, into each tree |
 | 50-59 | `test_list_and_unlink` | links listed as resolving, then removed |
-
-## `tests/test_exchange.py` — 56 lines
-
-Exchanges (`exchange.py`), a module that leaves SkillTree in 0.5.0 with this test.
-
-| lines | what it is | what it proves |
-|---|---|---|
-| 1-9 | docstring and imports | — |
-| 10-27 | `_two_tree_exchange` | two member manifests and the exchange manifest |
-| 28-44 | `test_build_exchange_master_and_members` | the master's portable breadcrumbs into each member, and each member written |
-| 45-56 | `test_dead_master_breadcrumb_caught` | a removed member is an error |
-
-## `tests/test_federation.py` — 69 lines
-
-Federation (`federation.py`), a module that leaves SkillTree in 0.5.0 with this test.
-
-| lines | what it is | what it proves |
-|---|---|---|
-| 1-10 | docstring and imports | — |
-| 11-14 | `_reg` | a registry |
-| 15-19 | `_skill` | a skill entry |
-| 20-24 | `_child_ref` | a child-registry entry |
-| 25-33 | `_world` | a root with two children and a grandchild, and their resolver |
-| 34-43 | `test_walk_nests_the_federation` | the nested shape |
-| 44-50 | `test_flatten_tags_each_entry_with_its_path` | each leaf with its path of registries |
-| 51-58 | `test_unresolved_child_is_flagged` | an unresolvable child is marked and reported |
-| 59-65 | `test_cycle_is_caught` | a cycle is reported |
-| 66-69 | `test_validate_federation_clean_world` | a clean federation passes |
-
-## `tests/test_registry.py` — 77 lines
-
-The registry (`registry.py`), a module that leaves SkillTree in 0.5.0 with this test.
-
-| lines | what it is | what it proves |
-|---|---|---|
-| 1-13 | docstring and imports | — |
-| 14-19 | `ROOT` | a root registry with one verified entry |
-| 20-25 | `_add` | the root with one entry added |
-| 26-31 | `test_schema_valid_and_invalid` | the schema passes and an unknown kind fails |
-| 32-37 | `test_valid_contribution_adds_unverified` | an unverified entry with provenance passes |
-| 38-43 | `test_contribution_cannot_self_promote` | a new verified entry fails |
-| 44-48 | `test_contribution_needs_provenance` | an entry without provenance fails |
-| 49-61 | `test_contribution_cannot_tamper_others` | changing another's trust, removing an entry, re-parenting fail |
-| 62-70 | `test_promote_is_the_gated_step` | promotion raises trust and records who |
-| 71-77 | `test_search_trust_floor` | the trust floor filters |
-
-## `tests/test_marketplace.py` — 33 lines
-
-The local publish list (`marketplace.py`), a module that leaves SkillTree in 0.5.0 with this test.
-
-| lines | what it is | what it proves |
-|---|---|---|
-| 1-7 | docstring and imports | — |
-| 8-16 | `test_publish_and_search` | entries found by name and tag, public ones alone when asked |
-| 17-24 | `test_upsert_by_name` | a second publish of a name replaces it |
-| 25-33 | `test_notify_fires_only_when_public` | the hook fires for a public entry only |
-
-## `tests/test_reports.py` — 32 lines
-
-The reports queue (`reports.py`), a module that leaves SkillTree in 0.5.0 with this test.
-
-| lines | what it is | what it proves |
-|---|---|---|
-| 1-7 | docstring and imports | — |
-| 8-15 | `test_report_missed_and_list` | a missed-skill report filed and listed |
-| 16-21 | `test_mark_problem` | an expected-not-used report filed and listed by kind |
-| 22-32 | `test_summary_and_resolve` | the counts, and a resolved report leaving the open list |
 
 ## `tests/test_mapper.py` — 50 lines
 
@@ -244,18 +179,20 @@ Search over any folder (`search.py`).
 | 37-54 | `test_cli_searches_a_tree_and_a_folder_under_a_hidden_ancestor` | the command line finds a tree's skills inside one branch, and a folder's files though the folder sits inside a hidden one |
 | 55-62 | `test_one_engine_same_search_function` | one index and one search for both modes |
 
-## `tests/test_glyph_search.py` — 52 lines
+## `tests/test_facet_search.py` — 58 lines
 
-GlyphSteer facets (`search.py`); skipped without GlyphSteer.
+A facet on search (`search.py`), with a tagger written in the test.
 
 | lines | what it is | what it proves |
 |---|---|---|
-| 1-9 | imports and the skip | — |
-| 10-17 | `_skill` | writes a skill with glyphs |
-| 18-30 | `_corpus` | a vocabulary and three graded skills |
-| 31-39 | `test_facet_by_glyph_filters_skills` | a facet keeps only the skills with its glyph |
-| 40-47 | `test_unfaceted_search_unaffected_and_returns_glyphs` | without a facet every hit returns, with its glyphs |
-| 48-52 | `test_works_without_vocab_backward_compatible` | an index without a vocabulary searches the same |
+| 1-4 | imports and the skip | — |
+| 5-13 | `Grades` | a tagger: a grade becomes the tag `grade_<value>` |
+| 14-21 | `_skill` | writes a skill with a `grade` field |
+| 22-29 | `_corpus` | three skills, two trusted and one draft |
+| 30-37 | `test_a_facet_keeps_only_the_files_with_its_tag` | a facet keeps only the files with its tag, through the tagger or given as the tag itself |
+| 38-43 | `test_a_facet_with_no_word_or_with_search_syntax_finds_nothing_and_raises_nothing` | a facet that holds no word, or holds the search engine's own syntax, returns no hit and raises nothing |
+| 44-50 | `test_an_unfaceted_search_is_unaffected_and_returns_the_field` | a search with no facet returns everything and each hit's value of the field |
+| 51-58 | `test_with_no_tagger_no_field_is_read` | with no tagger no field is read and no facet matches |
 
 ## `tests/test_summaries.py` — 45 lines
 
@@ -268,3 +205,32 @@ Branch summaries (`model.compose_summary`, `materialize`, `search`).
 | 16-25 | `test_compose_summary_packs_coord_and_reachable` | the full summary's coordinate and descendants; the short one's children |
 | 26-36 | `test_branch_is_retrievable_by_a_descendant_term` | a descendant's term finds its branch, not the sibling |
 | 37-45 | `test_internal_node_description_defaults_to_summary` | a branch with no description gets its summary |
+
+## `tests/test_detect.py` — 304 lines
+
+Detectors (`detect.py`, and every path a kind takes: `cohere.discover`, `cohere.emit`, `rows.add_row`, `validate`, `forest.project`).
+
+| lines | what it is | what it proves |
+|---|---|---|
+| 1-13 | docstring and imports | — |
+| 14-33 | `Recipes` | a test kind: a folder holding `recipe.txt` is a recipe, and a row must name who it serves |
+| 34-44 | `StrictRecipes` | a second detector of the same kind that adds a requirement and defines nothing |
+| 45-52 | `Tools` | a second kind: a folder holding `tool.sh` |
+| 53-65 | `plugged` | registers a detector for one test and removes it after |
+| 66-72 | `_tree` | a two-node tree |
+| 73-79 | `_recipe` | a folder holding a recipe |
+| 80-83 | `test_skilltree_ships_no_detector` | with nothing plugged in, no detector exists |
+| 84-107 | `test_a_registered_detector_finds_its_kind_and_its_rows_land_on_the_node` | `discover` finds the kind beside a bare forest and skips a folder that holds none; a tree-making `emit` stores the row relative, writes its table with its columns, passes the gate, and a re-cohere regenerates the table once |
+| 108-125 | `test_a_detector_installed_by_entry_point_is_found` | a package whose metadata names the entry-point group is found by `detectors` |
+| 126-141 | `test_a_row_added_by_hand_is_checked_by_its_detector` | a row that fails its detector's check fails the gate with the finding's fix and its detector's name; fixed, it passes and a flat projection links it |
+| 142-153 | `test_two_detectors_of_one_kind_both_check_each_row` | two detectors of one kind share one table, and each one's check runs on each row |
+| 154-166 | `test_two_kinds_on_one_tree_each_see_only_their_own` | two kinds on one folder each get only their own rows |
+| 167-182 | `test_a_row_whose_detector_is_gone_is_kept_shown_and_reported_once` | rows whose detector is not installed survive a re-cohere, keep their table, pass the gate and are reported once |
+| 183-206 | `test_a_kind_keeps_one_table_and_its_columns_when_its_detector_arrives` | a row added with no detector stands under `Rows: <kind>`; once the detector is installed and the row is added again the node holds one table, under the detector's heading, with the earlier column kept after the detector's; a second table written by hand under the old heading is an error of the gate, and the next write of the node removes it |
+| 207-222 | `test_the_package_names_nothing_built_on_it` | no line of the package's source holds a name of a thing built on it, the one alias line excepted |
+| 223-237 | `test_a_plain_row_must_name_a_file_and_a_detectors_row_may_name_a_folder` | a row of a detector's kind may point at a folder and passes the gate; a plain row whose path is a folder is an error of the gate |
+| 238-246 | `Escaping` | a test detector that names its row with a path out of any folder |
+| 247-275 | `test_a_row_name_that_is_not_one_folder_name_is_refused_everywhere` | a row named with a path is not taken by `discover` and is listed with its detector, is refused by `add_row`, is an error of the gate when a manifest holds it, and is never linked by a flat projection, which links nothing outside its target |
+| 276-284 | `Cookbook` | a second test detector of the kind `recipe`, with a heading and a column of its own, finding what the first does not |
+| 285-304 | `test_a_kind_takes_its_heading_from_its_defining_detector_on_every_path` | with two detectors of one kind, the kind's heading on a node is the defining detector's after `discover` and still after `add_row`, with no former heading recorded, and the tree passes its gate |
+

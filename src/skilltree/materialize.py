@@ -19,7 +19,7 @@ from pathlib import Path
 import shutil
 
 from .model import (PORTABLE_NOTE, SkillTree, TreeNode, assign_coords, compose_summary, crumb_path,
-                    skill_name, tome_table)
+                    rows_tables, skill_name)
 
 # A breadcrumb line is parseable by validate.py: `- <name> (<kind>): Read `<path>`` — the path
 # portable (relative to the node's folder) or localized (absolute); see model.crumb_path.
@@ -99,11 +99,12 @@ def _write_node(node: TreeNode, node_dir: Path, root: Path, localize: bool = Fal
     else:
         body = base + "\n\n_(leaf — this is an actual skill.)_"
 
-    # tome pointer-table (SkillVolume binding): generated LAST from the model rows, so
-    # cohere's in-place rewrite (which regenerates from the first generated heading to
-    # EOF) re-emits it instead of wiping it. See model.tome_table / tome.fold.
-    if node.frameworks:
-        body += f"\n\n{tome_table(node)}"
+    # the node's row tables, one per kind: generated LAST from the model rows, so cohere's in-place
+    # rewrite (which regenerates from the first generated heading to EOF) re-emits them instead of
+    # wiping them. See model.rows_tables / rows.add_row.
+    tables = rows_tables(node)
+    if tables:
+        body += f"\n\n{tables}"
 
     if node.coord:
         desc = f"[{node.coord}] {desc}"

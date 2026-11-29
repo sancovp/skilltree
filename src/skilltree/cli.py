@@ -192,46 +192,6 @@ def search_cmd(folder: Path, query: str, scope_coord: str | None, ext: str | Non
         click.echo(f"   {h['path']}")
 
 
-@main.command(name="report-missed")
-@click.option("--needed", required=True, help="the skill/capability that was needed")
-@click.option("--happened", required=True, help="what you did instead / what went wrong")
-@click.option("--suggests", default=None, help="proposed skill name + one-line purpose")
-@click.option("--by", default="agent")
-@click.option("--reports", "reports_path", default=None, help="reports store (default ~/.claude/skill-reports.json)")
-def report_missed_cmd(needed, happened, suggests, by, reports_path):
-    """File a missed-skill report (a needed skill didn't exist)."""
-    from .reports import DEFAULT_REPORTS, report_missed
-    e = report_missed(reports_path or DEFAULT_REPORTS, needed=needed, happened=happened, suggests=suggests, by=by)
-    click.echo(f"✓ filed {e['id']} (missed_skill) — needed: {needed!r}")
-
-
-@main.command(name="mark-problem")
-@click.option("--skill", required=True, help="the skill that should have fired")
-@click.option("--expected", required=True, help="what you expected it to do")
-@click.option("--happened", required=True, help="what happened instead")
-@click.option("--by", default="user")
-@click.option("--reports", "reports_path", default=None)
-def mark_problem_cmd(skill, expected, happened, by, reports_path):
-    """Mark 'expected this skill to be used, but it wasn't'."""
-    from .reports import DEFAULT_REPORTS, mark_problem
-    e = mark_problem(reports_path or DEFAULT_REPORTS, skill=skill, expected=expected, happened=happened, by=by)
-    click.echo(f"✓ filed {e['id']} (expected_not_used) — skill: {skill!r}")
-
-
-@main.command(name="reports")
-@click.option("--reports", "reports_path", default=None)
-@click.option("--kind", default=None)
-def reports_cmd(reports_path, kind):
-    """Show the open skill reports (the improver's queue)."""
-    from .reports import DEFAULT_REPORTS, list_reports, summary
-    rp = reports_path or DEFAULT_REPORTS
-    s = summary(rp)
-    click.echo(f"reports: {s['open']} open / {s['total']} total  {s['open_by_kind']}")
-    for r in list_reports(rp, kind=kind):
-        head = r.get("needed") or r.get("skill") or "?"
-        click.echo(f"  {r['id']} [{r['kind']}] by {r['by']}: {head}")
-
-
 @main.command(name="build")
 @click.argument("manifest", type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @click.argument("root", type=click.Path(path_type=Path))
@@ -264,78 +224,65 @@ def validate_cmd(root: Path) -> None:
 
 
 @main.command(name="fold")
-@click.argument("framework_dir", type=click.Path(exists=True, file_okay=False, path_type=Path))
-@click.option("--into", required=True, help="the volume node to bind into (name or coord)")
+@click.argument("target", type=click.Path(exists=True, path_type=Path))
+@click.option("--into", required=True, help="the node that holds the row (name or coord)")
 @click.option("--tree", "tree_root", required=True,
               type=click.Path(exists=True, file_okay=False, path_type=Path),
               help="the materialized tree root (holds skilltree.json)")
-@click.option("--what-for", default=None, help="the row's purpose text (default: the framework's description)")
-@click.option("--name", default=None, help="the row name (default: the framework's frontmatter name)")
-@click.option("--relative", is_flag=True,
-              help="store the row path relative to the volume node (repo-portable: validates/projects from any checkout)")
-def fold_cmd(framework_dir: Path, into: str, tree_root: Path, what_for: str | None,
+@click.option("--kind", default=None,
+              help="the row's kind: one a detector speaks for (see `skilltree detectors`); default: a plain pointer row")
+@click.option("--what-for", default=None, help="the row's purpose text (default: the target skill's description)")
+@click.option("--name", default=None, help="the row name (default: the target skill's frontmatter name)")
+@click.option("--relative/--absolute", default=True,
+              help="store the row's path relative to the node's skill folder (the default), or absolute for this machine")
+def fold_cmd(target: Path, into: str, tree_root: Path, kind: str | None, what_for: str | None,
              name: str | None, relative: bool) -> None:
-    """Fold a FRAMEWORK_DIR into a volume node's tome table (idempotent, one row
-    per framework). The manifest is updated and the node's SKILL.md regenerated."""
-    from .tome import fold
-    rep = fold(framework_dir, into=into, tree_root=tree_root, what_for=what_for, name=name,
-               relative=relative)
+    """Add a pointer row for TARGET to a node's table (idempotent, one row per name).
+    The manifest is updated and the node's SKILL.md regenerated."""
+    from .model import PLAIN
+    from .rows import add_row
+    rep = add_row(target, into=into, tree_root=tree_root, kind=kind or PLAIN, what_for=what_for,
+                  name=name, relative=relative)
     if not rep.get("ok"):
         click.echo(f"✗ {rep.get('error')}")
         raise SystemExit(1)
     verb = "updated" if rep["updated"] else "added"
     click.echo(f"✓ {verb} row {rep['row']['name']!r} on node {rep['node']!r} "
-               f"({rep['rows']} framework(s) held)")
+               f"({rep['rows']} row(s) of kind {rep['kind']})")
+
+
+@main.command(name="detectors")
+def detectors_cmd() -> None:
+    """List the detectors installed: each kind, its table's heading and columns, and who speaks for it."""
+    from .detect import detectors, heading_of, load_errors, who
+    found = detectors()
+    if not found:
+        click.echo("(no detector installed — SkillTree knows skills only)")
+    for d in found:
+        cols = ", ".join(d.columns) or "—"
+        click.echo(f"{d.kind}: ## {heading_of(d)} · columns: {cols} · by {who(d)}")
+    for err in load_errors():
+        click.echo(f"✗ could not load {err}")
+    if load_errors():
+        raise SystemExit(1)
 
 
 @main.command(name="project")
 @click.argument("tree_root", type=click.Path(exists=True, file_okay=False, path_type=Path))
 @click.argument("target", type=click.Path(path_type=Path))
 @click.option("--policy", type=click.Choice(["progressive", "flat"]), default="progressive",
-              help="progressive = root + first-layer branches; flat = a volume's tome rows + holder")
+              help="progressive = root + first-layer branches; flat = a node's rows + the node")
 @click.option("--link", type=click.Choice(["absolute", "relative"]), default="absolute")
-@click.option("--node", default=None, help="(flat) the volume node to project (name or coord; default root)")
+@click.option("--node", default=None, help="(flat) the node to project (name or coord; default root)")
 def project_cmd(tree_root: Path, target: Path, policy: str, link: str, node: str | None) -> None:
     """Project TREE_ROOT into TARGET (a skills dir) as symlinks — progressive
-    disclosure, or a volume's flat auto-discoverable deployment. Projecting is an install:
+    disclosure, or a node's rows flat, each found as a top-level skill. Projecting is an install:
     TREE_ROOT's breadcrumbs are localized (absolute) for this machine first."""
     from .forest import project
     links = project(tree_root, target, policy=policy, link=link, node=node)
     click.echo(f"✓ projected {len(links)} link(s) ({policy}, {link}) into {target}")
     for p in links:
         click.echo(f"  - {p.name} -> {p.readlink()}")
-
-
-@main.group()
-def exchange() -> None:
-    """Many skill trees in one repo, under a master."""
-
-
-@exchange.command(name="build")
-@click.argument("manifest", type=click.Path(exists=True, dir_okay=False, path_type=Path))
-@click.argument("repo", type=click.Path(path_type=Path))
-def exchange_build(manifest: Path, repo: Path) -> None:
-    """Materialize every member tree + the master from an exchange MANIFEST."""
-    from .exchange import build, load_exchange, validate
-    ex = load_exchange(manifest)
-    master = build(ex, repo)
-    issues = validate(repo, ex)
-    click.echo(f"built exchange '{ex.name}' — {len(ex.trees)} tree(s) + master at {master}")
-    for v in issues:
-        click.echo(f"  {'✗' if v.severity == 'error' else '⚠'} [{v.where}] {v.message}")
-    if any(v.severity == "error" for v in issues):
-        raise SystemExit("✗ INVALID")
-    click.echo("✓ valid — master + every member tree resolve.")
-
-
-@exchange.command(name="validate")
-@click.argument("manifest", type=click.Path(exists=True, dir_okay=False, path_type=Path))
-@click.argument("repo", type=click.Path(exists=True, file_okay=False, path_type=Path))
-def exchange_validate(manifest: Path, repo: Path) -> None:
-    """Validate a built exchange REPO against its MANIFEST."""
-    from .exchange import load_exchange, validate
-    for v in validate(repo, load_exchange(manifest)):
-        click.echo(f"  {'✗' if v.severity == 'error' else '⚠'} [{v.where}] {v.message}")
 
 
 @main.command()

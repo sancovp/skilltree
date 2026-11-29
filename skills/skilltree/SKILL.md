@@ -1,6 +1,6 @@
 ---
 name: skilltree
-description: "WHAT: turn a flat .claude/skills folder (or any folder of skills) into a walkable coordinate-addressed tree so the model loads one layer at a time instead of the whole pile - the skilltree CLI (discover, cohere, emit, unemit, map, search, fold, project, validate, watch). WHEN: when the user mentions skilltree, skill tree, too many skills, skills all load at once, organize/structure my skills, progressive disclosure for skills, tree-ify a flat skills folder, or a skills folder has grown past the point where tool selection degrades (any of)."
+description: "WHAT: turn a flat .claude/skills folder (or any folder of skills) into a walkable coordinate-addressed tree so the model loads one layer at a time instead of the whole pile - the skilltree CLI (discover, cohere, emit, unemit, map, search, fold, detectors, project, validate, watch). WHEN: when the user mentions skilltree, skill tree, too many skills, skills all load at once, organize/structure my skills, progressive disclosure for skills, tree-ify a flat skills folder, or a skills folder has grown past the point where tool selection degrades (any of)."
 ---
 
 # skilltree — walk the tree, never load the pile
@@ -32,7 +32,8 @@ skilltree --help >/dev/null 2>&1 || pip install agent-skilltree
 | `skilltree unemit <root>` | reverse the last emit, byte-for-byte |
 | `skilltree map <folder> [--write]` | render ANY flat folder as one coordinate-addressed index (progressive disclosure over a pile) |
 | `skilltree search <folder> <query> [--scope <coord>]` | FTS5/BM25 retrieval; `--scope` restricts to a coordinate subtree |
-| `skilltree fold <framework_dir> --into <node> --tree <root>` | bind a framework into a volume node's tome table (idempotent) |
+| `skilltree fold <dir> --into <node> --tree <root> [--kind K]` | add a pointer row to a node's table (idempotent); `--kind` names a kind a detector speaks for |
+| `skilltree detectors` | list the detectors installed: each kind SkillTree has been taught beyond a skill |
 | `skilltree project <root> <target> [--policy flat\|progressive]` | deploy a tree into a skills dir as symlinks |
 | `skilltree validate <root>` | gate: every breadcrumb must resolve |
 | `skilltree watch <root>` | the decoherence cron — a drifted tree announces itself |

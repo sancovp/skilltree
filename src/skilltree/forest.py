@@ -9,10 +9,10 @@ ONE projector, two policies (`project`):
   - **progressive** → symlink the root (and its first-layer branches) up; deeper
     levels stay behind Read-breadcrumbs (progressive disclosure). `link_tree` is
     the thin compatibility wrapper.
-  - **flat** → project a volume node's tome-table rows (its held frameworks) +
-    the holder node itself as top-level skill dirs, so agents auto-discover every
-    framework (the organized tree stays the source of truth; the flat dir is only
-    symlinks — edits propagate, nothing duplicates).
+  - **flat** → project a node's rows (every kind) + the holder node itself as
+    top-level skill dirs, so a platform finds each one directly (the organized tree
+    stays the source of truth; the flat dir is only symlinks — edits propagate,
+    nothing duplicates).
   - many trees → `build_forest`: one forest-root skill that breadcrumbs to each
     tree's root, symlinked up — a forest view over the top.
 """
@@ -21,7 +21,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from .model import SkillTree, find_node, skill_name
+from .model import SkillTree, find_node, row_kinds, skill_name, is_row_name
 
 _CRUMB = "- {name} ({kind}): Read `{path}`"     # the Read TOOL injects the layer, not `cat`
 
@@ -54,11 +54,10 @@ def project(tree_dir: str | Path, target: str | Path, *,
 
     policy="progressive"  surface the root (+ first-layer branches) as symlinks;
                           deeper levels stay behind Read-breadcrumbs.
-    policy="flat"         project the selected node's tome-table rows (each held
-                          framework's skill dir) + the holder node itself, flat —
-                          every framework auto-discovers as a top-level skill.
-                          `node` selects the volume node by
-                          name or coord (default: the root).
+    policy="flat"         project the selected node's rows, of every kind (what each
+                          points at) + the holder node itself, flat — each is found
+                          as a top-level skill. `node` selects the node by name or
+                          coord (default: the root).
     link="absolute"|"relative"  symlink form (relative = portable-if-moved-together).
 
     The tree stays the source of truth; the target holds only symlinks. Re-running
@@ -103,14 +102,17 @@ def project(tree_dir: str | Path, target: str | Path, *,
         node_dir = node_dir / nm
 
     holder = _skill_dir(node_dir, skill_name(vol))
-    for row in vol.frameworks:              # each held framework, flat
-        rp = Path(row["skill_path"])
-        if not rp.is_absolute():            # relative rows resolve against the holder dir
-            rp = holder / rp
-        p = _symlink(target / row["name"], rp.parent, relative=rel)
-        if p:
-            links.append(p)
-    # the holder itself (the volume's search/router skill) — skip when the target
+    for kind in row_kinds(vol):             # every row of every kind, flat
+        for row in vol.rows[kind]:
+            if not is_row_name(row.get("name")):    # never a link outside the target
+                continue
+            rp = Path(row["skill_path"])
+            if not rp.is_absolute():        # relative rows resolve against the holder dir
+                rp = holder / rp
+            p = _symlink(target / row["name"], rp if rp.is_dir() else rp.parent, relative=rel)
+            if p:
+                links.append(p)
+    # the holder itself — skip when the target
     # sits inside the holder's own dir (that would be a symlink loop)
     if not os.path.abspath(target).startswith(os.path.abspath(node_dir) + os.sep):
         p = _symlink(target / skill_name(vol), _skill_dir(node_dir, skill_name(vol)),

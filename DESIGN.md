@@ -15,8 +15,7 @@ from; the numbered sections after them are the design itself, one section per fe
 - for keeping a tree coherent — discover, cohere, emit, unemit, relink, the notice → §3 · `design/coherence.md`
 - for surfacing a tree into a skills folder, and what a detector adds to a node → §4 · `design/surfacing-and-rows.md`
 - for map and search → §5 · `design/navigation.md`
-- for what SkillTree does not hold — exchanges, the reports queue, a marketplace — and the five modules that leave
-  → §6 · `design/many-trees.md`
+- for what SkillTree does not hold — exchanges, the reports queue, a marketplace → §6
 - for the command line → §7 · `design/the-cli.md`
 - for what each test proves → §8 · `design/the-tests.md`
 - for the plugin skill, the papers, the site and the build files → §9 · `design/the-public-face.md`
@@ -88,14 +87,14 @@ The command line, `skilltree <command>`:
 | `validate <root>` | check that every node loads and every breadcrumb leads somewhere |
 | `map <folder> [--write]` | render any folder as one addressed index file |
 | `search <folder> <query> [--scope C] [--ext E] [--limit N]` | ranked search over any folder, optionally inside one branch |
-| `fold <dir> --into <node> --tree <root> [--relative]` | add a pointer row to a node's table |
+| `fold <target> --into <node> --tree <root> [--kind K] [--what-for TEXT] [--name NAME] [--absolute]` | add a pointer row to a node's table; `--kind` names a kind a detector speaks for |
+| `detectors` | list the detectors installed: each kind SkillTree has been taught beyond a skill |
 | `project <root> <target> [--policy progressive\|flat] [--link absolute\|relative] [--node N]` | surface a tree into a skills folder as links |
 | `notify <root> [--rules-dir D]` · `watch <root> [--interval S] [--once]` | write the tree's health into one notice file, once or on a timer |
 | `demo` | build a small tree, walk it, check it, break it, and show the check catching the break |
 
 The library, `import skilltree`: `SkillTree` and `TreeNode` (the model), `materialize` and `validate` (write and
-check), `discover`, `cohere`, `emit`, `unemit` and `watch` (coherence), `project`, `link_tree`, `build_forest` and
-`fold` (surfacing and rows), and `build_map`, `build_index` and `search` (navigation).
+check), `discover`, `cohere`, `emit`, `unemit` and `watch` (coherence), `project`, `link_tree` and `build_forest` (surfacing), `Detector`, `Problem`, `detectors`, `register`, `add_row` and `fold` (detectors and rows), and `build_map`, `build_index` and `search` (navigation).
 
 ## HOW IT WORKS
 
@@ -298,11 +297,8 @@ layer, and neither names a queue of reports or a registry. So SkillTree holds no
   and the walk from a registry to its child registries.
 
 Each belongs to the lowest layer that has things to list and improve, which builds it on SkillTree through the
-library, the command line and a Read of a node (§10). The five modules that held them — `exchange.py`, `reports.py`,
-`registry.py`, `federation.py` and `marketplace.py` — leave in 0.5.0 with their tests and commands, moved unchanged
-into that layer first, as a change of its own, so that no program that imports them breaks.
-
-The five modules, line by line: `design/many-trees.md`.
+library, the command line and a Read of a node (§10); SkillTree's package holds no module, command or test for any of
+them.
 
 ## §7 The command line
 

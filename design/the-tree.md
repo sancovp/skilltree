@@ -13,7 +13,7 @@ The tree is one data model and two operations on it. `model.py` holds the model 
 saves and loads the manifest with its source paths relative to itself, `assign_coords` (root `0`, child *i* `c.i`),
 `skill_name` (`<coord>-<name>` with a coordinate, the plain name without), `find_node` (by name or coordinate, with
 the path of names to it), `compose_summary` (a branch's short and full summary, a template), `crumb_path` (a
-breadcrumb's path, relative to the node's folder or absolute), and `tome_table` (the table of a node that holds rows, from its rows; one table per detector's kind from 0.5.0). In the
+breadcrumb's path, relative to the node's folder or absolute), and `rows_tables` (the tables of a node that holds rows, one per kind, from its rows; one table per detector's kind from 0.5.0). In the
 design, reading an identity back into its coordinate and name is the model's too (`parse_identity`, 0.6.0), so no
 module keeps a pattern of its own for it.
 
@@ -23,7 +23,7 @@ generated tail — the index summary, the descend block and, for a node that hol
 root. It replaces the folder it is given (`overwrite`), which is why repairing a tree in place is `emit`'s, never
 `materialize`'s. Every frontmatter value goes through one quoting function, `_yaml_scalar`, so a description that
 opens with a coordinate's `[` or holds `: ` is a quoted YAML scalar. `_front` is the one writer of a node's
-frontmatter: coherence's rewrite (and through it `fold`) and the exchange builder call it. `_read_scalar` is its
+frontmatter: coherence's rewrite (and through it `add_row`) calls it. `_read_scalar` is its
 inverse for every reader of frontmatter: a quoted value comes back as its text, and a value whose escapes only YAML
 reads — another author's — comes back as the text inside its quotes, never as an error.
 
@@ -35,19 +35,20 @@ fail; warnings report an unknown kind, an undeclared breadcrumb and an undeclare
 `__init__.py` is the library's face: the version, read from the installed distribution or, in a checkout that is not
 installed, from `pyproject.toml`, and every public name re-exported from its module.
 
-## `src/skilltree/__init__.py` — 85 lines
+## `src/skilltree/__init__.py` — 60 lines
 
 The package's entry: every name a caller imports from `skilltree`, and its version. It imports from every module of
-the package and is imported by every caller — ChainCompiler, the bind script, the tests.
+the package and is imported by every caller of the library and by the tests.
 
 | lines | what it is | what it does | called by | calls |
 |---|---|---|---|---|
 | 1-7 | the module's docstring | says what a SkillTree is: skill dirs wired by Read-breadcrumbs, the validator as the system | — | — |
-| 8-19 | the version | `__version__` from the installed `agent-skilltree` distribution; when the package is not installed, the version `pyproject.toml` two folders up states, else `0+unknown` | callers of the library; `cli.py`'s `--version` reads the distribution itself | `importlib.metadata.version`, `tomllib` |
-| 20-67 | the re-exports | imports each public name from its module: exchange, materialize, model, registry, forest, tome, reports, search, mapper, cohere, federation, validate | every `from skilltree import …` | every module of the package |
-| 68-85 | `__all__` | the list of public names, the library's interface | `from skilltree import *` | — |
+| 8-19 | the version | `__version__` from the installed `agent-skilltree` distribution; when the package is not installed, the version `pyproject.toml` two folders up states, else `0+unknown` | callers of the library; `cli.py`'s `--version` reads the distribution itself | `importlib.metadata`, `tomllib` |
+| 20-41 | the re-exports | imports each public name from its module: materialize, model, forest, detect, rows, search, mapper, cohere, validate | every `from skilltree import …` | every module of the package |
+| 42-47 | the rows module's earlier name | makes `skilltree.tome`, the name 0.3.0 gave the rows module, answer with `rows`, as an import and as an attribute | the programs that import the module by that name | `sys.modules` |
+| 48-60 | `__all__` | the list of public names, the library's interface | `from skilltree import *` | — |
 
-## `src/skilltree/model.py` — 188 lines
+## `src/skilltree/model.py` — 260 lines
 
 The data model and the addressing rules. It imports only the standard library, and every other module of the package
 imports it.
@@ -55,44 +56,51 @@ imports it.
 | lines | what it is | what it does | called by | calls |
 |---|---|---|---|---|
 | 1-11 | the module's docstring | the layout: each node in its own folder's `.claude/skills`, descent a Read of the child | — | — |
-| 12-20 | imports and `KINDS` | the four node kinds: `ac`, `cor`, `sc`, `skill` | `validate._walk` reads `KINDS` | — |
-| 21-44 | `TreeNode` | the node: name, kind, `skill_src`, description, coord, children, its pointer rows, in the field `frameworks`; `walk` (pre-order) and `edges` (parent-child pairs) | every module | — |
-| 45-54 | `skill_name` | a node's identity: `<coord>-<name>` with a coordinate, else the name | materialize, validate, cohere, forest, tome, mapper | — |
-| 55-73 | `compose_summary` | a branch's summary from a template: short (its children with kinds), full (coordinate, kind, children, every reachable descendant) | `materialize._write_node`, `cohere._rewrite_node_md`, `mapper._branches` | `TreeNode.walk` |
-| 74-88 | `PORTABLE_NOTE` and `crumb_path` | the sentence that says portable paths are relative to the node's folder; a breadcrumb's path, relative to the node's folder or resolved absolute | `materialize._write_node`, `cohere._rewrite_node_md`, `cohere.relink`, `exchange.build` | `os.path.relpath` |
-| 89-108 | `TOME_HEADING` and `tome_table` | the `## Frameworks` heading; the table of a node that holds rows, from its rows, `name (path)` in the last cell | `materialize._write_node`, `cohere._rewrite_node_md`; `validate._check_tome` reads `TOME_HEADING` | — |
-| 109-121 | `find_node` | a node by name or coordinate, with the names from the root to it | `tome.fold`, `forest.project` | — |
-| 122-131 | `assign_coords` | gives every node its coordinate, root `base` (default `0`) | `materialize`, `cohere.cohere`, `cohere.emit`, `mapper.build_map` | — |
-| 132-188 | `SkillTree` | the tree: `to_manifest`/`from_manifest` (the JSON shape), `save` (source paths stored relative to the manifest's folder), `load` (resolved back), `nodes`, `edges` | every module that reads or writes a manifest | `json` |
+| 12-21 | imports and `KINDS` | the four kinds of node; `PLAIN`, the kind of a row no detector speaks for and the manifest field it is kept under; `PLAIN_HEADING`, its table's heading | — | — |
+| 22-56 | `TreeNode` | a node: name, kind, source skill, description, coordinate, children; `rows`, its pointer rows by kind, and `row_meta`, each kind's heading and columns, kept so a table is drawn the same with no detector installed; `frameworks`, the rows of the plain kind as a property; `walk` and `edges` | every module | — |
+| 57-66 | `skill_name` | a node's identity: `<coord>-<name>` with a coordinate, else the name | materialize, validate, cohere, forest, rows, mapper | — |
+| 67-85 | `compose_summary` | a branch's summary from a template: short (its children with kinds), full (coordinate, kind, children, every reachable descendant) | `materialize._write_node`, `cohere._rewrite_node_md`, `mapper._branches` | `TreeNode.walk` |
+| 86-100 | `PORTABLE_NOTE` and `crumb_path` | the sentence that says portable paths are relative to the node's folder; a breadcrumb's path, relative to the node's folder or resolved absolute | `materialize._write_node`, `cohere._rewrite_node_md`, `cohere.relink` | `os.path.relpath` |
+| 101-107 | `is_row_name` | whether a row's name is one path segment — not empty, not `.` or `..`, no separator — since a flat projection makes it a folder name | `rows.add_row`, `detect.detect_found`, `forest.project`, `validate._check_rows` | — |
+| 108-112 | `kind_heading` | the heading text of one kind's table on a node: the plain kind's fixed heading, a detector's heading kept in `row_meta`, else `Rows: <kind>` | `rows_table`, `kind_headings`, `validate._check_rows` | — |
+| 113-122 | `kind_headings` | every heading one kind's table can stand under on a node: the current one, then `Rows: <kind>`, then each former one kept in `row_meta`; a writer removes all of them before writing the current one, so a kind never keeps two tables | `cohere._strip_generated`, `validate._check_rows` | `kind_heading` |
+| 123-136 | `set_kind_meta` | records a kind's heading and columns on a node and keeps what it held: columns named earlier stay after the ones named now, and a heading that changes is remembered under `former` | `rows.add_row`, `cohere._attach_rows` | — |
+| 137-141 | `row_kinds` | the kinds a node holds rows of, the plain kind first, the rest by name | `rows_tables`, `validate._walk`, `forest.project` | — |
+| 142-163 | `rows_table` | one kind's table from the node's rows: the plain kind's header as 0.3.0 wrote (`Framework`, `What it's for`, `Framework skill`) it; any other kind's `Name`, `What it's for`, its columns, `Path`; the last cell `name (path)` on every row | `rows_tables`, callers of the library | `kind_heading` |
+| 164-168 | `rows_tables` | every table a node holds, in `row_kinds` order, empty when it holds no row | `materialize._write_node`, `cohere._rewrite_node_md` | `rows_table`, `row_kinds` |
+| 169-181 | `find_node` | a node by name or coordinate, with the names from the root to it | `rows.add_row`, `forest.project` | — |
+| 182-191 | `assign_coords` | gives every node its coordinate, root `base` (default `0`) | `materialize`, `cohere.cohere`, `cohere.emit`, `mapper.build_map` | — |
+| 192-260 | `SkillTree` | the tree and its manifest: `to_manifest` writes the plain kind's rows under `frameworks` and every other kind under `rows` (heading, columns, items) only when there are any, so a manifest with plain rows alone is the manifest 0.3.0 wrote; `from_manifest` reads both; `save` stores each source path relative to the manifest; `load` resolves it back; `nodes`, `edges` | every module, callers of the library | `json`, `os.path` |
 
-## `src/skilltree/materialize.py` — 130 lines
+## `src/skilltree/materialize.py` — 131 lines
 
-Writes a model to disk as nested folders with Read-breadcrumbs. Called by the `build` command, the exchange builder and
+Writes a model to disk as nested folders with Read-breadcrumbs. Called by the `build` command and
 the tests; it calls the model's addressing and summary functions.
 
 | lines | what it is | what it does | called by | calls |
 |---|---|---|---|---|
 | 1-14 | the module's docstring | the layout of a node and its children on disk | — | — |
-| 15-29 | imports and `_CRUMB` | the breadcrumb line's form: a list item naming the child's identity and kind, then Read and the child's `SKILL.md` path in backticks; why the verb is Read | `_write_node` | — |
-| 30-33 | `node_skill_md` | the path of a node's `SKILL.md` in its folder | `exchange`, `cli`, the tests | — |
-| 34-44 | `_yaml_scalar` | quotes a frontmatter value bare YAML would misread (one opening with `[`, `{`, `&`, `*`, `!`, a bar, `>`, `%`, `@`, a backtick or a quote; one holding `: `; one opening with `- `) as a JSON string, which is a valid YAML scalar | `_front`, `forest.build_forest` | `json.dumps` |
-| 45-60 | `_read_scalar` | the writer's inverse: a double-quoted value as its text through JSON, or as the text inside its quotes when it holds an escape only YAML has; a single-quoted value with its doubled quotes undone; any other value as it is | `cohere._front`, `search._read_skill` | `json.loads` |
-| 61-66 | `_front` | a `SKILL.md`'s text: its frontmatter, every value through `_yaml_scalar`, then its body — the one frontmatter writer | `_write_node`, `cohere._rewrite_node_md`, `exchange.build` | `_yaml_scalar` |
-| 67-116 | `_write_node` | one node: its body from its source skill or a stub; for a branch, the index summary and the descend block with one breadcrumb per child; the node's row table last; the coordinate before the description; then each child, recursively | `materialize` | `skill_name`, `compose_summary`, `crumb_path`, `tome_table`, `_front` |
-| 117-130 | `materialize` | assigns coordinates when asked, replaces the folder, writes the root and, through it, every node, then saves the manifest beside the root | `cli build_cmd`, `exchange.build`, the tests | `assign_coords`, `_write_node`, `SkillTree.save` |
+| 15-28 | imports and `_CRUMB` | the breadcrumb line's form: a list item naming the child's identity and kind, then Read and the child's `SKILL.md` path in backticks; why the verb is Read | `_write_node` | — |
+| 29-32 | `node_skill_md` | the path of a node's `SKILL.md` in its folder | `cli`, the tests | — |
+| 33-43 | `_yaml_scalar` | quotes a frontmatter value bare YAML would misread (one opening with `[`, `{`, `&`, `*`, `!`, a bar, `>`, `%`, `@`, a backtick or a quote; one holding `: `; one opening with `- `) as a JSON string, which is a valid YAML scalar | `_front`, `forest.build_forest` | `json.dumps` |
+| 44-59 | `_read_scalar` | the writer's inverse: a double-quoted value as its text through JSON, or as the text inside its quotes when it holds an escape only YAML has; a single-quoted value with its doubled quotes undone; any other value as it is | `cohere._front`, `search._read_skill` | `json.loads` |
+| 60-65 | `_front` | a `SKILL.md`'s text: its frontmatter, every value through `_yaml_scalar`, then its body — the one frontmatter writer | `_write_node`, `cohere._rewrite_node_md` | `_yaml_scalar` |
+| 66-116 | `_write_node` | one node: its body from its source skill or a stub; for a branch, the index summary and the descend block with one breadcrumb per child; the node's row tables, one per kind last; the coordinate before the description; then each child, recursively | `materialize` | `skill_name`, `compose_summary`, `crumb_path`, `rows_tables`, `_front` |
+| 117-131 | `materialize` | assigns coordinates when asked, replaces the folder, writes the root and, through it, every node, then saves the manifest beside the root | `cli build_cmd`, the tests | `assign_coords`, `_write_node`, `SkillTree.save` |
 
-## `src/skilltree/validate.py` — 127 lines
+## `src/skilltree/validate.py` — 150 lines
 
-The gate. Reads the manifest and the disk; writes nothing. Called by the `build` and `validate` commands, the exchange
+The gate. Reads the manifest and the disk; writes nothing. Called by the `build` and `validate` commands and the
 validator and the tests.
 
 | lines | what it is | what it does | called by | calls |
 |---|---|---|---|---|
-| 1-17 | the module's docstring | every check the gate makes, and why an error is a kill criterion | — | — |
-| 18-32 | imports and the two patterns | a breadcrumb's backticked `…/SKILL.md` path, whatever the verb; a data row of a node's row table | `_walk`, `_check_tome`, `exchange.validate` | — |
-| 33-39 | `Violation` | one finding: severity, where, message | every check | — |
-| 40-50 | `_has_frontmatter` and `_skill_md` | whether a `SKILL.md` has `name` and `description`; a node's `SKILL.md` path | `_walk` uses both; `exchange.validate` uses `_has_frontmatter` | — |
-| 51-85 | `_walk` | at each node: the skill exists and loads, the kind is known, no two children share a name, every child has a breadcrumb that resolves, every breadcrumb is a declared child; then the row-table check and each child | `validate` | `skill_name`, `_check_tome` |
-| 86-112 | `_check_tome` | the table exists, holds every row, every row's target resolves (relative to the node's skill folder or absolute), and a table row the manifest lacks is warned on | `_walk` | `TOME_HEADING` |
-| 113-124 | `validate` | loads the manifest (or takes a model), refuses a folder with none, walks from the root | `cli`, `exchange.validate`, the tests | `SkillTree.load`, `_walk` |
-| 125-127 | `is_valid` | true when no finding is an error | the tests | `validate` |
+| 1-19 | the module's docstring | what the gate checks: every node loads, every branch has a breadcrumb per child, every breadcrumb resolves, sibling names are unique, every row table round-trips, and each kind's detectors pass each row | — | — |
+| 20-34 | imports and the two patterns | a breadcrumb's backticked `…/SKILL.md` path, whatever the verb; a table line's first cell | — | `detect.check_row`, `detect.for_kind`, the model |
+| 35-41 | `Violation` | one finding: severity, where, message | every check | — |
+| 42-52 | `_has_frontmatter` and `_skill_md` | whether a `SKILL.md` has `name` and `description`; a node's `SKILL.md` path | `_walk` | — |
+| 53-87 | `_walk` | at each node: the skill exists and loads, the kind is known, no two children share a name, every child has a breadcrumb that resolves, every breadcrumb is a declared child; then the row-table check and each child | `validate` | `skill_name`, `_check_rows` |
+| 88-134 | `_check_rows` | one kind's table on one node: every row's name one path segment; the table exists under its heading, no second table stands under a former heading of the kind or under `Rows: <kind>`, holds every manifest row, every row's target exists, a plain row's as a file (relative to the node's skill folder or absolute), an undeclared table row a warning; then, for a kind other than the plain one, every check of every detector of the kind on each row, each finding a violation at its own level, or one warning when no detector of the kind is installed | `_walk` | `kind_heading`, `kind_headings`, `detect.for_kind`, `detect.check_row` |
+| 135-146 | `validate` | loads the manifest (or takes a model), refuses a folder with none, walks from the root | `cli`, the tests | `SkillTree.load`, `_walk` |
+| 147-150 | `is_valid` | true when no finding is an error | the tests | `validate` |
+

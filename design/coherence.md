@@ -37,27 +37,29 @@ name that sorts first in a rules folder), headed as managed by SkillTree and not
 warnings, each with its badge, then how to fix them; or that the tree is nominal. It writes only when the text changed.
 `watch` repeats it on an interval, bounded for tests. Neither writes to the tree.
 
-## `src/skilltree/cohere.py` — 511 lines
+## `src/skilltree/cohere.py` — 543 lines
 
-Imported by `tome.py` (frontmatter and the single-node rewrite), `forest.py` (`relink`), `__init__.py` and the command
+Imported by `rows.py` (frontmatter and the single-node rewrite), `forest.py` (`relink`), `__init__.py` and the command
 line. It imports only the model.
 
 | lines | what it is | what it does | called by | calls |
 |---|---|---|---|---|
 | 1-18 | the module's docstring | discover, cohere and emit, and the no-bare-forest law | — | — |
-| 19-43 | imports and the patterns | the one frontmatter writer and its reader, imported from `materialize`; folders never nodes (`.claude`, `kb`, caches, `.git`, `node_modules`, `.aios.src`); a coordinate-prefixed identity; the generated tail from its first heading to the end; a breadcrumb's path; the breadcrumb line | every function below | `materialize._front`, `materialize._read_scalar` |
-| 44-60 | `_parse_ident` and `_front` | splits `0.1.2-name` into coordinate and name; reads a `SKILL.md`'s frontmatter lines, each value through `_read_scalar` | `_discover_node`, `cohere`, `tome.fold` | — |
-| 61-79 | `_skills_dir`, `_skill_dirs_in`, `_child_dirs` | where a folder keeps its skills (`<.claude>/skills` for a `.claude` folder itself); the skill folders in it; its sub-folders that are nodes | `_discover_node` | — |
-| 80-121 | `_discover_node` | rebuilds the node or nodes rooted at a folder, and the strays sharing a skills folder, by the owning rule above | `discover`, `cohere` | `_skill_dirs_in`, `_child_dirs`, `_parse_ident`, `_front` |
-| 122-135 | `discover` | the tree on disk, a forest wrapped in a synthesized `sc` root | `cohere`, `emit`, `cli discover_cmd`, `cli tree_cmd` | `_discover_node` |
-| 136-156 | `Finding` and `_node_dir` | one drift finding (kind, coordinate, name, detail); a node's folder from its path of names | `cohere`, the notice | — |
-| 157-220 | `cohere` | the drift report: with no manifest, a bare forest when the folder's skills have no single root, and uncoordinated skills; with one, every drift against it | `write_notifications`, `cli cohere_cmd`, the tests | `discover`, `SkillTree.load`, `assign_coords`, `_discover_node` |
-| 221-265 | `_rewrite_node_md` | one node's `SKILL.md` rewritten: the body kept (or carried from its source, or a stub), the description coordinate-prefixed, the index summary and descend block for a branch, the node's row table | `emit`, `tome.fold` | `compose_summary`, `crumb_path`, `tome_table`, `skill_name`, `materialize._front` |
-| 266-301 | `relink` | every branch's breadcrumb paths rewritten portable or localized, and the portable note put in or taken out | `forest.project`, `cli relink_cmd` | `SkillTree.load`, `crumb_path` |
-| 302-376 | `JOURNAL` and `emit` | the in-place re-cohere; for a bare forest asked to be rooted, the synthesized root, the whole-folder moves and de-symlinks, each journaled; the manifest saved | `cli emit_cmd`, the tests | `discover`, `assign_coords`, `_rewrite_node_md`, `SkillTree.save`, `shutil` |
-| 377-385 | `_prune_empty` | removes a folder and its emptied parents, up to the root | `unemit` | — |
-| 386-430 | `unemit` | replays the journal backwards: moves back with the original `SKILL.md`, links made again, created nodes and the manifest removed, the journal consumed | `cli unemit_cmd`, the tests | `_prune_empty`, `shutil`, `os.symlink` |
-| 431-452 | the notice's constants | each finding kind's severity, the badges, the rule's file name, its managed header | the three functions below | — |
-| 453-476 | `render_notifications` | the rule's text from the findings | `write_notifications` | — |
-| 477-494 | `write_notifications` | runs `cohere`, renders, writes the rule into the folder it is given only when the text changed, and reports counts | `watch`, `cli notify_cmd`, the tests | `cohere`, `render_notifications` |
-| 495-511 | `watch` | the timed loop, bounded by `iterations` and with an injectable sleep for tests | `cli watch_cmd`, the tests | `write_notifications` |
+| 19-36 | imports and the patterns | the one frontmatter writer and its reader, imported from `materialize`; the detectors' `detect_found` and `heading_of`; folders never nodes (`.claude`, `kb`, caches, `.git`, `node_modules`, `.aios.src`); a coordinate-prefixed identity | every function below | `materialize._front`, `materialize._read_scalar` |
+| 37-43 | `_strip_generated` | a `SKILL.md` body with its generated tail removed: from the leftmost of the index summary, the plain kind's table and the tables of the kinds the node holds under every heading each kind has had, to the end; then a breadcrumb's path pattern and the breadcrumb line | `_rewrite_node_md` | `model.kind_headings` |
+| 44-64 | `_parse_ident` and `_front` | splits `0.1.2-name` into coordinate and name; reads a `SKILL.md`'s frontmatter lines, each value through `_read_scalar` | `_discover_node`, `cohere`, `rows.add_row` | — |
+| 65-83 | `_skills_dir`, `_skill_dirs_in`, `_child_dirs` | where a folder keeps its skills (`<.claude>/skills` for a `.claude` folder itself); the skill folders in it; its sub-folders that are nodes | `_discover_node` | — |
+| 84-99 | `_attach_rows` | asks every detector about each folder beside a node's `.claude` that is not itself a node, hidden or skipped, and puts each row on the node with an absolute path and its kind's heading and columns, taken from the kind's defining detector | `_discover_node`, `discover` | `detect.detect_found`, `detect.heading_of`, `model.set_kind_meta` |
+| 100-143 | `_discover_node` | rebuilds the node or nodes rooted at a folder, and the strays sharing a skills folder, by the owning rule above; asked to detect, gives each node that owns its folder the rows the detectors find beside it | `discover`, `cohere` | `_skill_dirs_in`, `_child_dirs`, `_parse_ident`, `_front`, `_attach_rows` |
+| 144-159 | `discover` | the tree on disk, detectors asked about every folder it reads; a forest wrapped in a synthesized `sc` root that takes the rows found beside it | `cohere`, `emit`, `cli discover_cmd`, `cli tree_cmd` | `_discover_node`, `_attach_rows` |
+| 160-180 | `Finding` and `_node_dir` | one drift finding (kind, coordinate, name, detail); a node's folder from its path of names | `cohere`, the notice | — |
+| 181-244 | `cohere` | the drift report: with no manifest, a bare forest when the folder's skills have no single root, and uncoordinated skills; with one, every drift against it | `write_notifications`, `cli cohere_cmd`, the tests | `discover`, `SkillTree.load`, `assign_coords`, `_discover_node` |
+| 245-290 | `_rewrite_node_md` | one node's `SKILL.md` rewritten: the body kept (or carried from its source, or a stub), the description coordinate-prefixed, the index summary and descend block for a branch, the node's row tables, one per kind | `emit`, `rows.add_row` | `compose_summary`, `crumb_path`, `rows_tables`, `skill_name`, `materialize._front` |
+| 291-326 | `relink` | every branch's breadcrumb paths rewritten portable or localized, and the portable note put in or taken out | `forest.project`, `cli relink_cmd` | `SkillTree.load`, `crumb_path` |
+| 327-407 | `JOURNAL` and `emit` | the in-place re-cohere; for a bare forest asked to be rooted, the synthesized root, the whole-folder moves and de-symlinks, each journaled, and each row a detector found stored relative to its node's skill folder; the manifest saved | `cli emit_cmd`, the tests | `discover`, `assign_coords`, `_rewrite_node_md`, `SkillTree.save`, `shutil` |
+| 408-416 | `_prune_empty` | removes a folder and its emptied parents, up to the root | `unemit` | — |
+| 417-461 | `unemit` | replays the journal backwards: moves back with the original `SKILL.md`, links made again, created nodes and the manifest removed, the journal consumed | `cli unemit_cmd`, the tests | `_prune_empty`, `shutil`, `os.symlink` |
+| 462-507 | `render_notifications` | the rule's text from the findings | `write_notifications` | — |
+| 508-525 | `write_notifications` | runs `cohere`, renders, writes the rule into the folder it is given only when the text changed, and reports counts | `watch`, `cli notify_cmd`, the tests | `cohere`, `render_notifications` |
+| 526-543 | `watch` | the timed loop, bounded by `iterations` and with an injectable sleep for tests | `cli watch_cmd`, the tests | `write_notifications` |
+

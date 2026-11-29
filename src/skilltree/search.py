@@ -45,20 +45,20 @@ def _corpus(root: Path, exts: "tuple[str, ...] | None"):
                 yield p
 
 
-def _read_skill(md: Path) -> tuple[str, str, str, str, str, int]:
+def _read_skill(md: Path, facet_field: str | None = None) -> tuple[str, str, str, str, str, int]:
     txt = md.read_text(encoding="utf-8", errors="replace")
     nm = re.search(r"^\s*name:\s*(.+?)\s*$", txt, re.M)
     ds = re.search(r"^\s*description:\s*(.+?)\s*$", txt, re.M)
-    gl = re.search(r"^\s*glyphs:\s*(.+?)\s*$", txt, re.M)
+    fv = re.search(rf"^\s*{re.escape(facet_field)}:\s*(.+?)\s*$", txt, re.M) if facet_field else None
     vs = re.search(r"^\s*version:\s*(\d+)", txt, re.M)
     name = _read_scalar(nm.group(1)) if nm else _title(txt, md.stem)
     desc = _read_scalar(ds.group(1)) if ds else ""      # a quoted YAML scalar read back as its text
-    glyphs = gl.group(1).strip() if gl else ""
+    facet_value = fv.group(1).strip() if fv else ""
     version = int(vs.group(1)) if vs else 1
     body = txt.split("---", 2)[-1].strip() if txt.lstrip().startswith("---") else txt.strip()
     m = _COORD_NAME.match(name)
     coord = m.group(1) if m else ""
-    return coord, name, desc, body, glyphs, version
+    return coord, name, desc, body, facet_value, version
 
 
 def _logical(name: str) -> str:
@@ -69,7 +69,8 @@ def _logical(name: str) -> str:
 
 
 def build_index(root_dir: str | Path, db_path: str = ":memory:",
-                vocab=None, *, exts: "tuple[str, ...] | None" = None) -> sqlite3.Connection:
+                tagger=None, *, exts: "tuple[str, ...] | None" = None,
+                facet_field: str | None = None) -> sqlite3.Connection:
     """Index a corpus under `root_dir` into ONE FTS5/BM25 table. Returns the connection.
 
     Two corpus modes, ONE engine:
@@ -81,18 +82,20 @@ def build_index(root_dir: str | Path, db_path: str = ":memory:",
     The `--scope` filter in `search()` is the only difference between the two: it restricts to a
     coordinate subtree when coordinates are present, and is simply unused on a plain folder.
 
-    GlyphSteer (optional): if `vocab` is given, each skill's `glyphs:` code is rendered to ASCII
-    sentinel **tags** (indexed for faceting; FTS5 drops the emoji); the raw code is kept for display.
+    A facet (optional): a caller passes `tagger` — anything with `code_tags(text) -> list[str]` — and
+    `facet_field`, the frontmatter field it reads. Each file's value of that field is turned into
+    tags (indexed, so a search can filter by one) and kept as `facet_value` for display. With
+    neither, no field is read and no facet exists. SkillTree ships no tagger.
     """
     con = sqlite3.connect(db_path)
     con.execute("CREATE VIRTUAL TABLE skills USING fts5(name, description, body, tags, "
-                "coord UNINDEXED, path UNINDEXED, glyphs UNINDEXED, version UNINDEXED)")
+                "coord UNINDEXED, path UNINDEXED, facet_value UNINDEXED, version UNINDEXED)")
     rows = []
     for md in _corpus(Path(root_dir), exts):
-        coord, name, desc, body, glyphs, version = _read_skill(md)
-        tags = " ".join(vocab.code_tags(glyphs)) if (vocab and glyphs) else ""
-        rows.append((name, desc, body, tags, coord, str(md), glyphs, version))
-    con.executemany("INSERT INTO skills(name, description, body, tags, coord, path, glyphs, version) "
+        coord, name, desc, body, facet_value, version = _read_skill(md, facet_field)
+        tags = " ".join(tagger.code_tags(facet_value)) if (tagger and facet_value) else ""
+        rows.append((name, desc, body, tags, coord, str(md), facet_value, version))
+    con.executemany("INSERT INTO skills(name, description, body, tags, coord, path, facet_value, version) "
                     "VALUES (?,?,?,?,?,?,?,?)", rows)
     con.commit()
     return con
@@ -105,27 +108,29 @@ def _fts_query(q: str) -> str:
 
 
 def search(con: sqlite3.Connection, query: str, *, scope_coord: str | None = None,
-           facet: str | None = None, vocab=None, limit: int = 10,
+           facet: str | None = None, tagger=None, limit: int = 10,
            newest_only: bool = False) -> list[dict]:
-    """BM25-ranked search, optionally scoped to a coordinate subtree and/or faceted by a
-    GlyphSteer glyph (`facet`, resolved to its ASCII sentinel tag via `vocab`).
+    """BM25-ranked search, optionally scoped to a coordinate subtree and/or kept to one facet
+    (`facet`: a tag, or a value the tagger's `tag_for` turns into its tag).
     `newest_only=True` forwards only the **newest `version` per logical skill** (history kept on disk,
     but search returns the latest) — the self-expansion/freshness routing."""
     match = _fts_query(query)
     if not match:                          # a query with no word finds nothing
         return []
-    sql = ("SELECT name, coord, description, path, glyphs, version, bm25(skills) AS score "
+    sql = ("SELECT name, coord, description, path, facet_value, version, bm25(skills) AS score "
            "FROM skills WHERE skills MATCH ?")
     params: list = [match]
     if scope_coord:
         sql += " AND (coord = ? OR coord LIKE ?)"
         params += [scope_coord, f"{scope_coord}.%"]
     if facet:
-        tag = (vocab.tag_for(facet) if vocab else None) or facet
+        tag = (tagger.tag_for(facet) if tagger is not None and hasattr(tagger, "tag_for") else None) or facet
+        if not re.search(r"\w", tag):       # a facet with no word in it names no tag
+            return []
         sql += " AND tags MATCH ?"
-        params.append(tag)
+        params.append('"' + tag.replace('"', '""') + '"')
     sql += " ORDER BY score"               # bm25(): lower = better
-    hits = [{"name": r[0], "coord": r[1], "description": r[2], "path": r[3], "glyphs": r[4],
+    hits = [{"name": r[0], "coord": r[1], "description": r[2], "path": r[3], "facet_value": r[4],
              "version": int(r[5]) if str(r[5]).isdigit() else 1, "score": r[6]}
             for r in con.execute(sql, params)]
     if newest_only:
@@ -139,11 +144,12 @@ def search(con: sqlite3.Connection, query: str, *, scope_coord: str | None = Non
 
 
 def search_tree(root_dir: str | Path, query: str, *, scope_coord: str | None = None,
-                facet: str | None = None, vocab=None, limit: int = 10,
-                newest_only: bool = False) -> list[dict]:
+                facet: str | None = None, tagger=None, facet_field: str | None = None,
+                limit: int = 10, newest_only: bool = False) -> list[dict]:
     """Convenience: index a SKILL.md tree and search it in one call."""
-    return search(build_index(root_dir, vocab=vocab), query, scope_coord=scope_coord,
-                  facet=facet, vocab=vocab, limit=limit, newest_only=newest_only)
+    return search(build_index(root_dir, tagger=tagger, facet_field=facet_field), query,
+                  scope_coord=scope_coord, facet=facet, tagger=tagger, limit=limit,
+                  newest_only=newest_only)
 
 
 def search_folder(folder: str | Path, query: str, *, scope_coord: str | None = None,
