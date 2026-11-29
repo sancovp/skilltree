@@ -105,24 +105,24 @@ Portable and localized trees (`model.crumb_path`, `SkillTree.save`/`load`, `mate
 
 ## `tests/test_tome.py` — 197 lines
 
-The bind (`tome.fold`, `model.tome_table`, `validate._check_tome`, `forest.project`, `cohere.emit`).
+Rows on a node (`tome.fold`, `model.tome_table`, `validate._check_tome`, `forest.project`, `cohere.emit`).
 
 | lines | what it is | what it proves |
 |---|---|---|
 | 1-20 | docstring and imports | — |
-| 21-28 | `_framework` | writes a framework skill |
-| 29-37 | `_volume_tree` | a tome root with one volume |
+| 21-28 | `_framework` | writes a skill folder a row will point at |
+| 29-37 | `_volume_tree` | a root with one node that will hold rows |
 | 38-55 | `test_fold_adds_row_and_emits_table` | the row in the manifest and the generated table, the gate passing |
-| 56-66 | `test_fold_is_idempotent_one_row_per_framework` | a second fold of the same framework updates its one row |
-| 67-75 | `test_fold_bad_targets_are_reported` | an unknown volume and a folder with no skill are refused |
+| 56-66 | `test_fold_is_idempotent_one_row_per_framework` | a second `fold` of the same skill folder updates its one row |
+| 67-75 | `test_fold_bad_targets_are_reported` | an unknown node and a folder with no skill are refused |
 | 76-88 | `test_every_writer_quotes_a_coordinate_description` | after `fold` and `emit`, every coordinate-prefixed description is a quoted scalar that reads back as its text |
 | 89-102 | `test_emit_regenerates_table_from_model` | a re-cohere keeps one table, regenerated |
 | 103-119 | `test_validate_round_trip_catches_drift` | a vanished target and a stripped table fail the gate |
 | 120-128 | `test_validate_warns_on_undeclared_table_row` | a table row the manifest lacks is a warning |
-| 129-144 | `test_project_flat_symlinks_rows_and_holder` | a flat projection links every row and the volume, as links to the originals |
+| 129-144 | `test_project_flat_symlinks_rows_and_holder` | a flat projection links every row and the node that holds them, as links to the originals |
 | 145-156 | `test_project_flat_relative_links_and_reruns_cleanly` | relative links, and a clean re-run |
-| 157-166 | `test_project_flat_self_clobber_guard` | projecting into the volume's own folder never links it onto itself |
-| 167-189 | `test_relative_fold_survives_relocation` | a tome with relative rows, moved whole, re-coheres, passes and projects |
+| 157-166 | `test_project_flat_self_clobber_guard` | projecting into the node's own folder never links it onto itself |
+| 167-189 | `test_relative_fold_survives_relocation` | a tree with relative rows, moved whole, re-coheres, passes and projects |
 | 190-197 | `test_project_progressive_matches_link_tree` | the progressive projection and `link_tree` link the same |
 
 ## `tests/test_forest.py` — 59 lines
@@ -150,7 +150,7 @@ Exchanges (`exchange.py`).
 
 ## `tests/test_federation.py` — 69 lines
 
-Federation (`federation.py`).
+Federation (`federation.py`), a module that leaves SkillTree in 0.6.0 with this test.
 
 | lines | what it is | what it proves |
 |---|---|---|
@@ -167,7 +167,7 @@ Federation (`federation.py`).
 
 ## `tests/test_registry.py` — 77 lines
 
-The registry (`registry.py`).
+The registry (`registry.py`), a module that leaves SkillTree in 0.6.0 with this test.
 
 | lines | what it is | what it proves |
 |---|---|---|
@@ -184,7 +184,7 @@ The registry (`registry.py`).
 
 ## `tests/test_marketplace.py` — 33 lines
 
-The local publish list (`marketplace.py`).
+The local publish list (`marketplace.py`), a module that leaves SkillTree in 0.6.0 with this test.
 
 | lines | what it is | what it proves |
 |---|---|---|

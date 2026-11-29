@@ -1,8 +1,8 @@
 # skilltree
 
 SkillTree (PyPI `agent-skilltree`, import `skilltree`): turns a flat folder of agent skills into a coordinate-addressed
-tree an agent walks one layer at a time, keeps it coherent, and carries the bind operations a SkillTome is made with.
-The substrate ChainCompiler and SkillTome build on. This folder is its source home; `sancovp/skilltree` and PyPI are
+tree an agent walks one layer at a time, and keeps it coherent. It is a program: it lists and sells nothing, and it
+names nothing that is built on it (`DESIGN.md` §10). This folder is its source home; `sancovp/skilltree` and PyPI are
 its published output, written by the publisher.
 
 Its canon: `DESIGN.md` (read it first; its READ ORDER names the page for each kind of work), its board

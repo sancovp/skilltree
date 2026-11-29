@@ -3,7 +3,7 @@
 REFERENCE DETAIL — READ when its topic is the active task; NOT deprecated, NOT skippable
 
 Details `DESIGN.md` §7 and the command table in ITS INTERFACE. The versions that change this file are in
-`the-versions.md`: 0.4.2 (search picking a tree's skills), 0.5.0 (a fold command per kind of row), 0.6.0 (`exchange
+`the-versions.md`: 0.4.2 (search picking a tree's skills), 0.5.0 (`add-row` with its `--table`, `fold` kept as its alias), 0.6.0 (`exchange
 validate` exits 1 on an error, the notice's remedy option, tests through click's runner), 0.7.0 (`place`), 0.8.0 (the
 adapters' commands).
 
@@ -38,7 +38,7 @@ The `skilltree` console script (`pyproject.toml` `[project.scripts]`), and the d
 | 220-233 | `reports` | the open reports and their counts | an improver | `reports.summary`, `reports.list_reports` |
 | 234-252 | `build` | materializes a manifest and runs the gate; exits non-zero on an error | a person, a script | `materialize`, `validate` |
 | 253-264 | `validate` | the gate; exits non-zero on an error | a person, a script, a review | `validate` |
-| 265-289 | `fold` | binds a framework into a volume, `--relative` | a person, an agent | `tome.fold` |
+| 265-289 | `fold` | adds a pointer row to a node's table, `--relative` | a person, an agent | `tome.fold` |
 | 290-307 | `project` | links a tree into a skills folder by a policy and a link form | a person, an installer | `forest.project` |
 | 308-312 | the `exchange` group | many trees under one master | — | — |
 | 313-329 | `exchange build` | builds every member and the master, then checks them | a person, a script | `exchange.load_exchange`, `exchange.build`, `exchange.validate` |

@@ -3,7 +3,7 @@
 REFERENCE DETAIL — READ when its topic is the active task; NOT deprecated, NOT skippable
 
 Details `DESIGN.md` §3. The versions that change this file are in `the-versions.md`: 0.4.2 (its frontmatter through
-`materialize._front`), 0.5.0 (every kind of volume table regenerated), 0.6.0 (`extra_node` reported, no strays from
+`materialize._front`), 0.5.0 (every named row table of a node regenerated), 0.6.0 (`extra_node` reported, no strays from
 `emit`, the identity parser from the model, the notice's remedy fitted to the installation), 1.0.0 (the positional map
 and restoring projections).
 
@@ -25,7 +25,7 @@ disk says otherwise: missing, present under another coordinate, a branch's bread
 has, a stray skill in its skills folder, and a node folder on disk the manifest does not hold.
 
 **Repair.** `emit` rewrites in place. Each node's `SKILL.md` keeps its hand-written body — everything above the first
-generated heading (`## Index summary` or a volume's table heading) — and gets a fresh frontmatter, written by
+generated heading (`## Index summary` or a row table's heading) — and gets a fresh frontmatter, written by
 `materialize._front` like every node's, and a fresh tail. When the
 folder is a bare forest and rooting it is asked for, the forest is discovered, a root synthesized, and each skill folder
 moved whole into its node's folder (a symlinked skill copied from what it points at and the link dropped); every act is
@@ -52,7 +52,7 @@ line. It imports only the model.
 | 122-135 | `discover` | the tree on disk, a forest wrapped in a synthesized `sc` root | `cohere`, `emit`, `cli discover_cmd`, `cli tree_cmd` | `_discover_node` |
 | 136-156 | `Finding` and `_node_dir` | one drift finding (kind, coordinate, name, detail); a node's folder from its path of names | `cohere`, the notice | — |
 | 157-220 | `cohere` | the drift report: with no manifest, a bare forest when the folder's skills have no single root, and uncoordinated skills; with one, every drift against it | `write_notifications`, `cli cohere_cmd`, the tests | `discover`, `SkillTree.load`, `assign_coords`, `_discover_node` |
-| 221-265 | `_rewrite_node_md` | one node's `SKILL.md` rewritten: the body kept (or carried from its source, or a stub), the description coordinate-prefixed, the index summary and descend block for a branch, the volume's table | `emit`, `tome.fold` | `compose_summary`, `crumb_path`, `tome_table`, `skill_name`, `materialize._front` |
+| 221-265 | `_rewrite_node_md` | one node's `SKILL.md` rewritten: the body kept (or carried from its source, or a stub), the description coordinate-prefixed, the index summary and descend block for a branch, the node's row table | `emit`, `tome.fold` | `compose_summary`, `crumb_path`, `tome_table`, `skill_name`, `materialize._front` |
 | 266-301 | `relink` | every branch's breadcrumb paths rewritten portable or localized, and the portable note put in or taken out | `forest.project`, `cli relink_cmd` | `SkillTree.load`, `crumb_path` |
 | 302-376 | `JOURNAL` and `emit` | the in-place re-cohere; for a bare forest asked to be rooted, the synthesized root, the whole-folder moves and de-symlinks, each journaled; the manifest saved | `cli emit_cmd`, the tests | `discover`, `assign_coords`, `_rewrite_node_md`, `SkillTree.save`, `shutil` |
 | 377-385 | `_prune_empty` | removes a folder and its emptied parents, up to the root | `unemit` | — |

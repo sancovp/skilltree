@@ -1,10 +1,10 @@
-# Many trees — exchanges, the registry, federation, the reports queue
+# Many trees — exchanges, the reports queue, and the marketplace modules that leave
 
 REFERENCE DETAIL — READ when its topic is the active task; NOT deprecated, NOT skippable
 
 Details `DESIGN.md` §6. The versions that change these files are in `the-versions.md`: 0.4.2 (the exchange master's
-frontmatter through `materialize._front`), 0.6.0 (the one registry, the parent check by name, PyYAML declared for YAML
-exchange manifests, the exchange check failing on an error).
+frontmatter through `materialize._front`), 0.6.0 (PyYAML declared for YAML exchange manifests, the exchange check
+failing on an error, and `registry.py`, `federation.py` and `marketplace.py` removed with their tests).
 
 ## The design of this group
 
@@ -14,16 +14,12 @@ breadcrumbs lead to each member's root, portable unless localized, and a lock fi
 the tree gate on each member and checks the master's frontmatter and that each member's root has a breadcrumb that
 resolves.
 
-**The registry** (`registry.py`) is a marketplace's data, never code it runs: a `registry.json` with a name, a parent
-(null at the root) and entries, each with a name, a kind, a repository, a manifest path, a version, a trust and its
-provenance. `validate_registry` checks that shape; `validate_contribution` compares a pull request's registry with its
-base and refuses what only a maintainer may do; `promote` is that maintainer's act, recording who and when; `search`
-reads entries above a trust floor. **Federation** (`federation.py`) treats an entry of kind `registry` as a child
-marketplace: `walk_federation` nests the tree of registries through a resolver, `flatten_federation` lists every leaf
-entry with the path of registries it came through, `validate_federation` checks each child's schema, cycles and that
-each child names its parent, and `register_child` adds a child link, unverified. The local publish list
-(`marketplace.py`) — `publish` with an upsert by name and a notify hook fired for a public entry, `search`, and a
-notifier that appends to a log — is the earliest form of the same registry, and folds into it.
+**No marketplace.** SkillTree is a program and lists nothing, so three modules are no part of its design and leave it
+in 0.6.0, once the lowest layer that lists things carries them: `registry.py` (a `registry.json` of entries with trust
+levels, the gate on a contributed entry, a maintainer's promotion, a search above a trust floor), `federation.py` (an
+entry of kind `registry` treated as a child registry, walked, flattened and checked) and `marketplace.py` (a local
+publish list with a notify hook). Until then they stay as released; their lines are accounted for below because the
+files are in the folder, and nothing new is built on them here.
 
 **The reports queue** (`reports.py`) is a JSON file of reports, each with an id, a kind (`missed_skill` or
 `expected_not_used`), who filed it, when, its status and its fields; `list_reports` filters by kind and status,
@@ -46,7 +42,7 @@ Imported by `__init__.py` and the command line's `exchange` group. It imports ma
 
 ## `src/skilltree/federation.py` — 109 lines
 
-Imported by `__init__.py`; called by its tests. ChainCompiler's design names it as how its marketplaces federate.
+Leaves SkillTree in 0.6.0. Imported by `__init__.py`; called by its tests.
 
 | lines | what it is | what it does | called by | calls |
 |---|---|---|---|---|
@@ -61,7 +57,7 @@ Imported by `__init__.py`; called by its tests. ChainCompiler's design names it 
 
 ## `src/skilltree/registry.py` — 120 lines
 
-Imported by `__init__.py` and `federation.py`.
+Leaves SkillTree in 0.6.0. Imported by `__init__.py` and `federation.py`.
 
 | lines | what it is | what it does | called by | calls |
 |---|---|---|---|---|
@@ -70,13 +66,13 @@ Imported by `__init__.py` and `federation.py`.
 | 26-36 | `Entry` | one entry | `promote` | — |
 | 37-44 | `load_registry` and `_by_name` | reads a registry; its entries by name | every function | `json` |
 | 45-70 | `validate_registry` | the schema: a name, a parent, a list of entries, each with its required fields, a known kind and trust, no name twice | `validate_contribution`, `validate_federation`, the tests | — |
-| 71-94 | `validate_contribution` | the pull request's gate: valid schema, same name and parent, new entries unverified with provenance, no entry removed, no trust changed | the tests, a marketplace repository's check | `validate_registry`, `_by_name` |
+| 71-94 | `validate_contribution` | the pull request's gate: valid schema, same name and parent, new entries unverified with provenance, no entry removed, no trust changed | the tests, a registry repository's check | `validate_registry`, `_by_name` |
 | 95-111 | `promote` | raises an entry's trust, recording who and when | the tests | `load_registry` |
 | 112-120 | `search` | entries at or above a trust floor, filtered by name | the tests | `load_registry` |
 
 ## `src/skilltree/marketplace.py` — 86 lines
 
-Not re-exported by `__init__.py`; imported by its tests.
+Leaves SkillTree in 0.6.0. Not re-exported by `__init__.py`; imported by its tests.
 
 | lines | what it is | what it does | called by | calls |
 |---|---|---|---|---|

@@ -2,9 +2,10 @@
 
 ## READ ORDER
 
-This level is SkillTree: one design, no child design beneath it. SkillTree is the bottom of the skill stack —
-ChainCompiler is built on it, and SkillTome binds its tome with it — and each of those is its own project with its own
-design. The sections in capitals, from WHAT IT IS to ITS VERSIONS, are the text the publisher writes SkillTree's README
+This level is SkillTree: one design, no child design beneath it. SkillTree is a program: it arranges skill
+folders as a tree an agent walks, and it lists and sells nothing. It stands on Claude Code's own loading of a skills
+folder, above the base skill package for Claude Code (`../paia-base-kit/DESIGN.md`), and it names nothing that is
+built on it (§10). The sections in capitals, from WHAT IT IS to ITS VERSIONS, are the text the publisher writes SkillTree's README
 from; the numbered sections after them are the design itself, one section per feature, each linking the page in
 `design/` that covers its files line by line.
 
@@ -12,14 +13,14 @@ from; the numbered sections after them are the design itself, one section per fe
 - for what SkillTree ends as and how it installs → §1
 - for the tree itself — coordinates, breadcrumbs, the manifest, the gate → §2 · `design/the-tree.md`
 - for keeping a tree coherent — discover, cohere, emit, unemit, relink, the notice → §3 · `design/coherence.md`
-- for surfacing a tree into a skills folder, and for volumes and the tome → §4 · `design/surfacing-and-the-tome.md`
+- for surfacing a tree into a skills folder, and for the rows a node holds → §4 · `design/surfacing-and-rows.md`
 - for map and search → §5 · `design/navigation.md`
-- for many trees at once — exchanges, registries, federation, the reports queue → §6 ·
-  `design/exchange-and-marketplaces.md`
+- for many trees at once — exchanges, the reports queue, and the marketplace modules that leave → §6 ·
+  `design/many-trees.md`
 - for the command line → §7 · `design/the-cli.md`
 - for what each test proves → §8 · `design/the-tests.md`
 - for the plugin skill, the papers, the site and the build files → §9 · `design/the-public-face.md`
-- for where SkillTree meets ChainCompiler, SkillTome, CartON and treeshell → §10
+- for the law of SkillTree's layer — what it stands on, and that it names nothing built on it → §10
 - for every version, each a design of its own → §11 · `design/the-versions.md`
 - for releasing a version → the dev flow `.claude/rules/22-seq-release-skilltree.md`
 - for where anything stands → the board, `.claude/rules/skilltree_dev_states.md`; for the history →
@@ -87,7 +88,7 @@ The command line, `skilltree <command>`:
 | `validate <root>` | check that every node loads and every breadcrumb leads somewhere |
 | `map <folder> [--write]` | render any folder as one addressed index file |
 | `search <folder> <query> [--scope C] [--ext E] [--limit N]` | ranked search over any folder, optionally inside one branch |
-| `fold <dir> --into <node> --tree <root> [--relative]` | bind a framework into a volume of a tome |
+| `fold <dir> --into <node> --tree <root> [--relative]` | add a pointer row to a node's table: one skill folder registered on a node that holds rows |
 | `project <root> <target> [--policy progressive\|flat] [--link absolute\|relative] [--node N]` | surface a tree into a skills folder as links |
 | `notify <root> [--rules-dir D]` · `watch <root> [--interval S] [--once]` | write the tree's health into one notice file, once or on a timer |
 | `exchange build <manifest> <repo>` · `exchange validate <manifest> <repo>` | many trees in one repository under one master |
@@ -96,8 +97,8 @@ The command line, `skilltree <command>`:
 
 The library, `import skilltree`: `SkillTree` and `TreeNode` (the model), `materialize` and `validate` (write and
 check), `discover`, `cohere`, `emit`, `unemit` and `watch` (coherence), `project`, `link_tree`, `build_forest` and
-`fold` (surfacing and the tome), `build_map`, `build_index` and `search` (navigation), `build_exchange`,
-`walk_federation`, `validate_registry`, `validate_contribution` and `promote` (many trees), and `report_missed`,
+`fold` (surfacing and rows), `build_map`, `build_index` and `search` (navigation), `build_exchange` (many trees), and
+`report_missed`,
 `mark_problem`, `list_reports` and `resolve` (the reports queue).
 
 ## HOW IT WORKS
@@ -136,12 +137,12 @@ adapters of a later version.
 
 - **0.1.0** — the tree and its gate: materialize, validate, discover, cohere, emit, unemit, the watch and its notice, the command line.
 - **0.2.0** — one product: map and search folded in as commands, and the tree view.
-- **0.3.0** — the tome's bind operations: a volume node holding framework rows, fold, project, and the check that every row resolves.
+- **0.3.0** — rows on a node: a node holding pointer rows to skill folders, the operation that adds one, project, and the check that every row resolves.
 - **0.4.0** — trees that ship portable: relative breadcrumbs and manifest paths, localized only at install.
 - **0.4.1** — the install line names this package.
 - **0.4.2** — the design and its face: every file of SkillTree explained in its design, the README written from that design, one roadmap, frontmatter every parser reads, search that finds a tree's skills and answers any query, and no hosted workflow.
-- **0.5.0** — the typed volume: a volume holding skills, frameworks, AIOSes and apps, each kind bound by its own fold and checked by its own table.
-- **0.6.0** — the checks made true: every gate exiting non-zero on a fault, portable rows by default, one rule of addressing, and a notice whose remedy fits the installation.
+- **0.5.0** — named row tables, under SkillTree's own names: a node holds any number of named tables of pointer rows, one operation adds a row to any of them, and what a table means is its caller's.
+- **0.6.0** — the checks made true: every gate exiting non-zero on a fault, portable rows by default, one rule of addressing, a notice whose remedy fits the installation, and no marketplace code in a program that lists nothing.
 - **0.7.0** — versioned skills: a skill placed again keeps its history, and descent and search go to its newest version.
 - **0.8.0** — adapters for other coding agents: the same tree walked under Codex and under Gemini, each by its own emulation of descent.
 - **1.0.0** — the positional map: wherever the agent stands, it is shown the branches above it and around it, and skills placed by the graph that owns them are restored when missing.
@@ -149,8 +150,7 @@ adapters of a later version.
 ## §1 What SkillTree ends as, and how it installs
 
 SkillTree ends as a PROGRAM: the library and command line `agent-skilltree` (import name `skilltree`), on PyPI. It has
-two install shapes. **A package**, installed by pip, which ChainCompiler, SkillTome's binder and any author's own code
-import. **Skills**: the folder is also a Claude Code plugin (`.claude-plugin/plugin.json`) carrying one skill,
+two install shapes. **A package**, installed by pip, which any program that arranges skills imports. **Skills**: the folder is also a Claude Code plugin (`.claude-plugin/plugin.json`) carrying one skill,
 `skills/skilltree/SKILL.md`, which teaches a Claude to install the package itself and to use it; the plugin is listed
 in the author's install list by the publisher.
 
@@ -167,7 +167,7 @@ the publisher, never edited by hand. A version is released by the dev flow `.cla
 
 **The model.** A tree is `SkillTree(root)`; every node is a `TreeNode` with a name (its folder's name), a kind (`ac`
 an attention chain, `cor` a chain of reasoning, `sc` a skill chain, `skill` a plain skill), an optional source skill
-whose body it carries, an optional description, a coordinate, its children, and, for a volume, its rows (§4).
+whose body it carries, an optional description, a coordinate, its children, and, for a node that holds rows, its rows (§4).
 **Coordinates** are assigned in one pass, `assign_coords`: the root is `0`, child *i* of a node at `c` is `c.i`. With
 coordinates on, a node's skill identity — its skill folder's name and its frontmatter `name` — is `<coord>-<name>`,
 so the flat list of skills a platform shows is sorted into tree order and every node is reachable by its address;
@@ -184,7 +184,7 @@ identity and the breadcrumb line are a stable format: a tree written by any vers
 coordinate, and, when none is given, the composed short summary (what it opens to). Then its own body. Then, generated
 last and always regenerated: `## Index summary` (its coordinate, kind, children and every reachable descendant — a
 template, no model call, so a query for any descendant matches the branch that leads to it), `## Descend — the next
-layer (N)` with the instruction to use the Read tool and one breadcrumb per child, and, for a volume, its tables (§4).
+layer (N)` with the instruction to use the Read tool and one breadcrumb per child, and, for a node that holds rows, its tables (§4).
 A frontmatter value that bare YAML would misread — one opening with `[` because it carries a coordinate, one holding
 `: ` — is written as a quoted scalar, by every writer of a node, so every YAML parser reads every node.
 
@@ -236,36 +236,35 @@ tree owed its root, never a valid shape.**
 
 The files, line by line: `design/coherence.md`.
 
-## §4 Surfacing and the tome — project, forests, fold, volumes
-
-**A layer knows itself and what is beneath it, never what is above.** SkillTree is a program beneath ChainCompiler and SkillTome and holds nothing of theirs. What this section calls a volume and a tome are SkillTome's things: SkillTree's part is one tree operation, a row added to a node and that node's table redrawn, and it carries a name of SkillTree's own. The tome's words, and the typed volume planned as 0.5.0, are SkillTome's.
+## §4 Surfacing and rows — project, forests, the rows a node holds
 
 **Projecting.** One operation, `project`, puts a tree in front of a platform by symlinks, never copies, so the tree
 stays the only source and edits reach every place it is seen. *Progressive*: the root and its first-layer branches are
-linked into the target skills folder; everything deeper stays behind breadcrumbs. *Flat*: a volume node's held rows
-and the volume itself are linked in as top-level skills, so every framework it holds is found by the platform
+linked into the target skills folder; everything deeper stays behind breadcrumbs. *Flat*: the rows a node holds and
+the node itself are linked in as top-level skills, so every skill folder it points at is found by the platform
 directly. A link is absolute, or relative so the pair can move together. Projecting is an install, so it first
 localizes the tree's breadcrumbs. Re-running it replaces the same links; it never links a folder onto itself, and never
-links a volume into its own folder. `link_tree` is the progressive projection under its older name. `build_forest`
+links a node into its own folder. `link_tree` is the progressive projection under its older name. `build_forest`
 writes one forest root whose breadcrumbs lead to several trees' roots and links it to the top; `list_links` and
 `unlink` show and remove links, never a real folder.
 
-**The volume and the tome.** A **SkillVolume** is a node of a tree that holds rows; a **SkillTome** is a tree whose
-branches are volumes — one author's whole book of capabilities (SkillTome's own design states the tome and the orders
-above it; SkillTree carries the bind operations it is made with). A volume's rows live in the manifest, which is their
-only source; each node's tables are generated from them by every writer of the node, so a re-cohere regenerates a
-table and never wipes it. **`fold`** is the bind operator, the only writer of a row: it registers one framework's skill
-folder as a row of a named volume (name, what it is for, where its skill lives), upserting by name, then rewrites only
-that node's `SKILL.md`. A row's path is stored relative to the volume's own skill folder by default, so a committed tome
-validates and projects from any checkout; an absolute row is the explicit choice. `validate` checks the round trip:
-every row is in the node's table and resolves, and a table row the manifest does not hold is warned on.
+**Rows on a node.** A node can hold pointer rows: each row names a skill folder that lives somewhere else, says what
+it is for, and says where its `SKILL.md` is. A node's rows live in the manifest, which is their only source; the
+node's tables are generated from them by every writer of the node, so a re-cohere regenerates a table and never wipes
+it. One operation writes a row: it registers one skill folder on a named node, upserting by the row's name, then
+rewrites only that node's `SKILL.md`. A row's path is stored relative to the node's own skill folder by default, so a
+committed tree validates and projects from any checkout; an absolute row is the explicit choice. `validate` checks the
+round trip: every row is in the node's table and resolves, and a table row the manifest does not hold is warned on.
 
-The table is `## Frameworks`, three columns — the framework, what it is for, and the framework's skill as
-`name (path)` — the shape every reader of a tome table parses. From 0.5.0 a volume holds four kinds of row — skills,
-frameworks, AIOSes and apps — each kind in its own table, written by its own fold (`fold_skill`, `fold` for a chapter,
-`fold_aios`, `fold_app`), the row shapes its callers already use (`design/the-versions.md`).
+**Named tables, and SkillTree's own names.** A node holds any number of named tables, the heading of each given by
+whoever adds the row; a table is its heading and three columns — the row's name, what it is for, and its skill as
+`name (path)`, the shape every reader of such a table parses. SkillTree gives a table no meaning: which kinds of thing
+a table holds, and what a node full of tables is called, belong to the program that adds the rows (§10). The operation
+is `add_row`, in `rows.py`, with the command `add-row`. The names of 0.3.0 — the function and command `fold`, the
+module `tome`, the heading `## Frameworks` and the manifest field `frameworks` — stay as aliases of it, reading and
+writing the one table headed "Frameworks", so every tree written and every caller made before reads and runs unchanged.
 
-The files, line by line: `design/surfacing-and-the-tome.md`.
+The files, line by line: `design/surfacing-and-rows.md`.
 
 ## §5 Navigation — map and search
 
@@ -289,31 +288,24 @@ meaning-based layer joins only when misses that BM25 cannot catch are recorded.
 
 The files, line by line: `design/navigation.md`.
 
-## §6 Many trees — exchanges, registries, federation, the reports queue
-
-**A layer knows itself and what is beneath it, never what is above.** SkillTree is a program and sells nothing, so it keeps no marketplace. Several trees under one master tree, the exchange, is a tree operation and is SkillTree's. The registry, its trust levels and gate, the local publish list and the walk from a registry to its children are a marketplace's, and belong to ChainCompiler, the lowest layer with things to list (`../chaincompiler/DESIGN.md` §15).
+## §6 Many trees — exchanges and the reports queue
 
 **An exchange** is several trees in one repository under one master: a manifest (JSON, or YAML when PyYAML is
 installed) names the members and the master; `build` writes each member under `trees/<name>/` and a master skill whose
 breadcrumbs lead to each member's root, plus `exchange.lock.json`; `validate` checks every member as a tree and every
 breadcrumb of the master, and the command exits non-zero on any error.
 
-**The registry** is a marketplace kept as a git repository: `registry.json` lists entries (a skill, a tree, an
-exchange, a tool server, or a child registry), each pointing at a repository, each carrying its trust (`unverified`,
-`verified`, `featured`) and its provenance. A contribution is a pull request, and `validate_contribution` is its gate: a
-new entry lands `unverified` with provenance; nothing may change another entry's trust, remove an entry, or rename or
-re-parent the registry. `promote` is the maintainer's separate act that raises trust; `search` reads it with a trust
-floor. **Federation**: an entry of kind `registry` points at a child registry, so marketplaces form a tree;
-`walk_federation` resolves it through a resolver you give (a local map in tests, a fetch in use), guards against
-cycles, and marks a child it cannot resolve; `validate_federation` checks every child's schema and that its parent
-names its parent. The registry is the one registry module: the local publish list of 0.1.0 (`marketplace.py`) folds
-into it in 0.6.0, its notify hook becoming the registry's.
-
 **The reports queue** is the observe-then-improve half: an agent or a person records a skill that was needed and did
 not exist (`report-missed`), or one that should have been used and was not (`mark-problem`), into a JSON file; whoever
 improves the tree reads the open ones and closes each with what was done (`resolve`).
 
-The files, line by line: `design/exchange-and-marketplaces.md`.
+**SkillTree keeps no marketplace.** It is a program and has nothing to list, so a registry of published things, its
+trust levels and its contribution gate, a local publish list, and the walk from a registry to its child registries are
+no part of it. The three modules that hold them — `registry.py`, `federation.py` and `marketplace.py` — leave SkillTree
+in 0.6.0 for the lowest layer that has things to list, and until that layer carries them they stay as released,
+unchanged and unextended.
+
+The files, line by line: `design/many-trees.md`.
 
 ## §7 The command line
 
@@ -357,24 +349,24 @@ What each test proves, and of which file: `design/the-tests.md`.
 
 The files, line by line: `design/the-public-face.md`.
 
-## §10 Where SkillTree meets its neighbours
+## §10 SkillTree's layer — what it stands on, and that it names nothing built on it
 
-- **ChainCompiler** makes the units — skills, skill chains, agents in folders — and arranges them as SkillTree trees:
-  its agent tier writes, checks and searches them (`chainaios`), its self-interpreter walks and serves them (`si`), and
-  its chapter rung's `skill2framework.fold_into_tome` hands the bind to SkillTree's `fold`; its design names SkillTree
-  for its exchanges and its marketplaces' federation too. SkillTree imports nothing of ChainCompiler. Composing skills
-  into chains is ChainCompiler's skill chain; SkillTree arranges chains as it arranges any skill.
-- **The tome's binders.** scalable-publishing's `bind-sancovp-tome-v0.py` binds one author's tome with `materialize`,
-  `fold` and `validate`; its `manualcore/publish_tome.py` folds a chapter and its minted skill with `fold` and
-  `fold_skill`; CartON's substrate projector folds skills with `fold_skill`; paia-builder's tome specs copy the typed
-  volume's row shapes. `fold_skill` and the typed rows are 0.5.0's.
-- **SkillTome** binds an author's tome with SkillTree's volume and `fold`, and states everything above the volume —
-  the tome as a book, the SkillWizard, the World, TomeNet. SkillTree's part is the arrangement and the bind; the
-  portable fold default is SkillTome's requirement of it.
-- **CartON and treeshell** are the second system over the first: SkillTree is the filesystem layer an agent's
-  context is loaded from — a node is entered by a Read, which Claude Code injects whole — and CartON's state machines
-  and treeshell's navigation decide which Reads to offer next, so a gated flow is a sequence of Reads over a SkillTree.
-  SkillTree gates nothing itself; a gate over descent lives in the system above it.
+**A layer knows itself and what is beneath it, never what is above.**
+
+- **Beneath it.** Claude Code's loading of a skills folder, which a Read of a file triggers for that file's folder
+  (HOW IT WORKS); Python, `click` and SQLite's FTS5 (WHAT IT NEEDS). In the stack of skill layers it sits above the
+  base skill package for Claude Code (`../paia-base-kit/DESIGN.md`), which says what a skill is and gives the steps to
+  make one; SkillTree arranges skills made that way.
+- **Above it.** SkillTree holds no name, file, import or step of anything built on it. Whatever is built on it reaches
+  it through three doors — the library, the command line, and a Read of a node — and keeps its own words for what it
+  does with them: what the rows of a node mean, what it lists or sells, which Reads it offers next. So a tree's rows
+  carry no kind of SkillTree's choosing (§4), SkillTree keeps no marketplace (§6), and SkillTree gates nothing: a node
+  is entered by a Read, and a system that decides which Reads to offer next makes a gated flow a sequence of Reads
+  over a SkillTree, in that system.
+- **Not breaking what imports it.** A version changes names other programs call, so the release flow finds every
+  program that imports `skilltree` by searching for it, and each one that calls a changed name changes in its own
+  project as its own version (`.claude/rules/22-seq-release-skilltree.md`). That search is the release's, and its
+  results are never written into this design.
 - **Where skills are kept.** Where an installation keeps every skill in one store and places it into projects, the
   places are SkillTree projections, and SkillTree restores a projection that has gone missing (1.0.0).
 

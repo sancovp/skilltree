@@ -27,16 +27,18 @@ coordinate; `tree` shows the tree by addresses. The `<coord>-<name>` identity an
 so every tree written before reads the same. **Files:** `mapper.py`, `search.py`, `cli.py`, their tests. **Proof:** the
 map's coordinates equal the model's; a scope keeps one branch.
 
-## 0.3.0 — the tome's bind operations
+## 0.3.0 — rows on a node
 
-**At its end:** a node can hold frameworks as rows of the manifest, rendered as its generated `## Frameworks` table by
-every writer of the node, so a re-cohere regenerates it; `fold` binds one framework, by name, rewriting only its volume;
-`project` is the one deployment, progressive or flat, absolute or relative links; the gate checks the table's round trip.
-A committed tome folded with relative rows is checked in a fresh checkout by `emit`, then `validate`. **Files:**
-`model.py` (rows, `tome_table`, `find_node`), `tome.py`, `forest.py` (`project`), `validate.py` (`_check_tome`),
-`cohere.py` (the table in the generated tail), `cli.py` (`fold`, `project`), `tests/test_tome.py`. **Proof:** fold,
-re-fold, refuse, regenerate, project flat and progressive, a relative tome moved whole, and a table SkillTree wrote
-parsed by the reference flat projector into the same projection.
+**At its end:** a node can hold pointer rows to skill folders, kept in the manifest and rendered as the node's
+generated table by every writer of the node, so a re-cohere regenerates it; one operation adds a row, by name,
+rewriting only its node; `project` is the one deployment, progressive or flat, absolute or relative links; the gate
+checks the table's round trip. A committed tree whose rows are relative is checked in a fresh checkout by `emit`, then
+`validate`. This version's names are `fold` for the operation, `tome.py` for its module, `## Frameworks` for the table
+and `frameworks` for the manifest field. **Files:** `model.py` (rows, `tome_table`, `find_node`), `tome.py`,
+`forest.py` (`project`), `validate.py` (`_check_tome`), `cohere.py` (the table in the generated tail), `cli.py`
+(`fold`, `project`), `tests/test_tome.py`. **Proof:** a row added, added again, refused, regenerated; a tree projected
+flat and progressive; a tree with relative rows moved whole; and a table SkillTree wrote parsed by a second, separate
+reader of such tables into the same projection.
 
 ## 0.4.0 — portable trees
 
@@ -84,46 +86,42 @@ wholeness, coverage and read-order checks on the folder, and the reachability ch
 output equal to the committed file; a fresh reader, given only the design, answering where any file's lines are and
 what they do.
 
-## 0.5.0 — the typed volume
+## 0.5.0 — named row tables, under SkillTree's own names
 
-**At its end:** a volume holds the four kinds of entry a tome is made of — skills, frameworks, AIOSes and apps — each kind
-in its own rows of the manifest and its own generated table, written by its own fold and checked by the gate. The row
-shapes are the ones SkillTree's callers already use (scalable-publishing's `manualcore/publish_tome.py`, CartON's
-substrate projector, paia-builder's tome specs).
+**At its end:** a node holds any number of named tables of pointer rows, one operation adds a row to any of them, and
+every name in the code is SkillTree's own: nothing in the package names a thing built on it (`DESIGN.md` §10).
 
-- **The rows.** `TreeNode` gains `skills`, `aioses` and `apps` beside `frameworks`. A skill row: `name`, `what_for`,
-  `skill_path` (its skill folder's `SKILL.md`) — skills are for agents. A framework row: `name`, `what_for`,
-  `chapter_path` (a chapter's markdown file), `skills` (the names of the skill rows it is the manual for), and `aios`
-  (the name of the AIOS row it is the manual of), optional — frameworks are for people. An AIOS row: `name`, `what_for`,
-  `aios_path` (its folder, which must hold a `CLAUDE.md`), `formation` (`solo`, `cog` or `custom`), `faces` (any of
-  `dir`, `agent`, `app`, `plugin`), and `skills`, derived from a `gba.json` at its root when one is there, else from its
-  `.claude/skills/` listing, a folder with neither refused. An app row: `name`, `what_for`, the skill that starts it.
-- **The tables.** `tome_table` renders `## AIOSes`, `## Frameworks`, `## Skills` and `## Apps`, in that order, each only
-  when it has rows; coherence's generated tail and its regenerating pattern know all four headings.
-- **The folds.** `fold(chapter, into=, tree_root=, name=, skills=, aios=, what_for=, relative=)` binds a framework from
-  its chapter: a markdown file, or a folder holding `chapter.md` (the name ChainCompiler's chapter step writes); a file
-  named `SKILL.md` is refused, since a skill is a skill row. `fold_skill(skill_dir, into=, tree_root=, relative=)`,
-  `fold_aios(aios_dir, …)` and `fold_app(…)` bind the other kinds. Each upserts by name, refuses a row that names a skill
-  or an AIOS the volume does not hold, stores paths relative to the volume when asked, and rewrites only its volume. The
-  command line gains `fold-skill`, `fold-aios` and `fold-app`.
-- **The gate.** `_check_tome` checks each kind's round trip, every path resolving, each AIOS's `CLAUDE.md`, its
-  formation and faces from their lists, and that a framework's named skills and AIOS are rows of the same volume.
-- **Flat projection** links every row of every kind.
-- **The callers.** The bind script's rows that are plain skills become skill rows, its two chapters frameworks; ChainCompiler's
-  `skill2framework.fold_into_tome` passes the chapter; each changes in its own project as its own version.
+- **The rows.** `TreeNode.tables` maps a table's heading to its rows, each row `name`, `what_for` and `skill_path`
+  (a skill folder's `SKILL.md`). A manifest's `frameworks` field is read as the table headed "Frameworks" and written
+  back under the same field, so a manifest of 0.3.0 loads and saves unchanged.
+- **The tables.** `row_tables` renders each table that has rows as `## <heading>` and the three columns of 0.3.0, in
+  the order the tables were first given; coherence's generated tail and its regenerating pattern take the headings
+  from the node's tables and no longer from a fixed list.
+- **The operation.** `rows.py` holds `add_row(skill_dir, into=, tree_root=, table=, name=, what_for=, relative=)`:
+  it refuses a missing manifest, a folder with no `SKILL.md` and a node the tree does not hold, upserts by name within
+  the table, saves the manifest and rewrites only that node. The command line gains `add-row … --table <heading>`.
+- **The aliases.** `fold(…)` is `add_row(…, table="Frameworks")`; `skilltree.tome` imports as `skilltree.rows`; the
+  command `fold` stays. A caller or a tree of an earlier version is untouched.
+- **The gate.** `_check_rows` checks each table's round trip and every path resolving.
+- **Flat projection** links every row of every table.
+- **What it does not hold.** Which kinds of thing a table holds — a skill, a chapter, an agent's folder, an app — what
+  each kind's row must carry, and what a node of such tables is called are the caller's, written and checked in the
+  caller's own project. A program that needs a table of its own kind passes its heading to `add_row`.
 
-**What changes:** `model.py`, `tome.py`, `materialize.py`, `cohere.py`, `validate.py`, `forest.py`, `cli.py`,
-`tests/test_tome.py` and a new test file for the AIOS fold, their group pages. **Proof:** each fold, re-fold and refusal;
-each table regenerated by a re-cohere; an AIOS bound from a `gba.json` and from a skills listing; a volume of every kind
-projected flat; `publish_tome.py`'s tests and CartON's projector's run against the release; the bind script's tome,
-re-bound, passing the gate.
+**What changes:** `model.py`, `tome.py` renamed `rows.py` with its alias, `materialize.py`, `cohere.py`, `validate.py`,
+`forest.py`, `cli.py`, `tests/test_tome.py` renamed `tests/test_rows.py`, the plugin's skill
+`skills/skilltree/SKILL.md` (its command table says what the command does in SkillTree's words), their group pages.
+**Proof:** a row added to two tables of one node, added again and refused; each table regenerated by a re-cohere; a
+manifest of 0.3.0 loaded, saved and equal; `fold` and `add_row(table="Frameworks")` writing the same bytes; a node of
+several tables projected flat; and a search of the package's source for the name of anything built on it finding
+nothing.
 
 ## 0.6.0 — the checks made true
 
 **At its end:** every check SkillTree makes tells the truth, and every default is portable.
 
 - **Every gate exits on a fault.** `cli exchange_validate` exits 1 on an error, as `validate` does.
-- **Portable rows by default.** Every fold stores its paths relative to the volume's skill folder unless
+- **Portable rows by default.** `add_row` stores its path relative to the node's skill folder unless
   `relative=False`; the command line's `--relative` becomes `--absolute`.
 - **What it needs, declared.** `pyproject.toml` gains the optional dependency `yaml` (PyYAML), and `load_exchange`
   refuses a YAML manifest without it in one line naming the extra.
@@ -136,18 +134,20 @@ re-bound, passing the gate.
 - **A remedy that fits.** `write_notifications` and the `notify`/`watch` commands take a remedy (`--remedy`, a line the
   notice prints under its findings); the default is `skilltree emit <root>`; an installation whose skills folder is a
   read-only release passes the line that re-makes it in a new release. The plugin's skill says both.
-- **One registry.** `marketplace.py` folds into `registry.py`: `publish` becomes the registry's upsert with its notify
-  hook, its entries registry entries, and the module and its tests are removed.
-- **The parent by name.** `validate_federation` checks that a child's `parent` is its parent's name, with no exception
-  for a repository reference.
+- **No marketplace.** `registry.py`, `federation.py` and `marketplace.py`, their tests and their names in
+  `__init__.py` are removed: SkillTree lists nothing (`DESIGN.md` §6). This item is built only once the lowest layer
+  that lists things carries the three modules itself and no program imports them from SkillTree, which the release
+  flow's search shows; the two faults found in them — a second, local registry beside the first, and a parent check
+  that passes any parent whose name holds `github` — are fixed where the modules land.
 - **The map writes only where it may.** `write_map` refuses a folder that is a platform's loaded skills folder (named
   `skills` inside a `.claude`) and says where to write instead.
 - **Every surface tested.** The command line (through click's runner), `register_child`, `demo` and `exchange validate`
   get tests.
 - **The stylesheet** keeps only the rules its pages use, and has one for every class they use.
 
-**What changes:** `model.py`, `cohere.py`, `tome.py`, `search.py`, `federation.py`, `registry.py`, `mapper.py`, `cli.py`,
-`marketplace.py` and `tests/test_marketplace.py` removed, `pyproject.toml`, `skills/skilltree/SKILL.md`, `site/style.css`,
+**What changes:** `model.py`, `cohere.py`, `rows.py`, `search.py`, `mapper.py`, `cli.py`, `__init__.py`; `registry.py`,
+`federation.py`, `marketplace.py`, `tests/test_registry.py`, `tests/test_federation.py` and `tests/test_marketplace.py`
+removed; `pyproject.toml`, `skills/skilltree/SKILL.md`, `site/style.css`,
 a test per item, and every group page that covers a changed file. **Proof:** a test per item, each failing on the code
 of 0.5.0.
 
@@ -194,5 +194,5 @@ placements, and `cohere` reports a placement gone missing, which `emit` restores
 **What changes:** a new module for the positional map, written by `emit` and by a position hook the plugin installs;
 `forest.py` (the ledger of placements); `cohere.py` (the missing placement and its repair); `cli.py`; the plugin skill;
 their tests and pages. **Proof:** an agent moved through a tree is shown, at each step, the branches above and around it;
-a placement removed by hand is reported and restored. Whether the map also reflects treeshell's zones is the board's
+a placement removed by hand is reported and restored. Whether the map also reflects the zones of a navigation system built above SkillTree is the board's
 OPEN question, answered by the owner before this version is built.

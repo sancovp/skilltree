@@ -19,9 +19,9 @@
     },
     {
       "id": "0.3.0",
-      "title": "the tome's bind operations",
+      "title": "rows on a node",
       "status": "done",
-      "blurb": "a volume node holding framework rows, fold, project, and the check that every row resolves",
+      "blurb": "a node holding pointer rows to skill folders, the operation that adds one, project, and the check that every row resolves",
       "items": []
     },
     {
@@ -47,16 +47,16 @@
     },
     {
       "id": "0.5.0",
-      "title": "the typed volume",
+      "title": "named row tables, under SkillTree's own names",
       "status": "in_progress",
-      "blurb": "a volume holding skills, frameworks, AIOSes and apps, each kind bound by its own fold and checked by its own table",
+      "blurb": "a node holds any number of named tables of pointer rows, one operation adds a row to any of them, and what a table means is its caller's",
       "items": []
     },
     {
       "id": "0.6.0",
       "title": "the checks made true",
       "status": "planned",
-      "blurb": "every gate exiting non-zero on a fault, portable rows by default, one rule of addressing, and a notice whose remedy fits the installation",
+      "blurb": "every gate exiting non-zero on a fault, portable rows by default, one rule of addressing, a notice whose remedy fits the installation, and no marketplace code in a program that lists nothing",
       "items": []
     },
     {
