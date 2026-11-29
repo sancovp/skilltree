@@ -40,18 +40,19 @@ that closes it.
 | the publisher's entry names no README template, and the folder's README links the deleted roadmap files — §9 · 0.4.2 | ● | ● | ● |
 | two programs outside SkillTree call `tome.fold_skill`, which no release has, and a third's specs name "agent-skilltree 0.5.0"; each is served by a detector its own layer plugs in, and changes in its own project — §4 · §10 · 0.5.0 | ● | | |
 | `tome.py`, `fold`, `tome_table`, `_check_tome`, `TOME_HEADING` and the model's `frameworks` field carry the words of a program built on SkillTree; the docstrings name a SkillVolume and a SkillTome — §4 · §10 · 0.5.0 | ● | | |
-| `exchange validate` prints its errors and exits 0 — §6 · §7 · 0.6.0 | ● | | |
+| `exchange validate` prints its errors and exits 0; fixed where `exchange.py` lands when it leaves — §6 · 0.5.0 | ● | | |
 | the row operation stores a row's path absolute unless `--relative` is passed — §4 · 0.5.0 | ● | | |
-| a YAML exchange manifest needs PyYAML, which the package does not declare — WHAT IT NEEDS · 0.6.0 | ● | | |
+| a YAML exchange manifest needs PyYAML, which the package does not declare; fixed where `exchange.py` lands when it leaves — §6 · 0.5.0 | ● | | |
 | `cohere` names `extra_node` and never reports a node the manifest lacks — §3 · 0.6.0 | ● | | |
 | `emit` giving an uncoordinated tree its coordinates leaves the old skill folders behind as strays — §3 · 0.6.0 | ● | | |
 | `cohere.py` and `search.py` each parse a `<coord>-<name>` identity with a pattern of their own — §2 · 0.6.0 | ● | | |
 | the notice's remedy is `emit` in place only, wrong where the skills folder is a read-only release — §3 · 0.6.0 | ● | | |
-| `registry.py`, `federation.py` and `marketplace.py` are marketplace code in a program that lists nothing; they leave once the layer that lists things carries them — §6 · 0.5.0 | ● | | |
+| `exchange.py`, `reports.py`, `registry.py`, `federation.py` and `marketplace.py` hold what the papers give to a later layer or do not name; they leave, moved unchanged into the layer that lists things first — §6 · 0.5.0 | ● | | |
 | the federation's parent check passes any parent whose name holds `github`; fixed where `federation.py` lands when it leaves — §6 · 0.5.0 | ● | | |
+| `search.py` names GlyphSteer and reads a `glyphs` field, the words of a system built on SkillTree — §5 · §10 · 0.5.0 | ● | | |
 | the plugin's skill and the command's help say `fold` binds a framework into a volume's tome table — §4 · §9 · 0.5.0 | ● | | |
 | `map --write` writes a `CLAUDE.md` into any folder it is given, a loaded skills folder too — §5 · 0.6.0 | ● | | |
-| the command line, `register_child`, `demo` and `exchange validate` have no test — §8 · 0.6.0 | ● | | |
+| the command line and `demo` have no test — §8 · 0.6.0 | ● | | |
 | the stylesheet holds rules no page uses (the GlyphSteer band, the proof grid, the section heads, the last call, `.btn-gold`, `.legacy`, `.bb`) and none for `checklist` and `cta-band`, which the home page uses — §9 · 0.6.0 | ● | | |
 
 ## OPEN
@@ -65,5 +66,5 @@ Phases: RAISED · PUT · RULED · CLEARED. Questions only the owner can answer.
 | Do named row tables with `add_row`, the 0.3.0 names kept as aliases, stand as 0.5.0 (`design/the-versions.md` 0.5.0)? | ● | ● | ● | ● |
 | Do `registry.py`, `federation.py` and `marketplace.py` leave in 0.6.0, after the layer that lists things carries them, or sooner (`DESIGN.md` §6)? | ● | ● | ● | ● |
 | Is what SkillTree detects beyond a skill added by detectors plugged into it, in place of a fork of it (`DESIGN.md` §4)? | ● | ● | ● | ● |
-| Do the exchange and the reports queue, which the papers do not name, stay in SkillTree or leave with the rows (`design/the-versions.md` 0.5.0)? | ● | | | |
+| Do the exchange and the reports queue, which the papers do not name, stay in SkillTree or leave with the rows (`design/the-versions.md` 0.5.0)? | ● | ● | ● | ● |
 | At 1.0.0, does SkillTree's positional map reflect treeshell's zones — the folders the basis treeshell's nav reflects — or stand on its own (`design/the-versions.md` 1.0.0)? | ● | | | |

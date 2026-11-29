@@ -74,15 +74,11 @@ The command line, `skilltree <command>`:
 | `fold <dir> --into <node> --tree <root> [--relative]` | add a pointer row to a node's table |
 | `project <root> <target> [--policy progressive\|flat] [--link absolute\|relative] [--node N]` | surface a tree into a skills folder as links |
 | `notify <root> [--rules-dir D]` · `watch <root> [--interval S] [--once]` | write the tree's health into one notice file, once or on a timer |
-| `exchange build <manifest> <repo>` · `exchange validate <manifest> <repo>` | many trees in one repository under one master |
-| `report-missed` · `mark-problem` · `reports` | record a skill that was needed and missing, or one that should have been used, for whoever improves the tree |
 | `demo` | build a small tree, walk it, check it, break it, and show the check catching the break |
 
 The library, `import skilltree`: `SkillTree` and `TreeNode` (the model), `materialize` and `validate` (write and
 check), `discover`, `cohere`, `emit`, `unemit` and `watch` (coherence), `project`, `link_tree`, `build_forest` and
-`fold` (surfacing and rows), `build_map`, `build_index` and `search` (navigation), `build_exchange` (many trees), and
-`report_missed`,
-`mark_problem`, `list_reports` and `resolve` (the reports queue).
+`fold` (surfacing and rows), and `build_map`, `build_index` and `search` (navigation).
 
 </details>
 
@@ -114,7 +110,7 @@ tree announces itself.
 ## What it needs
 
 Python 3.11 or later and the `click` package, which pip installs with it. Search uses SQLite's FTS5, which ships with
-Python. Reading an exchange manifest written in YAML needs PyYAML. Walking a tree by its breadcrumbs needs a coding
+Python. Walking a tree by its breadcrumbs needs a coding
 agent whose file reader loads a folder's skills when it reads a file there — Claude Code does; other agents need the
 adapters of a later version.
 
@@ -128,7 +124,7 @@ adapters of a later version.
 | **0.4.0** | trees that ship portable: relative breadcrumbs and manifest paths, localized only at install. | reached |
 | **0.4.1** | the install line names this package. | reached |
 | **0.4.2** | the design and its face: every file of SkillTree explained in its design, the README written from that design, one roadmap, frontmatter every parser reads, search that finds a tree's skills and answers any query, and no hosted workflow. | reached |
-| **0.5.0** | detectors: a package plugs in what SkillTree should detect in a folder beyond a skill, and what a node holds for it; SkillTree itself knows only skills, and the marketplace modules are gone. | next |
+| **0.5.0** | detectors: a package plugs in what SkillTree should detect in a folder beyond a skill, and what a node holds for it; SkillTree itself knows only skills and names nothing built on it, and the exchange, the reports queue and the marketplace modules are gone. | next |
 | **0.6.0** | the checks made true: every gate exiting non-zero on a fault, one rule of addressing, and a notice whose remedy fits the installation. | next |
 | **0.7.0** | versioned skills: a skill placed again keeps its history, and descent and search go to its newest version. | next |
 | **0.8.0** | adapters for other coding agents: the same tree walked under Codex and under Gemini, each by its own emulation of descent. | next |

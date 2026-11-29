@@ -15,8 +15,8 @@ from; the numbered sections after them are the design itself, one section per fe
 - for keeping a tree coherent — discover, cohere, emit, unemit, relink, the notice → §3 · `design/coherence.md`
 - for surfacing a tree into a skills folder, and what a detector adds to a node → §4 · `design/surfacing-and-rows.md`
 - for map and search → §5 · `design/navigation.md`
-- for many trees at once — exchanges, the reports queue, and the marketplace modules that leave → §6 ·
-  `design/many-trees.md`
+- for what SkillTree does not hold — exchanges, the reports queue, a marketplace — and the five modules that leave
+  → §6 · `design/many-trees.md`
 - for the command line → §7 · `design/the-cli.md`
 - for what each test proves → §8 · `design/the-tests.md`
 - for the plugin skill, the papers, the site and the build files → §9 · `design/the-public-face.md`
@@ -91,15 +91,11 @@ The command line, `skilltree <command>`:
 | `fold <dir> --into <node> --tree <root> [--relative]` | add a pointer row to a node's table |
 | `project <root> <target> [--policy progressive\|flat] [--link absolute\|relative] [--node N]` | surface a tree into a skills folder as links |
 | `notify <root> [--rules-dir D]` · `watch <root> [--interval S] [--once]` | write the tree's health into one notice file, once or on a timer |
-| `exchange build <manifest> <repo>` · `exchange validate <manifest> <repo>` | many trees in one repository under one master |
-| `report-missed` · `mark-problem` · `reports` | record a skill that was needed and missing, or one that should have been used, for whoever improves the tree |
 | `demo` | build a small tree, walk it, check it, break it, and show the check catching the break |
 
 The library, `import skilltree`: `SkillTree` and `TreeNode` (the model), `materialize` and `validate` (write and
 check), `discover`, `cohere`, `emit`, `unemit` and `watch` (coherence), `project`, `link_tree`, `build_forest` and
-`fold` (surfacing and rows), `build_map`, `build_index` and `search` (navigation), `build_exchange` (many trees), and
-`report_missed`,
-`mark_problem`, `list_reports` and `resolve` (the reports queue).
+`fold` (surfacing and rows), and `build_map`, `build_index` and `search` (navigation).
 
 ## HOW IT WORKS
 
@@ -129,7 +125,7 @@ tree announces itself.
 ## WHAT IT NEEDS
 
 Python 3.11 or later and the `click` package, which pip installs with it. Search uses SQLite's FTS5, which ships with
-Python. Reading an exchange manifest written in YAML needs PyYAML. Walking a tree by its breadcrumbs needs a coding
+Python. Walking a tree by its breadcrumbs needs a coding
 agent whose file reader loads a folder's skills when it reads a file there — Claude Code does; other agents need the
 adapters of a later version.
 
@@ -141,7 +137,7 @@ adapters of a later version.
 - **0.4.0** — trees that ship portable: relative breadcrumbs and manifest paths, localized only at install.
 - **0.4.1** — the install line names this package.
 - **0.4.2** — the design and its face: every file of SkillTree explained in its design, the README written from that design, one roadmap, frontmatter every parser reads, search that finds a tree's skills and answers any query, and no hosted workflow.
-- **0.5.0** — detectors: a package plugs in what SkillTree should detect in a folder beyond a skill, and what a node holds for it; SkillTree itself knows only skills, and the marketplace modules are gone.
+- **0.5.0** — detectors: a package plugs in what SkillTree should detect in a folder beyond a skill, and what a node holds for it; SkillTree itself knows only skills and names nothing built on it, and the exchange, the reports queue and the marketplace modules are gone.
 - **0.6.0** — the checks made true: every gate exiting non-zero on a fault, one rule of addressing, and a notice whose remedy fits the installation.
 - **0.7.0** — versioned skills: a skill placed again keeps its history, and descent and search go to its newest version.
 - **0.8.0** — adapters for other coding agents: the same tree walked under Codex and under Gemini, each by its own emulation of descent.
@@ -155,8 +151,8 @@ two install shapes. **A package**, installed by pip, which any program that arra
 in the author's install list by the publisher.
 
 It is configurable: it names no person as its user and no machine. Every place it writes — the tree root, the folder
-the notice is written into, the reports file, a projection's target — is an argument; the defaults are Claude Code's
-own folders under the user's home (`~/.claude/rules`, `~/.claude/skill-reports.json`), never a path of one machine. An
+the notice is written into, a projection's target — is an argument; the default is Claude Code's own folder under the
+user's home (`~/.claude/rules`), never a path of one machine. An
 installation whose skills folder is itself a released, read-only thing (an AIOS kept as releases) is served by the same
 commands pointed at the release being made, and the notice's remedy line says so for that installation (§3, 0.6.0).
 
@@ -253,7 +249,7 @@ folder, which is what its two papers describe. Every other kind — an agent's f
 a layer built on SkillTree, and SkillTree never names one. So SkillTree has one extension point: a **detector**, a
 plug-in a package registers under the Python entry-point group `skilltree.detectors`. A detector gives SkillTree
 four things for its kind: how to recognize one in a folder; what a row for it holds; the heading of its table; and
-the check a row must pass, each finding saying what is wrong, why, and what fixes it. SkillTree does the rest the same way for every kind: `discover` asks each registered
+the check a row must pass, each finding saying how serious it is, what is wrong, why, and what fixes it. SkillTree does the rest the same way for every kind: `discover` asks each registered
 detector about each folder, a node holds the rows a detector returns, kept in the manifest under the detector's
 name, every writer of the node renders one table per detector, `validate` runs each detector's check, and a flat
 projection links every row. Several packages register detectors at once. Two may speak for one kind: the first says what the kind is, and a
@@ -281,38 +277,37 @@ sits inside a hidden one). The command line searches a folder's skills when it h
 files otherwise, or the extensions `--ext` names. Each hit carries its coordinate when its name carries one, so `--scope 0.1` restricts the
 ranking to `0.1` and everything beneath it — the coordinate is the address and the search scope at once. A query's
 words are passed to FTS5 as quoted terms, so any query — one with quotes, an operator word, or no word at all — is
-answered and never raises. A skill's `glyphs:` frontmatter, rendered through a GlyphSteer vocabulary when one is given,
-is a facet the search can filter by; `newest_only` returns the newest version of each skill (§11, 0.7.0). A
+answered and never raises. A caller may pass a tagger and the
+name of a frontmatter field: the tagger turns each skill's value of that field into tags, a facet the search can filter
+by; SkillTree ships no tagger and names none, so a system that steers retrieval plugs its own in. `newest_only` returns the newest version of each skill (§11, 0.7.0). A
 description written as a quoted YAML scalar is read back as its text, and one whose escapes only YAML reads as the
 text inside its quotes — never an error. A dense,
 meaning-based layer joins only when misses that BM25 cannot catch are recorded.
 
 The files, line by line: `design/navigation.md`.
 
-## §6 Many trees — exchanges and the reports queue
+## §6 One tree — no exchange, no reports queue, no marketplace
 
-**An exchange** is several trees in one repository under one master: a manifest (JSON, or YAML when PyYAML is
-installed) names the members and the master; `build` writes each member under `trees/<name>/` and a master skill whose
-breadcrumbs lead to each member's root, plus `exchange.lock.json`; `validate` checks every member as a tree and every
-breadcrumb of the master, and the command exits non-zero on any error.
+SkillTree's unit is one tree, and a forest root over several (§4). Its papers describe the tree, its gate, map and
+search, and the loop that keeps a tree coherent; the first names exchange and federation across trees as a later
+layer, and neither names a queue of reports or a registry. So SkillTree holds none of these:
 
-**The reports queue** is the observe-then-improve half: an agent or a person records a skill that was needed and did
-not exist (`report-missed`), or one that should have been used and was not (`mark-problem`), into a JSON file; whoever
-improves the tree reads the open ones and closes each with what was done (`resolve`).
+- **no exchange** — several trees in one repository under one master, with its manifest and lock file;
+- **no reports queue** — the record of a skill that was needed and missing, or that should have been used;
+- **no marketplace** — a registry of published things, its trust levels and contribution gate, a local publish list,
+  and the walk from a registry to its child registries.
 
-**SkillTree keeps no marketplace.** It is a program and has nothing to list, and its papers describe no registry: a
-registry of published things, its trust levels and its contribution gate, a local publish list, and the walk from a
-registry to its child registries are no part of it. The three modules that hold them — `registry.py`, `federation.py`
-and `marketplace.py` — leave in 0.5.0 for the lowest layer that has things to list, and until it carries them they
-stay as released, unchanged and unextended.
+Each belongs to the lowest layer that has things to list and improve, which builds it on SkillTree through the
+library, the command line and a Read of a node (§10). The five modules that held them — `exchange.py`, `reports.py`,
+`registry.py`, `federation.py` and `marketplace.py` — leave in 0.5.0 with their tests and commands, moved unchanged
+into that layer first, as a change of its own, so that no program that imports them breaks.
 
-The files, line by line: `design/many-trees.md`.
+The five modules, line by line: `design/many-trees.md`.
 
 ## §7 The command line
 
 `skilltree` is one click group over the whole library, each command a thin door to one operation (the table in ITS
-INTERFACE). A command that checks something exits 1 when it finds a fault — `cohere`, `validate`, `build`, `notify`,
-`exchange validate` — so it can stand in a script or a scheduled check. Reading commands print; writing commands say
+INTERFACE). A command that checks something exits 1 when it finds a fault — `cohere`, `validate`, `build`, `notify` — so it can stand in a script or a scheduled check. Reading commands print; writing commands say
 what they wrote. `--version` reads the installed distribution's version.
 
 The file, line by line: `design/the-cli.md`.
@@ -321,8 +316,8 @@ The file, line by line: `design/the-cli.md`.
 
 Every behaviour above is proven by running it on a real temporary filesystem and reading what changed: a tree is
 written, broken, repaired and walked, and the filesystem is the oracle. The suite runs with `pytest` from the folder,
-in the release flow before every hand-off — no hosted runner runs it, and the folder carries no GitHub workflow; one
-test file needs the optional GlyphSteer package and is skipped without it. The emit-then-unemit round trip is
+in the release flow before every hand-off — no hosted runner runs it, and the folder carries no GitHub workflow; the
+facet test brings a tagger of its own. The emit-then-unemit round trip is
 proven byte for byte, with extra files and a symlinked skill in the forest.
 
 What each test proves, and of which file: `design/the-tests.md`.
@@ -361,7 +356,8 @@ The files, line by line: `design/the-public-face.md`.
 - **Above it.** SkillTree holds no name, file, import or step of anything built on it. Whatever is built on it reaches
   it through three doors — the library, the command line, and a Read of a node — and keeps its own words for what it
   does with them: what a tree's nodes point at, what it lists or sells, which Reads it offers next. So SkillTree knows no kind of thing
-  but a skill (§4), keeps no marketplace (§6), and gates nothing: a node
+  but a skill (§4), holds no exchange, reports queue or marketplace (§6), steers no search by a vocabulary of its
+  own (§5), and gates nothing: a node
   is entered by a Read, and a system that decides which Reads to offer next makes a gated flow a sequence of Reads
   over a SkillTree, in that system.
 - **The measure of what belongs, and the one door upward.** SkillTree holds what its papers describe (`papers/`, §9)

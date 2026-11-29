@@ -1,30 +1,28 @@
-# Many trees — exchanges, the reports queue, and the marketplace modules that leave
+# The five modules that leave — exchange, reports, registry, federation, marketplace
 
 REFERENCE DETAIL — READ when its topic is the active task; NOT deprecated, NOT skippable
 
-Details `DESIGN.md` §6. The versions that change these files are in `the-versions.md`: 0.4.2 (the exchange master's
-frontmatter through `materialize._front`), 0.5.0 (`registry.py`, `federation.py` and `marketplace.py` removed with their tests),
-0.6.0 (PyYAML declared for YAML exchange manifests, the exchange check failing on an error).
+Details `DESIGN.md` §6. SkillTree holds no exchange, no reports queue and no marketplace; the five modules below held
+them and leave in 0.5.0 (`the-versions.md`), moved unchanged into the lowest layer that lists things. This page
+accounts for their lines because the files are in the folder, and is removed with them. Nothing new is built on them
+here.
 
-## The design of this group
+## What each module is
 
-**An exchange** (`exchange.py`) holds several trees in one repository: its manifest names each member's tree manifest
-and the master's name; building writes each member with `materialize` under `trees/<name>/` and a master skill whose
+**`exchange.py`** holds several trees in one repository: its manifest names each member's tree manifest and the
+master's name; building writes each member with `materialize` under `trees/<name>/` and a master skill whose
 breadcrumbs lead to each member's root, portable unless localized, and a lock file naming each root; validating runs
 the tree gate on each member and checks the master's frontmatter and that each member's root has a breadcrumb that
 resolves.
 
-**No marketplace.** SkillTree is a program and lists nothing, and its papers describe no registry, so three modules are
-no part of its design and leave it in 0.5.0, once the lowest layer that lists things carries them: `registry.py` (a `registry.json` of entries with trust
-levels, the gate on a contributed entry, a maintainer's promotion, a search above a trust floor), `federation.py` (an
-entry of kind `registry` treated as a child registry, walked, flattened and checked) and `marketplace.py` (a local
-publish list with a notify hook). Until then they stay as released; their lines are accounted for below because the
-files are in the folder, and nothing new is built on them here.
+**`registry.py`** is a `registry.json` of entries with trust levels, the gate on a contributed entry, a maintainer's
+promotion and a search above a trust floor. **`federation.py`** treats an entry of kind `registry` as a child
+registry, walked, flattened and checked. **`marketplace.py`** is a local publish list with a notify hook.
 
-**The reports queue** (`reports.py`) is a JSON file of reports, each with an id, a kind (`missed_skill` or
-`expected_not_used`), who filed it, when, its status and its fields; `list_reports` filters by kind and status,
-`summary` counts the open ones by kind, and `resolve` closes one with its resolution, who and when. The file defaults to
-`~/.claude/skill-reports.json` and every function takes another path.
+**`reports.py`** is a JSON file of reports, each with an id, a kind (`missed_skill` or `expected_not_used`), who filed
+it, when, its status and its fields; `list_reports` filters by kind and status, `summary` counts the open ones by
+kind, and `resolve` closes one with its resolution, who and when. The file defaults to `~/.claude/skill-reports.json`
+and every function takes another path.
 
 ## `src/skilltree/exchange.py` — 123 lines
 

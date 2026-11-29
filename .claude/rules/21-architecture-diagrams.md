@@ -29,7 +29,6 @@ flowchart TB
     FOREST["forest.py — project · link_tree · build_forest · §4"]:::ops
     DET["detect.py · rows.py — the detectors plugged in, and the rows each adds to a node · §4"]:::ops
     NAV["mapper.py · search.py — map and search · §5"]:::ops
-    MANY["exchange.py · reports.py — many trees · §6"]:::ops
   end
 
   subgraph CORE["THE TREE"]
@@ -46,15 +45,14 @@ flowchart TB
   subgraph DEPS["OUTSIDE — their internals are not ours"]
     CLICK["click · SEAM: the command group"]:::dep
     FTS["SQLite FTS5 · SEAM: build_index / search"]:::dep
-    YAML["PyYAML, optional · SEAM: load_exchange"]:::dep
     CC["Claude Code · SEAM: the Read tool loads a folder's layer"]:::dep
-    UP["packages that plug a detector into SkillTree and the programs that import it, found by the release flow's search · SEAM: the library's names, the command line, a Read of a node · §10"]:::dep
+    UP["packages that plug a detector or a search tagger into SkillTree, the layer that holds exchanges, reports and a marketplace, and the programs that import it, found by the release flow's search · SEAM: the library's names, the command line, a Read of a node · §10"]:::dep
   end
 
-  CLI --> COH & FOREST & NAV & MANY & MAT & VAL
+  CLI --> COH & FOREST & NAV & MAT & VAL
   CLI --> CLICK
   SKILL --> CLI
-  API --> COH & FOREST & NAV & MANY & MAT & VAL
+  API --> COH & FOREST & NAV & MAT & VAL
   COH --> MODEL
   COH --> DET
   API --> DET
@@ -66,8 +64,6 @@ flowchart TB
   FOREST --> MAT
   NAV --> MODEL
   NAV --> FTS
-  MANY --> MAT & VAL & MODEL
-  MANY --> YAML
   MAT --> MODEL
   VAL --> MODEL
   MAT -.->|"writes the breadcrumbs it walks"| CC

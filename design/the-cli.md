@@ -3,8 +3,8 @@
 REFERENCE DETAIL — READ when its topic is the active task; NOT deprecated, NOT skippable
 
 Details `DESIGN.md` §7 and the command table in ITS INTERFACE. The versions that change this file are in
-`the-versions.md`: 0.4.2 (search picking a tree's skills), 0.5.0 (`detectors`, and `fold --kind`), 0.6.0 (`exchange
-validate` exits 1 on an error, the notice's remedy option, tests through click's runner), 0.7.0 (`place`), 0.8.0 (the
+`the-versions.md`: 0.4.2 (search picking a tree's skills), 0.5.0 (`detectors`, `fold --kind`, and the `exchange` group, `report-missed`, `mark-problem` and `reports`
+removed), 0.6.0 (the notice's remedy option, tests through click's runner), 0.7.0 (`place`), 0.8.0 (the
 adapters' commands).
 
 ## The design of this group

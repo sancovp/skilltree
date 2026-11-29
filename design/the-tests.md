@@ -139,7 +139,7 @@ Surfacing (`forest.link_tree`, `build_forest`, `list_links`, `unlink`).
 
 ## `tests/test_exchange.py` — 56 lines
 
-Exchanges (`exchange.py`).
+Exchanges (`exchange.py`), a module that leaves SkillTree in 0.5.0 with this test.
 
 | lines | what it is | what it proves |
 |---|---|---|
@@ -195,7 +195,7 @@ The local publish list (`marketplace.py`), a module that leaves SkillTree in 0.5
 
 ## `tests/test_reports.py` — 32 lines
 
-The reports queue (`reports.py`).
+The reports queue (`reports.py`), a module that leaves SkillTree in 0.5.0 with this test.
 
 | lines | what it is | what it proves |
 |---|---|---|

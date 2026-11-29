@@ -93,7 +93,8 @@ detector. Nothing in the package names a thing built on it (`DESIGN.md` §4 · �
 
 - **The detector.** `detect.py` defines it: a `Detector` has a `kind` (its name), `detect(folder)` returning a row or
   nothing, `heading` (its table's heading), `columns` (what a row shows beyond name, purpose and path) and
-  `check(row, node_dir)` returning findings, each with its kind, the file it is in, what is wrong, why, and the fix. Detectors are found through the entry-point group `skilltree.detectors`,
+  `check(row, node_dir)` returning findings, each a plain record with its kind, its level (an error or a warning, the
+  two severities the notice already writes), the file it is in, what is wrong, why, and the fix. Detectors are found through the entry-point group `skilltree.detectors`,
   and `register(detector)` adds one in a running program; `detectors()` lists them.
 - **The rows.** `TreeNode.rows` maps a detector's kind to its rows; the manifest stores them under that kind. A
   manifest's `frameworks` field is read as the rows of the plain kind and written back under the same field, so a
@@ -108,17 +109,25 @@ detector. Nothing in the package names a thing built on it (`DESIGN.md` §4 · �
 - **By hand.** `add_row(target, into=, tree_root=, kind=, relative=True)` adds one row; `fold` is `add_row` with the
   plain kind, and the module `tome` imports as `rows`. The command line gains `detectors` and `fold --kind`.
 - **What SkillTree ships.** No detector. Its own source names no agent, chapter, volume or tome.
-- **The marketplace leaves.** `registry.py`, `federation.py` and `marketplace.py`, their tests and their names in
-  `__init__.py` are removed, once the lowest layer that lists things carries them and no program imports them from
-  SkillTree, which the release flow's search shows. The two faults found in them — a second, local registry beside
-  the first, and a parent check that passes any parent whose name holds `github` — are fixed where they land.
-- **What the papers decide.** Each remaining module is judged against the papers read whole before this version is
-  built, the exchange and the reports queue among them.
+- **Five modules leave.** `exchange.py`, `reports.py`, `registry.py`, `federation.py` and `marketplace.py`, their
+  five test files, their names in `__init__.py`, and the commands `exchange build`, `exchange validate`,
+  `report-missed`, `mark-problem` and `reports` are removed. The papers, read whole, name exchange and federation as
+  a later layer and name no reports queue and no registry. Before this version is built the five modules and their
+  tests are moved unchanged into the lowest layer that lists things, as a change of that layer's own, and the one
+  program that imports any of them from SkillTree imports them from there; the release flow's search then shows no
+  importer. The faults found in them — a second, local registry beside the first, a parent check that passes any
+  parent whose name holds `github`, an exchange check that prints its errors and exits 0, and a YAML manifest
+  needing a package nothing declares — are fixed where they land. `pyproject.toml` and WHAT IT NEEDS name no PyYAML.
+- **Search names no steering system.** `build_index` takes `tagger=` (anything with `code_tags(text)`) and
+  `facet_field=` (the frontmatter field it reads), and `search` takes `tagger=` with `facet=`; with neither, no field
+  is read and no facet exists. `search.py` names no GlyphSteer and no `glyphs` field, and the hit's key for the
+  field's value is `facet_value`. `tests/test_glyph_search.py` becomes a test of a tagger written in the test.
 
 **What changes:** `detect.py` (new), `model.py`, `tome.py` renamed `rows.py` with its alias, `materialize.py`,
-`cohere.py`, `validate.py`, `forest.py`, `cli.py`, `__init__.py`; `registry.py`, `federation.py`, `marketplace.py` and
-their three test files removed; `tests/test_tome.py` renamed `tests/test_rows.py`, and a new test file for detectors;
-the plugin's skill `skills/skilltree/SKILL.md`; their group pages. **Proof:** a test detector registered both ways
+`cohere.py`, `validate.py`, `forest.py`, `search.py`, `cli.py`, `__init__.py`, `pyproject.toml`; `exchange.py`,
+`reports.py`, `registry.py`, `federation.py`, `marketplace.py` and their five test files removed;
+`tests/test_glyph_search.py` renamed `tests/test_facet_search.py`; `tests/test_tome.py` renamed `tests/test_rows.py`, and a new test file for detectors;
+the plugin's skill `skills/skilltree/SKILL.md`; their group pages, `design/many-trees.md` removed. **Proof:** a test detector registered both ways
 finds its kind in a folder, its rows land on the node, its table is written and regenerated, its check fails a bad
 row; two detectors on one tree each see only their own kind; a row of an uninstalled detector is kept and reported; a
 manifest of 0.3.0 loads, saves and is equal; and a search of the package's source for the name of anything built on
@@ -128,9 +137,6 @@ it finds nothing.
 
 **At its end:** every check SkillTree makes tells the truth, and every default is portable.
 
-- **Every gate exits on a fault.** `cli exchange_validate` exits 1 on an error, as `validate` does.
-- **What it needs, declared.** `pyproject.toml` gains the optional dependency `yaml` (PyYAML), and `load_exchange`
-  refuses a YAML manifest without it in one line naming the extra.
 - **`extra_node` reported.** `cohere` reports a node folder on disk, with its own `.claude/skills/`, that the manifest
   does not hold.
 - **No strays from `emit`.** Giving an uncoordinated tree its coordinates moves each node's skill folder to its new
@@ -142,11 +148,10 @@ it finds nothing.
   read-only release passes the line that re-makes it in a new release. The plugin's skill says both.
 - **The map writes only where it may.** `write_map` refuses a folder that is a platform's loaded skills folder (named
   `skills` inside a `.claude`) and says where to write instead.
-- **Every surface tested.** The command line (through click's runner), `register_child`, `demo` and `exchange validate`
-  get tests.
+- **Every surface tested.** The command line (through click's runner) and `demo` get tests.
 - **The stylesheet** keeps only the rules its pages use, and has one for every class they use.
 
-**What changes:** `model.py`, `cohere.py`, `search.py`, `mapper.py`, `cli.py`, `pyproject.toml`, `skills/skilltree/SKILL.md`, `site/style.css`,
+**What changes:** `model.py`, `cohere.py`, `search.py`, `mapper.py`, `cli.py`, `skills/skilltree/SKILL.md`, `site/style.css`,
 a test per item, and every group page that covers a changed file. **Proof:** a test per item, each failing on the code
 of 0.5.0.
 
