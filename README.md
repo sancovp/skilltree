@@ -140,7 +140,7 @@ which load skills from an `.agents/skills/` folder instead, walk the same tree t
 | **0.6.0** | the checks made true: every gate exiting non-zero on a fault, one rule of addressing, and a notice whose remedy fits the installation. | reached |
 | **0.7.0** | versioned skills: a skill placed again keeps its history, and descent and search go to its newest version. | reached |
 | **0.8.0** | adapters for other coding agents: the same tree walked under Codex and under Gemini, each by its own emulation of descent. | reached |
-| **1.0.0** | the positional map: wherever the agent stands, it is shown the branches above it and around it, and skills placed by the graph that owns them are restored when missing. | next |
+| **1.0.0** | the positional map: wherever the agent stands, it is shown the branches above it and around it, and skills placed by the graph that owns them are restored when missing. | reached |
 
 ## Links
 

@@ -76,7 +76,7 @@
     {
       "id": "1.0.0",
       "title": "the positional map",
-      "status": "in_progress",
+      "status": "done",
       "blurb": "wherever the agent stands, it is shown the branches above it and around it, and skills placed by the graph that owns them are restored when missing",
       "items": []
     }
