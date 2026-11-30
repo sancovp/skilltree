@@ -3,8 +3,7 @@
 <docsys kind="dev-flow" role="instance"/>
 
 TRIGGER:[a version of SkillTree's design is to be built or released · a change to `base/skilltree` that alters what
-its next piece of work is made with · a row of the board's THE VERSIONS or THE GAPS moving · a consumer of `skilltree`
-needing a name the package does not carry] · a PROCEDURE flow: every stage runs every time · it opens with two
+its next piece of work is made with · a row of the board's THE VERSIONS or THE GAPS moving] · a PROCEDURE flow: every stage runs every time · it opens with two
 questions: does the base primitive pass its live proof (the suite, and the design's FIRST USE block run on a real
 folder, every command answering as the block says)? is it configurable yet (no person named as the user, no machine,
 every place it writes an argument)?
@@ -24,10 +23,9 @@ every place it writes an argument)?
 | the repository's open pull requests | `gh pr list --state open` |
 | the design, whole | `DESIGN.md` — the README's sections (`WHAT IT IS` through `ITS VERSIONS`; its versions list, one `- **<version>** — <text>` item each, ends them) and §1-§11 · then the stage of `design/the-versions.md` being built (a `## <version>` heading each) · then the group page of every file the stage touches (`design/the-tree.md`, `coherence.md`, `surfacing-and-rows.md`, `navigation.md`, `the-cli.md`, `the-tests.md`, `the-public-face.md`) |
 | the board, whole | `.claude/rules/skilltree_dev_states.md` — THE VERSIONS, THE GAPS, OPEN |
-| the notes | the holding file beside the folder, `../skilltree_scratchpad.md` |
+| the notes | the holding file beside the folder, `../skilltree_scratchpad.md`, when it holds any |
 | the files a release raises or reads | `pyproject.toml` (`version`) · `.claude-plugin/plugin.json` (`version`) · `src/skilltree/__init__.py` (the version, read from the installed distribution or, uninstalled, from `pyproject.toml`) · `tests/test_skilltree.py` (`test_version_is_the_build_files`, that both build files agree) · `CHANGELOG.md` · `scripts/update_site.py` (reads the design's versions list, the board's THE VERSIONS `RELEASED` column and the changelog's `## <date> — <version>: <title>` headings and `### v<version> — <date>` headings) · `site/data.json` (written by it) · `site/app.js` · `site/index.html` (its roadmap section carries hand-written prose that the data file does not replace) · `README.md` |
 | the publisher's entry | `scalable-publishing/publish-manifest.json`, the unit named `skilltree` (its `auto_publish`, its `readme` block) · `scalable-publishing/bin/generate_unit_readme.py` and the README template the entry names |
-| the consumers | `grep -rIn --include='*.py' -E 'from skilltree\|import skilltree\|skilltree\.(tome\|rows\|detect\|cohere\|forest\|model\|search)' -e 'skilltree.detectors' <canonical home>` outside `base/skilltree/` and every worktree, each hit read: `base/chaincompiler/packages/{skill2framework,chainaios,si}` and `base/chaincompiler/scripts/promote.py` · `scalable-publishing/bind-sancovp-tome-v0.py` · `scalable-publishing/manualcore/publish_tome.py` · `knowledge/carton-mcp/substrate_projector.py` · and the code that copies SkillTree's row schemas (`application/paia-builder/paia_builder/models.py`); the consumer designs: ChainCompiler's `DESIGN.md` §10, SkillTome's `DESIGN.md` |
 | the documents above the folder that name it | `the-operadic-train-of-thought.md` (the link table row and §34's links) · `fable_state_tables.md` (the §34, §40, §42 rows) · `.claude/rules/states.md` (the `base/skilltree` row) · `.claude/rules/29b-state-index.md` · `PROJECT-REGISTRY.md` · the root `CHANGELOG.md` |
 
 ## COHERENCE SET (what else changes because a version changed)
@@ -42,9 +40,8 @@ every place it writes an argument)?
 - the plugin's skill `skills/skilltree/SKILL.md`: its command table and its setup line
 - the publisher's entry and the README it generates; the manifest's `auto_publish` is the switch that makes a merge a
   release
-- every consumer the grep above finds: a name the version removes, renames or gives another signature is changed in
-  that consumer in its own project, as its own version; a consumer's comment or schema that names a SkillTree version
-  is read against the version's real contents
+- the version's stage in `design/the-versions.md`: every name it removes, renames or gives another signature, every
+  command it changes and every change to a tree's format on disk, stated there — what a program built on SkillTree reads
 - the documents above the folder: their rows and links when a version adds or removes a project-level part
 - the root `CHANGELOG.md`
 
@@ -86,11 +83,11 @@ every place it writes an argument)?
 | the public repository | the publisher's export of `base/skilltree` | the same, listed | the secret scan over the change's added lines finds nothing; no machine path; every file the README, the plugin and the site link to is in the export |
 | `site/data.json` | the committed file | `update_site.py` run on a copy of the folder, output diffed against the committed file; then read | the diff is empty; each version's `status` matches the board's `RELEASED` column; each changelog entry's text ends where its sentence ends; every hand-written line of `site/index.html` about versions equals the design's list |
 | the stylesheet | the classes each page uses and each rule defines | the same | every class a page uses has its rule where it needs one; no rule serves no page, the dynamic cards' classes excepted |
-| the consumers | the grep's hits and the names each imports; and, in every file that holds `import skilltree` or `import skilltree as <x>`, every `skilltree.<name>` or `<x>.<name>` it reads (`grep -n` of the module's name followed by a dot, each hit read) | the same, each name resolved against `skilltree.__all__` and its signature; and what PyPI's newest release of each published consumer requires of `agent-skilltree` (`requires_dist` in its project JSON): a consumer with no upper bound takes the new version at its next fresh install | every name resolves, an attribute read as an imported one; no published consumer whose bound admits the new version reads a name the version removes — where one does, that consumer's release lands first, or the version's stage in `design/the-versions.md` names the consumer and the gap and states that it is accepted; each consumer's own tests pass against the new package in a scratch environment |
+| the names | `skilltree.__all__`, the command list and each signature on the base | the same on the change | every name, command and signature that differs is stated in the version's stage |
 | the gaps | each THE GAPS row's named run, on the base | each row's run on the change | FIXED rows run clean; PROVEN is marked only with the run's output recorded |
 
 NOT:[release a version in parts · raise a version while the publisher's entry and the README it needs are not in place
 and `auto_publish` is on · mark RELEASED before PyPI and the public repository hold the version · raise one build file
 and not the other · write a version's state into the design · mark a gap PROVEN with a residue of what it names still in
-the code · edit the published repository or upload to PyPI by hand · leave a consumer calling a name the version
-removes, but one the version's stage names with its gap stated as accepted · leave a hand-written page stating a roadmap the design replaced]
+the code · edit the published repository or upload to PyPI by hand · name, check or wait on any program built on
+SkillTree, or any other program of its author's · leave a hand-written page stating a roadmap the design replaced]

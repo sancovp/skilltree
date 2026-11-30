@@ -7,7 +7,7 @@ its published output, written by the publisher.
 
 Its canon: `DESIGN.md` (read it first; its READ ORDER names the page for each kind of work), its board
 `.claude/rules/skilltree_dev_states.md`, its history `CHANGELOG.md`, its notes beside this folder in
-`../skilltree_scratchpad.md` (this folder publishes, so no note is kept inside it).
+`../skilltree_scratchpad.md` when it has any (this folder publishes, so no note is kept inside it).
 
 The starting skillchain of work with SkillTree is `skilltree` — the plugin's own skill, `skills/skilltree/SKILL.md`.
 Development starts from the `how-to-develop-a-project` skill, then the dev flow `.claude/rules/22-seq-release-skilltree.md`.

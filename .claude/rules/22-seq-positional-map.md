@@ -22,7 +22,6 @@ SkillTree, no machine path is written into a file of a tree that ships, every pl
 | the ledger | `src/skilltree/forest.py` `_plan`, `project`, the ledger functions, `restore_placements`, `unproject`, `build_forest` (records nothing) · `materialize.py` `materialize` (keeps the ledger) · `cohere.py` `cohere`'s placement findings and the severity map · `cli.py` `unproject_cmd`, `project_cmd` |
 | the hook registration | `hooks/hooks.json` (PostToolUse, matcher `Read`, `skilltree position --hook`) · `.claude-plugin/plugin.json` |
 | the tests | `tests/test_position.py` whole · `tests/test_adapters.py` (`ROOT_LAYER`, `DEBUG_LAYER`) · `tests/test_versions.py` (the listings that hold `<coord>-<name>-where-you-are`) · `tests/test_cohere.py`, `tests/test_emit_roundtrip.py`, `tests/test_forest.py`, `tests/test_portable.py` |
-| the consumers | the grep of `22-seq-release-skilltree.md`; every program that walks or writes a tree's skill folders reads a folder that now holds a map beside every node, and every caller of `project` or `link_tree` writes the ledger into the tree's folder |
 | the stores | (1) the map folders `<node>/.claude/skills/<coord>-<name>-where-you-are/` with `.skilltree-map` · (2) `<tree root>/.skilltree-placements.json` · (3) `.emit-journal.json` entries of op `create` and `restore_file` · (4) the hook's standard output · (5) the links in each place a tree was projected into |
 | the platform | what Claude Code loads when a file in a folder is Read: every skill of that folder's `.claude/skills`, by name and description; a skill name is at most 64 characters |
 
@@ -38,7 +37,8 @@ SkillTree, no machine path is written into a file of a tree that ships, every pl
 - every writer that renames, removes or readdresses a node: the step it is part of ends in `_refresh_maps`, which removes
   the maps no node holds, journaled
 - every writer of a projection: it goes through `project`, or its docstring and its row say no ledger records it
-- the consumers above: a consumer that commits a tree keeps the ledger and the journal out of what it commits
+- the version's stage in `design/the-versions.md`: a map beside every node and the ledger in the tree's folder are
+  stated there, as a change to a tree's format on disk
 - a layer above that adds a section: its own project's design, never SkillTree's
 
 ## THE CHANGE (what the feature does, in order)
@@ -79,7 +79,6 @@ SkillTree, no machine path is written into a file of a tree that ships, every pl
 | (4) the hook's output | the JSON for a Read of a node's `SKILL.md`; of a map, of `skilltree.json`, of an older version; a Bash event | the same on a tree that is read-only, and on a tree of more than thirty branches | one `PostToolUse` object with the map for the first, nothing for the others; the read-only tree still returns it; the wide tree's far branches are named briefly |
 | the readers | `cohere`, `discover`, `validate`, `search --ext md`, `emit --root-forest` on a flat folder holding a map copied in | the same | none reads a map as a node or a hit; the copied map is `stale_map`, and `emit` removes it |
 | the page rows | `check_design_covers_code.py` and `check_design_is_whole.py` on `base/skilltree` | the same | every code file named, every line accounted for |
-| the consumers | the grep's hits | each consumer's own tests against the new package | every name resolves; no consumer takes a map or a ledger for a file of its own |
 
 NOT:[a map for a node no manifest holds · a map kept after its node left or moved · a hook that blocks, prints a
 traceback, or prints anything when it has no map to hand · a path in a map that cannot be resolved from where the agent

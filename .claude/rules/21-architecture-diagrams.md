@@ -49,7 +49,7 @@ flowchart TB
     FTS["SQLite FTS5 · SEAM: build_index / search"]:::dep
     CC["Claude Code · SEAM: the Read tool loads a folder's layer · a PostToolUse hook after each Read"]:::dep
     AGENTS["Codex · Gemini · SEAM: each loads the skills of an .agents/skills folder"]:::dep
-    UP["packages that plug a detector or a search tagger into SkillTree, the layer that holds exchanges, reports and a marketplace, and the programs that import it, found by the release flow's search · SEAM: the library's names, the command line, a Read of a node · §10"]:::dep
+    UP["whatever is built on SkillTree, never named here · SEAM: the library's names, the command line, a Read of a node, a detector, a map section · §10"]:::dep
   end
 
   CLI --> COH & FOREST & NAV & MAT & VAL

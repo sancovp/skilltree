@@ -112,15 +112,8 @@ detector. Nothing in the package names a thing built on it (`DESIGN.md` §4 · �
 - **Five modules leave.** `exchange.py`, `reports.py`, `registry.py`, `federation.py` and `marketplace.py`, their
   five test files, their names in `__init__.py`, and the commands `exchange build`, `exchange validate`,
   `report-missed`, `mark-problem` and `reports` are removed. The papers, read whole, name exchange and federation as
-  a later layer and name no reports queue and no registry. The lowest layer that lists things takes the five
-  modules and their tests in, unchanged, from this repository's history, with that layer's own next release; two
-  programs of that layer read them from SkillTree — a script run by hand, which imports the registry, and its published
-  self-interpreter, which reads the two exchange names on every run and whose requirement admits this version — and
-  both read them from that layer's own package from that release on. That release follows this one directly; between
-  the two, a fresh install of that layer's published plugin has an interpreter that fails, and this version is released
-  with that gap accepted. The faults found in them — a second, local registry beside the first, a parent check that passes any
-  parent whose name holds `github`, an exchange check that prints its errors and exits 0, and a YAML manifest
-  needing a package nothing declares — are fixed where they land. `pyproject.toml` and WHAT IT NEEDS name no PyYAML.
+  a later layer and name no reports queue and no registry, so SkillTree holds none of the five. `pyproject.toml` and
+  WHAT IT NEEDS name no PyYAML.
 - **Search names no steering system.** `build_index` takes `tagger=` (anything with `code_tags(text)`) and
   `facet_field=` (the frontmatter field it reads), and `search` takes `tagger=` with `facet=`; with neither, no field
   is read and no facet exists. `search.py` names no GlyphSteer and no `glyphs` field, and the hit's key for the

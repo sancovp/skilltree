@@ -38,17 +38,16 @@ that closes it.
 | the site said "56 tests passing", described an older roadmap, and its script read the retired roadmap files and cut wrapped changelog lines — §9 · 0.4.2 | ● | ● | ● |
 | the plugin credits the author under a different name from the package and the papers — §9 · 0.4.2 | ● | ● | ● |
 | the publisher's entry names no README template, and the folder's README links the deleted roadmap files — §9 · 0.4.2 | ● | ● | ● |
-| two programs outside SkillTree call `tome.fold_skill`, which no release has, and a third's specs name "agent-skilltree 0.5.0"; each is served by a detector its own layer plugs in, and changes in its own project — §4 · §10 · 0.5.0 | ● | ● | |
-| `tome.py`, `fold`, `tome_table`, `_check_tome`, `TOME_HEADING` and the model's `frameworks` field carry the words of a program built on SkillTree; the docstrings name a SkillVolume and a SkillTome — §4 · §10 · 0.5.0 | ● | ● | ● |
-| `exchange validate` prints its errors and exits 0; fixed where `exchange.py` lands when it leaves — §6 · 0.5.0 | ● | ● | ● |
+| `tome.py`, `fold`, `tome_table`, `_check_tome`, `TOME_HEADING` and the model's `frameworks` field carry the words of a program built on SkillTree, in the code and its docstrings — §4 · §10 · 0.5.0 | ● | ● | ● |
+| `exchange validate` prints its errors and exits 0; closed by `exchange.py` leaving SkillTree — §6 · 0.5.0 | ● | ● | ● |
 | the row operation stores a row's path absolute unless `--relative` is passed — §4 · 0.5.0 | ● | ● | ● |
-| a YAML exchange manifest needs PyYAML, which the package does not declare; fixed where `exchange.py` lands when it leaves — §6 · 0.5.0 | ● | ● | ● |
+| a YAML exchange manifest needs PyYAML, which the package does not declare; closed by `exchange.py` leaving SkillTree — §6 · 0.5.0 | ● | ● | ● |
 | `cohere` names `extra_node` and never reports a node the manifest lacks — §3 · 0.6.0 | ● | ● | ● |
 | `emit` giving an uncoordinated tree its coordinates leaves the old skill folders behind as strays — §3 · 0.6.0 | ● | ● | ● |
 | `cohere.py` and `search.py` each parse a `<coord>-<name>` identity with a pattern of their own — §2 · 0.6.0 | ● | ● | ● |
 | the notice's remedy is `emit` in place only, wrong where the skills folder is a read-only release — §3 · 0.6.0 | ● | ● | ● |
-| `exchange.py`, `reports.py`, `registry.py`, `federation.py` and `marketplace.py` hold what the papers give to a later layer or do not name; they leave, moved unchanged into the layer that lists things first — §6 · 0.5.0 | ● | ● | ● |
-| the federation's parent check passes any parent whose name holds `github`; fixed where `federation.py` lands when it leaves — §6 · 0.5.0 | ● | ● | ● |
+| `exchange.py`, `reports.py`, `registry.py`, `federation.py` and `marketplace.py` hold what the papers give to a later layer or do not name; they leave SkillTree — §6 · 0.5.0 | ● | ● | ● |
+| the federation's parent check passes any parent whose name holds `github`; closed by `federation.py` leaving SkillTree — §6 · 0.5.0 | ● | ● | ● |
 | `search.py` names GlyphSteer and reads a `glyphs` field, the words of a system built on SkillTree — §5 · §10 · 0.5.0 | ● | ● | ● |
 | the plugin's skill and the command's help say `fold` binds a framework into a volume's tome table — §4 · §9 · 0.5.0 | ● | ● | ● |
 | a detector's check is handed the node's folder while a row's path is relative to the node's skill folder, so a check cannot find its row's target without searching — §4 · 0.6.0 | ● | ● | ● |
@@ -68,7 +67,7 @@ Phases: RAISED · PUT · RULED · CLEARED. Questions only the owner can answer.
 | The two papers: kept in the folder as part of its program text (`DESIGN.md` §9) | ● | ● | ● | ● |
 | The roadmap files: ROADMAP.md, roadmap.json and the roadmap picture deleted, the site's data generated from the design (§9) | ● | ● | ● | ● |
 | Do named row tables with `add_row`, the 0.3.0 names kept as aliases, stand as 0.5.0 (`design/the-versions.md` 0.5.0)? | ● | ● | ● | ● |
-| Do `registry.py`, `federation.py` and `marketplace.py` leave in 0.6.0, after the layer that lists things carries them, or sooner (`DESIGN.md` §6)? | ● | ● | ● | ● |
+| Do `registry.py`, `federation.py` and `marketplace.py` leave in 0.6.0, or sooner (`DESIGN.md` §6)? | ● | ● | ● | ● |
 | Is what SkillTree detects beyond a skill added by detectors plugged into it, in place of a fork of it (`DESIGN.md` §4)? | ● | ● | ● | ● |
 | Do the exchange and the reports queue, which the papers do not name, stay in SkillTree or leave with the rows (`design/the-versions.md` 0.5.0)? | ● | ● | ● | ● |
-| At 1.0.0, does SkillTree's positional map reflect treeshell's zones — the folders the basis treeshell's nav reflects — or stand on its own (`design/the-versions.md` 1.0.0)? | ● | ● | ● | ● |
+| At 1.0.0, does SkillTree's positional map show the zones of a layer built on it, or stand on its own (`design/the-versions.md` 1.0.0)? | ● | ● | ● | ● |

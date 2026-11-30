@@ -4,8 +4,7 @@
 
 This level is SkillTree: one design, no child design beneath it. SkillTree is a program: it arranges skill
 folders as a tree an agent walks, and it lists and sells nothing. It stands on Claude Code's own loading of a skills
-folder, above the base skill package for Claude Code (`../paia-base-kit/DESIGN.md`), and it names nothing that is
-built on it (§10). The sections in capitals, from WHAT IT IS to ITS VERSIONS, are the text the publisher writes SkillTree's README
+folder and on no other program of its author's, and it names nothing that is built on it (§10). The sections in capitals, from WHAT IT IS to ITS VERSIONS, are the text the publisher writes SkillTree's README
 from; the numbered sections after them are the design itself, one section per feature, each linking the page in
 `design/` that covers its files line by line.
 
@@ -332,9 +331,7 @@ layer, and neither names a queue of reports or a registry. So SkillTree holds no
 - **no marketplace** — a registry of published things, its trust levels and contribution gate, a local publish list,
   and the walk from a registry to its child registries.
 
-Each belongs to the lowest layer that has things to list and improve, which builds it on SkillTree through the
-library, the command line and a Read of a node (§10); SkillTree's package holds no module, command or test for any of
-them.
+SkillTree's package holds no module, command or test for any of them.
 
 ## §7 The command line
 
@@ -382,10 +379,9 @@ The files, line by line: `design/the-public-face.md`.
 **A layer knows itself and what is beneath it, never what is above.**
 
 - **Beneath it.** Claude Code's loading of a skills folder, which a Read of a file triggers for that file's folder
-  (HOW IT WORKS); Python, `click` and SQLite's FTS5 (WHAT IT NEEDS). In the stack of skill layers it sits above the
-  base skill package for Claude Code (`../paia-base-kit/DESIGN.md`), which says what a skill is and gives the steps to
-  make one; SkillTree arranges skills made that way. Beneath it too, where a tree is walked under another coding
-  agent, is that agent's own loading of an `.agents/skills/` folder, which the adapters write into (§12).
+  (HOW IT WORKS); Python, `click` and SQLite's FTS5 (WHAT IT NEEDS); and, where a tree is walked under another coding
+  agent, that agent's own loading of an `.agents/skills/` folder, which the adapters write into (§12). Nothing else
+  is beneath it: no other program of its author's.
 - **Above it.** SkillTree holds no name, file, import or step of anything built on it. Whatever is built on it reaches
   it through three doors — the library, the command line, and a Read of a node — and keeps its own words for what it
   does with them: what a tree's nodes point at, what it lists or sells, which Reads it offers next. So SkillTree knows no kind of thing
@@ -398,10 +394,9 @@ The files, line by line: `design/the-public-face.md`.
   the map section (§13), by which a layer adds its own section to every positional map. SkillTree runs whatever is
   installed at either and names none of it, so each layer above adds its own without SkillTree, or any other layer,
   changing.
-- **Not breaking what imports it.** A version changes names other programs call, so the release flow finds every
-  program that imports `skilltree` by searching for it, and each one that calls a changed name changes in its own
-  project as its own version (`.claude/rules/22-seq-release-skilltree.md`). That search is the release's, and its
-  results are never written into this design.
+- **Its names are its contract.** What a version changes in the library's names, the command line or the format of a
+  tree on disk is stated in that version's stage; a program built on SkillTree reads that stage and changes itself.
+  No version of SkillTree waits on, checks or names a program built on it.
 - **Where skills are kept.** Where an installation keeps every skill in one store and places it into projects, the
   places are SkillTree projections, recorded in the tree's ledger of placements, and SkillTree restores a projection
   that has gone missing (§4).
