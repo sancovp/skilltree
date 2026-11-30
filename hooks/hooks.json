@@ -1,0 +1,16 @@
+{
+  "description": "SkillTree's position hook: after the agent Reads a node's SKILL.md, the node's positional map is rewritten and shown to it.",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Read",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v skilltree >/dev/null 2>&1 && skilltree position --hook || true"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -34,7 +34,10 @@ from .model import (
     skill_name,
     version_identity,
 )
-from .forest import build_forest, link_tree, list_links, project, unlink
+from .forest import (build_forest, link_tree, list_links, missing_placements, placements, project,
+                     restore_placements, unlink, unproject)
+from . import position
+from .position import register_section, unregister_section, write_maps
 from .detect import Detector, Problem, detectors, register, unregister
 from .rows import add_row, fold
 from .search import build_index, search, search_tree, search_folder, DEFAULT_EXTS
@@ -56,6 +59,8 @@ globals()["tome"] = _rows
 __all__ = [
     "SkillTree", "TreeNode", "materialize", "validate", "is_valid", "Violation",
     "link_tree", "build_forest", "list_links", "unlink", "project",
+    "placements", "missing_placements", "restore_placements", "unproject",
+    "position", "write_maps", "register_section", "unregister_section",
     "Detector", "Problem", "detectors", "register", "unregister",
     "add_row", "fold", "rows_table", "find_node", "PLAIN",
     "assign_coords", "skill_name", "parse_identity",

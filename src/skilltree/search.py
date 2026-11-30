@@ -19,6 +19,7 @@ from pathlib import Path
 
 from .materialize import _read_scalar
 from .model import parse_identity, parse_version
+from .position import is_map_dir
 
 _FTS_TERMS = re.compile(r"\w+")
 DEFAULT_EXTS = (".md", ".txt", ".mdx", ".rst")     # folder-mode (foldersearch) corpus
@@ -37,10 +38,10 @@ def _corpus(root: Path, exts: "tuple[str, ...] | None"):
     """The files to index. `exts=None` → SKILL.md only (tree mode, the default). `exts` given →
     every text file with a matching extension (folder mode), skipping hidden files and folders below the root."""
     if exts is None:
-        yield from root.rglob("SKILL.md")
+        yield from (p for p in root.rglob("SKILL.md") if not is_map_dir(p.parent))   # a node's map is no skill
     else:
         for p in root.rglob("*"):
-            if (p.is_file() and p.suffix.lower() in exts
+            if (p.is_file() and p.suffix.lower() in exts and not is_map_dir(p.parent)
                     and not any(part.startswith(".") for part in p.relative_to(root).parts)):
                 yield p
 

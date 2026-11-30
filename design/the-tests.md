@@ -298,7 +298,7 @@ starts in, Gemini every `SKILL.md` under `.agents/skills` at any depth. Every te
 | 18-26 | `codex_reads` | the recorded Codex reader: the skills one level under a start folder's `.agents/skills` |
 | 27-32 | `gemini_reads` | the recorded Gemini reader: every `SKILL.md` under a folder's `.agents/skills`, however deep |
 | 33-43 | `_tree` | the fixture: a coordinated tree, a root with `debug` (two leaves) and `explain` |
-| 44-47 | `ROOT_LAYER` and `DEBUG_LAYER` | the identities each layer holds: the node's own and each child's |
+| 44-47 | `ROOT_LAYER` and `DEBUG_LAYER` | the identities each layer holds: the node's own, each child's, and the node's positional map |
 | 48-66 | `test_codex_reads_exactly_the_root_layer_and_descends_by_restarting_at_the_child` | Codex started at the root reads exactly the root's layer with its index summaries, each descend line naming `skilltree adapt codex` and a restart and no Read-tool line; descending writes the child's layer into the child's folder, and a leaf carries no descend block |
 | 67-82 | `test_gemini_holds_one_layer_at_a_time_in_one_folder` | Gemini's folder holds the root's layer and nothing below it, each descend line naming `skilltree adapt gemini` and a reload; descending replaces it with the child's layer, the root's skills gone |
 | 83-94 | `test_an_adapter_removes_only_what_it_wrote` | a skill of the folder's own survives every layer change, and the marker names what was written |
@@ -306,3 +306,35 @@ starts in, Gemini every `SKILL.md` under `.agents/skills` at any depth. Every te
 | 106-121 | `test_an_unknown_node_or_agent_is_refused` | a node the tree lacks and an agent with no adapter each raise, naming what is missing |
 | 122-134 | `test_the_command_line_adapts_and_descends` | `adapt codex` and `adapt gemini --node` through click's runner write the layers the readers then load, and `adapt gemini` with no target exits 1 |
 
+
+## `tests/test_position.py` — 311 lines
+
+The positional map and the ledger of placements (1.0.0): `position.py`, the maps in `cohere.emit`, `cohere.place` and
+`cohere.relink`, the marker in `discover` and `search`, `forest.py`'s ledger with `cohere`'s placement findings and
+`emit`'s repair, `materialize` keeping the ledger, and the `position` and `unproject` commands. Every test here fails on
+0.8.0, which has no `skilltree.position` to import; the nine after the line that names the review fail on the first
+build of 1.0.0 as well, each on the defect its name states.
+
+| lines | what it is | what it proves |
+|---|---|---|
+| 1-19 | docstring and imports | — |
+| 20-35 | `_tree` | the fixture: a coordinated tree of three branches, two with leaves, materialized then emitted so every node has its map |
+| 36-41 | `_map` | a node's map text, found by its folder path and identity |
+| 42-68 | `test_an_agent_moved_through_the_tree_is_shown_the_branches_above_and_around_it_at_each_step` | at the root, a branch and a leaf, each map shows the top-level branches, the path down with the agent's place marked, the siblings at every level of the path and what lies below; every path a leaf's map names resolves from the leaf's own folder |
+| 69-78 | `test_the_maps_are_never_taken_for_nodes` | one map per node, each with its marker; `cohere` and `validate` clean, `discover` finding the seven nodes only, and `search` answering no map |
+| 79-96 | `test_the_position_hook_rewrites_and_hands_over_the_map_of_the_node_just_read` | a Read of a node's `SKILL.md` rewrites its stale map and returns it as PostToolUse added context; a Bash call, a Read of the manifest, a Read of a map and a malformed event each write nothing and return 0 |
+| 97-116 | `test_a_layer_above_adds_its_own_section_and_skilltree_names_none` | no section appears with none installed; a registered section's heading and body appear in the map, and one that raises is left out |
+| 117-129 | `test_placing_a_skill_redraws_every_map_and_unemit_undoes_it` | a skill placed at the root appears in a leaf's map, and `unemit` returns that map byte for byte |
+| 130-146 | `test_a_placement_removed_by_hand_is_reported_and_restored` | a progressive projection is recorded in the ledger; a link removed by hand is `cohere`'s `missing_placement`, `emit` restores it and `cohere` is clean again; `unproject` removes the links and the ledger |
+| 147-166 | `test_the_command_line_shows_writes_and_hooks` | `position --node` prints the map, `--all` writes every map, `--hook` through click's runner answers a Read event, a missing root and an unknown node exit 1, and `unproject` retires a place |
+| 167-174 | the review's line and `_readdress` | a new branch put first in the manifest, so every other branch's coordinate moves |
+| 175-178 | `_maps` | every map folder under a tree |
+| 179-197 | `test_a_map_whose_node_moved_or_left_is_reported_and_removed` | after every coordinate moves and `emit` runs, the tree has exactly one map per node, each naming its own address, the old ones gone; a map copied in by hand is `cohere`'s only finding, `stale_map`, and `emit` removes it |
+| 198-210 | `test_a_projection_follows_the_tree_when_its_coordinates_move` | after the coordinates move, `cohere` reports the placement; `emit` makes the place hold exactly what the tree projects now, no link dangling, and `cohere` is clean |
+| 211-230 | `test_a_projected_tree_keeps_its_installed_form_and_its_maps_resolve` | a projected tree keeps absolute breadcrumbs through `emit` whether or not a link was missing; the hook, read through a link, names the node's real folder and every path it gives is absolute and resolves |
+| 231-247 | `test_the_hook_shows_the_map_in_a_tree_it_cannot_write` | with the map's folder and files read-only, the hook still hands back the node's map |
+| 248-262 | `test_two_trees_in_one_place_never_overwrite_each_other` | two trees projected into one place: the first reports `placement_conflict` and the second is clean; `emit` on the first leaves the second's links as they are; `unproject` of the first removes only its own links |
+| 263-270 | `test_a_rebuilt_tree_keeps_its_ledger` | `materialize` over a projected tree keeps its ledger |
+| 271-280 | `test_a_map_name_never_passes_the_platform_limit` | a node whose map identity would pass 64 characters gets `<coord>-where-you-are`, and the tree stays coherent |
+| 281-302 | `test_no_reader_takes_a_map_and_a_map_left_in_a_flat_folder_goes` | folder search answers no map; a map left in a flat folder is `stale_map`, `emit --root-forest` removes it, and `unemit` returns the folder byte for byte |
+| 303-311 | `test_a_wide_tree_names_its_far_branches_briefly` | past thirty top-level branches, a map keeps its own branch's description and names the others briefly |

@@ -125,9 +125,13 @@ def materialize(tree: SkillTree, root: str | Path, *, overwrite: bool = True,
     root = Path(root)
     if coords:
         assign_coords(tree.root, base)            # address every node before writing
+    ledger = root / ".skilltree-placements.json"  # the places the tree is projected into outlive a rebuild of it
+    kept = ledger.read_text(encoding="utf-8") if ledger.is_file() else None
     if overwrite and root.exists():
         shutil.rmtree(root)
     root.mkdir(parents=True, exist_ok=True)
     _write_node(tree.root, root, root, localize)  # root node's dir IS the tree root
     tree.save(root / "skilltree.json")
+    if kept is not None:
+        ledger.write_text(kept, encoding="utf-8")
     return root

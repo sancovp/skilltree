@@ -200,6 +200,7 @@ placements, and `cohere` reports a placement gone missing, which `emit` restores
 
 **What changes:** a new module for the positional map, written by `emit` and by a position hook the plugin installs;
 `forest.py` (the ledger of placements); `cohere.py` (the missing placement and its repair); `cli.py`; the plugin skill;
-their tests and pages. **Proof:** an agent moved through a tree is shown, at each step, the branches above and around it;
-a placement removed by hand is reported and restored. Whether the map also reflects the zones of a navigation system built above SkillTree is the board's
-OPEN question, answered by the owner before this version is built.
+their tests and pages. The map shows only the tree; a layer built above SkillTree — a navigation system with zones of
+its own — adds its own section to every map through one plug-in point, an entry-point group as the detectors have, so
+SkillTree names no zone and nothing above it. **Proof:** an agent moved through a tree is shown, at each step, the
+branches above and around it; a placement removed by hand is reported and restored.

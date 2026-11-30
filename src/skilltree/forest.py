@@ -18,6 +18,7 @@ ONE projector, two policies (`project`):
 """
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 
@@ -46,10 +47,46 @@ def _symlink(link: Path, target: Path, *, relative: bool = False) -> Path | None
     return link
 
 
+def _plan(tree_dir: Path, tree: SkillTree, target: Path, *, policy: str, node: str | None,
+          include_root: bool = True, branches: bool = True) -> dict[str, Path]:
+    """What a projection of the tree into `target` links, as the tree is now: link name → the folder it points at."""
+    plan: dict[str, Path] = {}
+    if policy == "progressive":
+        if include_root:
+            rn = skill_name(tree.root)
+            plan[rn] = _skill_dir(tree_dir, rn)
+        if branches:
+            for child in tree.root.children:
+                plan[skill_name(child)] = _skill_dir(tree_dir / child.name, skill_name(child))
+        return plan
+    if policy != "flat":
+        raise ValueError(f"unknown policy {policy!r} (use 'flat' or 'progressive')")
+    hit = find_node(tree.root, node or tree.root.name)
+    if hit is None:
+        raise ValueError(f"no node named/coord {node!r} in the tree")
+    vol, path = hit
+    node_dir = tree_dir
+    for nm in path[1:]:
+        node_dir = node_dir / nm
+    holder = _skill_dir(node_dir, skill_name(vol))
+    for kind in row_kinds(vol):             # every row of every kind, flat
+        for row in vol.rows[kind]:
+            if not is_row_name(row.get("name")):    # never a link outside the target
+                continue
+            rp = Path(row["skill_path"])
+            if not rp.is_absolute():        # relative rows resolve against the holder dir
+                rp = holder / rp
+            plan[row["name"]] = rp if rp.is_dir() else rp.parent
+    # the holder itself — never when the target sits inside the holder's own dir (that would be a symlink loop)
+    if not os.path.abspath(target).startswith(os.path.abspath(node_dir) + os.sep):
+        plan[skill_name(vol)] = holder
+    return plan
+
+
 def project(tree_dir: str | Path, target: str | Path, *,
             policy: str = "progressive", link: str = "absolute",
             node: str | None = None, manifest: str | Path | None = None,
-            include_root: bool = True, branches: bool = True) -> list[Path]:
+            include_root: bool = True, branches: bool = True, spare: frozenset[str] = frozenset()) -> list[Path]:
     """Project a tree into a skills dir — the ONE deployment op.
 
     policy="progressive"  surface the root (+ first-layer branches) as symlinks;
@@ -61,13 +98,13 @@ def project(tree_dir: str | Path, target: str | Path, *,
     link="absolute"|"relative"  symlink form (relative = portable-if-moved-together).
 
     The tree stays the source of truth; the target holds only symlinks. Re-running
-    overwrites cleanly (idempotent). Self-clobber-guarded skips return no link.
+    overwrites cleanly (idempotent). Self-clobber-guarded skips return no link. The
+    projection is recorded in the tree's ledger of placements. `spare` names links not
+    to make (a restore spares a link another tree holds).
     """
     tree_dir = Path(tree_dir)
     # A projected tree is read THROUGH a symlink, where only an absolute breadcrumb resolves —
-    # so projecting is an install: localize the tree's breadcrumbs for this machine first.
-    # (A committed copy localized this way names this machine until `skilltree emit` is run
-    # again without --localize.)
+    # so projecting is an install: the tree's breadcrumbs and maps are localized for this machine first.
     if (tree_dir / "skilltree.json").is_file():
         from .cohere import relink
         relink(tree_dir, localize=True)
@@ -75,51 +112,119 @@ def project(tree_dir: str | Path, target: str | Path, *,
     target = Path(target)
     rel = link == "relative"
     links: list[Path] = []
-
-    if policy == "progressive":
-        if include_root:
-            rn = skill_name(tree.root)
-            p = _symlink(target / rn, _skill_dir(tree_dir, rn), relative=rel)
-            if p:
-                links.append(p)
-        if branches:
-            for child in tree.root.children:
-                cn = skill_name(child)
-                p = _symlink(target / cn, _skill_dir(tree_dir / child.name, cn), relative=rel)
-                if p:
-                    links.append(p)
-        return links
-
-    if policy != "flat":
-        raise ValueError(f"unknown policy {policy!r} (use 'flat' or 'progressive')")
-
-    hit = find_node(tree.root, node or tree.root.name)
-    if hit is None:
-        raise ValueError(f"no node named/coord {node!r} in the tree")
-    vol, path = hit
-    node_dir = tree_dir
-    for nm in path[1:]:
-        node_dir = node_dir / nm
-
-    holder = _skill_dir(node_dir, skill_name(vol))
-    for kind in row_kinds(vol):             # every row of every kind, flat
-        for row in vol.rows[kind]:
-            if not is_row_name(row.get("name")):    # never a link outside the target
-                continue
-            rp = Path(row["skill_path"])
-            if not rp.is_absolute():        # relative rows resolve against the holder dir
-                rp = holder / rp
-            p = _symlink(target / row["name"], rp if rp.is_dir() else rp.parent, relative=rel)
-            if p:
-                links.append(p)
-    # the holder itself — skip when the target
-    # sits inside the holder's own dir (that would be a symlink loop)
-    if not os.path.abspath(target).startswith(os.path.abspath(node_dir) + os.sep):
-        p = _symlink(target / skill_name(vol), _skill_dir(node_dir, skill_name(vol)),
-                     relative=rel)
+    for name, to in _plan(tree_dir, tree, target, policy=policy, node=node,
+                          include_root=include_root, branches=branches).items():
+        if name in spare:
+            continue
+        p = _symlink(target / name, to, relative=rel)
         if p:
             links.append(p)
+    _record(tree_dir, target, policy=policy, link=link, node=node, links=links,
+            include_root=include_root, branches=branches)
     return links
+
+
+# ── the ledger of placements: every place a tree is projected into, so a place gone missing is seen and restored ──
+LEDGER = ".skilltree-placements.json"     # beside the manifest; this machine's places, written by `project`
+
+
+def _ledger(tree_dir: Path) -> list[dict]:
+    p = Path(tree_dir) / LEDGER
+    return json.loads(p.read_text(encoding="utf-8")) if p.is_file() else []
+
+
+def _save_ledger(tree_dir: Path, entries: list[dict]) -> None:
+    p = Path(tree_dir) / LEDGER
+    if entries:
+        p.write_text(json.dumps(entries, indent=2) + "\n", encoding="utf-8")
+    elif p.exists():
+        p.unlink()
+
+
+def _record(tree_dir: Path, target: Path, *, policy: str, link: str, node: str | None, links: list[Path],
+            include_root: bool = True, branches: bool = True) -> None:
+    """Record one placement: where the tree was projected, how, and each link with what it points at. A placement
+    of the same tree into the same place by the same policy and node replaces the one before."""
+    key = (str(Path(os.path.abspath(target))), policy, node)
+    entries = [e for e in _ledger(tree_dir) if (e["target"], e["policy"], e.get("node")) != key]
+    entries.append({"target": key[0], "policy": policy, "link": link, "node": node,
+                    "include_root": include_root, "branches": branches,
+                    "links": {p.name: os.path.realpath(p) for p in links}})
+    _save_ledger(tree_dir, entries)
+
+
+def placements(tree_dir: str | Path) -> list[dict]:
+    """Every placement of the tree recorded in its ledger."""
+    return _ledger(Path(tree_dir))
+
+
+def _inside(path: str, folder: Path) -> bool:
+    """True when what `path` resolves to — a dangling link's target too — lies inside `folder`."""
+    return os.path.realpath(path).startswith(os.path.realpath(folder) + os.sep)
+
+
+def missing_placements(tree_dir: str | Path) -> list[dict]:
+    """Each recorded placement measured against what the tree projects NOW: `missing`, the links it should have that
+    are absent, dangling or point elsewhere in the tree; `stale`, the links it made before that the tree no longer
+    projects (a node removed or readdressed), still there; `taken`, the links its place holds that point into another
+    tree. Only placements with any of the three are returned."""
+    tree_dir = Path(tree_dir)
+    out: list[dict] = []
+    entries = _ledger(tree_dir)
+    if not entries:
+        return out
+    tree = SkillTree.load(tree_dir / "skilltree.json")
+    for e in entries:
+        target = Path(e["target"])
+        plan = _plan(tree_dir, tree, target, policy=e["policy"], node=e.get("node"),
+                     include_root=e.get("include_root", True), branches=e.get("branches", True))
+        missing, taken = [], []
+        for name, to in plan.items():
+            ln = target / name
+            if ln.is_symlink() and ln.exists() and not _inside(str(ln), tree_dir):
+                taken.append(name)
+            elif not (ln.is_symlink() and ln.exists() and os.path.realpath(ln) == os.path.realpath(to)):
+                missing.append(name)
+        stale = [name for name in e["links"]
+                 if name not in plan and (target / name).is_symlink() and _inside(str(target / name), tree_dir)]
+        if missing or stale or taken:
+            out.append({"target": e["target"], "policy": e["policy"], "node": e.get("node"),
+                        "missing": missing, "stale": stale, "taken": taken})
+    return out
+
+
+def restore_placements(tree_dir: str | Path) -> list[Path]:
+    """Make every recorded placement what the tree projects now: its stale links removed, its missing links made,
+    a link another tree holds left as it is; returns the links made."""
+    tree_dir = Path(tree_dir)
+    made: list[Path] = []
+    gone = {(g["target"], g["policy"], g["node"]): g for g in missing_placements(tree_dir)}
+    for e in _ledger(tree_dir):
+        g = gone.get((e["target"], e["policy"], e.get("node")))
+        if not g or not (g["missing"] or g["stale"]):
+            continue
+        unlink(e["target"], *g["stale"])
+        made += project(tree_dir, e["target"], policy=e["policy"], link=e.get("link", "absolute"),
+                        node=e.get("node"), include_root=e.get("include_root", True),
+                        branches=e.get("branches", True), spare=frozenset(g["taken"]))
+    return made
+
+
+def unproject(tree_dir: str | Path, target: str | Path) -> list[str]:
+    """Retire every placement of the tree into `target`: remove its links that point into this tree (only links,
+    never a real folder, never another tree's) and its ledger entries, so `cohere` no longer asks for it back."""
+    tree_dir, key = Path(tree_dir), str(Path(os.path.abspath(target)))
+    removed: list[str] = []
+    keep: list[dict] = []
+    for e in _ledger(tree_dir):
+        if e["target"] != key:
+            keep.append(e)
+            continue
+        ours = [n for n in e["links"]
+                if (Path(e["target"]) / n).is_symlink() and _inside(str(Path(e["target"]) / n), tree_dir)]
+        removed += unlink(e["target"], *ours)
+    _save_ledger(tree_dir, keep)
+    return removed
 
 
 def link_tree(tree_dir: str | Path, *, user_skills_dir: str | Path,

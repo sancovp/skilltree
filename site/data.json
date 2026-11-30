@@ -69,19 +69,26 @@
     {
       "id": "0.8.0",
       "title": "adapters for other coding agents",
-      "status": "in_progress",
+      "status": "done",
       "blurb": "the same tree walked under Codex and under Gemini, each by its own emulation of descent",
       "items": []
     },
     {
       "id": "1.0.0",
       "title": "the positional map",
-      "status": "planned",
+      "status": "in_progress",
       "blurb": "wherever the agent stands, it is shown the branches above it and around it, and skills placed by the graph that owns them are restored when missing",
       "items": []
     }
   ],
   "changelog": [
+    {
+      "version": "v1.0.0",
+      "date": "2026-11-29",
+      "changes": [
+        "the positional map"
+      ]
+    },
     {
       "version": "v0.8.0",
       "date": "2026-11-29",

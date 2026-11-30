@@ -3,7 +3,7 @@
 REFERENCE DETAIL — READ when its topic is the active task; NOT deprecated, NOT skippable
 
 Details `DESIGN.md` §4. The versions that change these files are in `the-versions.md`: 0.5.0 (detectors, a node's rows
-held per kind, `rows.py`), 1.0.0 (a missing projection restored).
+held per kind, `rows.py`), 1.0.0 (the ledger of placements, a missing projection reported and restored).
 
 ## The design of this group
 
@@ -14,7 +14,11 @@ folders a node's rows point at and the node itself, so each is found at the top.
 tree's breadcrumbs, because a tree read through a link resolves only absolute paths. `_symlink` makes every link: it
 replaces an existing link or file at the same path, refuses to link a path onto itself, and writes the target absolute
 or relative. `link_tree` is the progressive projection kept under its first name, `build_forest` one forest root over
-several trees, and `list_links` and `unlink` see and remove links, touching no real folder.
+several trees, and `list_links` and `unlink` see and remove links, touching no real folder. Every projection is
+recorded in the tree's ledger of placements, and measured against what the tree projects now: a link removed by
+hand, left dangling or left over by an earlier shape of the tree is a drift `cohere` reports and `emit` repairs; a
+link another tree holds in the same place is reported and never overwritten; `unproject` retires a place on purpose,
+removing only this tree's links. A forest root is no tree's projection and no ledger records it.
 
 **Detectors** are `detect.py`. SkillTree knows a skill folder and nothing else; a package teaches it another kind by
 plugging in a detector, under the entry-point group `skilltree.detectors` or by `register` in a running program. A
@@ -32,21 +36,31 @@ are kept after the ones a detector names. A row's name is one path segment, refu
 projection makes it a folder name; where two detectors speak for one kind, the first in load order gives the kind its
 heading and columns on every path.
 
-## `src/skilltree/forest.py` — 180 lines
+## `src/skilltree/forest.py` — 285 lines
 
-Imported by `__init__.py` and the command line's `project`. It imports the model, and coherence's `relink`.
+Imported by `__init__.py`, the command line's `project` and `unproject`, coherence's `cohere` and `emit` (the ledger of
+placements) and `position.installed`. It imports the model, and coherence's `relink`.
 
 | lines | what it is | what it does | called by | calls |
 |---|---|---|---|---|
 | 1-18 | the module's docstring | why a tree is surfaced by links, and the two policies | — | — |
-| 19-26 | imports and `_CRUMB` | the breadcrumb line a forest root writes | `build_forest` | — |
-| 27-30 | `_skill_dir` | a node's skill folder | `project`, `build_forest` | — |
-| 31-46 | `_symlink` | one link made or replaced, absolute or relative; a link onto its own target refused | `project`, `build_forest` | `os.path.relpath` |
-| 47-122 | `project` | localizes the tree's breadcrumbs, then links: progressive, the root and its first-layer branches; flat, what every row of every kind of the chosen node points at (a folder, or the folder that holds the file) and the node itself, never a node into its own folder; absolute or relative links; returns the links made; a row whose name is not one path segment is never linked. | `link_tree`, `cli project_cmd`, callers of the library, the tests | `cohere.relink`, `SkillTree.load`, `find_node`, `row_kinds`, `_symlink` |
-| 123-131 | `link_tree` | the progressive, absolute projection | the tests, callers of the earlier name | `project` |
-| 132-157 | `build_forest` | a forest root whose breadcrumbs lead to each member tree's root, linked into the skills folder | the tests | `SkillTree.load`, `_yaml_scalar`, `_symlink` |
-| 158-168 | `list_links` | every link in a skills folder and whether it resolves | the tests | — |
-| 169-180 | `unlink` | removes named links, never a real folder | the tests | — |
+| 19-27 | imports and `_CRUMB` | `json` for the ledger; the breadcrumb line a forest root writes | `build_forest` | — |
+| 28-31 | `_skill_dir` | a node's skill folder | `_plan`, `build_forest` | — |
+| 32-47 | `_symlink` | one link made or replaced, absolute or relative; a link onto its own target refused | `project`, `build_forest` | `os.path.relpath` |
+| 48-83 | `_plan` | what a projection of the tree into a place links, as the tree is now: progressive, the root and its first-layer branches; flat, what every row of every kind of the chosen node points at (a folder, or the folder that holds the file) and the node itself, never a node into its own folder, never a row whose name is not one path segment | `project`, `missing_placements` | `find_node`, `row_kinds`, `is_row_name`, `_skill_dir` |
+| 84-124 | `project` | localizes the tree's breadcrumbs and maps, then makes every link of the plan but those it is asked to spare, absolute or relative, and records the projection; returns the links made | `link_tree`, `restore_placements`, `cli project_cmd`, callers of the library, the tests | `cohere.relink`, `SkillTree.load`, `_plan`, `_symlink`, `_record` |
+| 125-133 | `LEDGER` and `_ledger` | the ledger of placements, `.skilltree-placements.json` beside the manifest, this machine's places and never shipped; read | every ledger function | `json` |
+| 134-141 | `_save_ledger` | the ledger written, or removed when it holds none | `_record`, `unproject` | `json` |
+| 142-153 | `_record` | one placement recorded — where, by which policy, link form and node, and each link with what it points at — replacing an earlier one of the same place, policy and node | `project` | `_ledger`, `_save_ledger` |
+| 154-158 | `placements` | every placement the ledger holds | `position.installed`, callers of the library, the tests | `_ledger` |
+| 159-163 | `_inside` | whether what a path resolves to, a dangling link's target too, lies inside a folder | `missing_placements`, `unproject` | `os.path.realpath` |
+| 164-193 | `missing_placements` | each placement measured against what the tree projects now: its links absent, dangling or pointing elsewhere in the tree (`missing`), its earlier links the tree no longer projects (`stale`), and its links another tree holds (`taken`) | `cohere.cohere`, `restore_placements`, the tests | `_ledger`, `SkillTree.load`, `_plan`, `_inside` |
+| 194-210 | `restore_placements` | each placement made what the tree projects now: its stale links removed, its missing ones made, a link another tree holds spared; returns the links made | `cohere.emit` | `missing_placements`, `unlink`, `project` |
+| 211-227 | `unproject` | a place retired: its links that point into this tree removed, never a real folder and never another tree's, and its ledger entries dropped, so `cohere` asks for it no more | `cli unproject_cmd`, callers of the library, the tests | `unlink`, `_ledger`, `_inside`, `_save_ledger` |
+| 228-236 | `link_tree` | the progressive, absolute projection | the tests, callers of the earlier name | `project` |
+| 237-262 | `build_forest` | a forest root whose breadcrumbs lead to each member tree's root, linked into the skills folder; it is no tree's projection, so no ledger records it | the tests | `SkillTree.load`, `_yaml_scalar`, `_symlink` |
+| 263-273 | `list_links` | every link in a skills folder and whether it resolves | the tests | — |
+| 274-285 | `unlink` | removes named links, never a real folder | `restore_placements`, `unproject`, the tests | — |
 
 ## `src/skilltree/rows.py` — 106 lines
 

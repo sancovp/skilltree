@@ -1,0 +1,287 @@
+"""position.py — the positional map: wherever an agent stands in a tree, the map of where it is.
+
+A branch's skill says what lies below it. The positional map says what lies around and above: the node's address, the
+path down to it, every top-level branch, and the siblings at each level of that path. It is a generated skill kept in
+the node's own skills folder, so Reading into a node loads its map with it — the same injection that loads the node.
+`emit` writes every node's map and removes every map no node holds; the position hook, run after each Read, hands the
+agent the map of the node just entered and rewrites it where it can.
+
+A map skill folder carries a marker file, so nothing that reads a tree's nodes takes it for one. A layer built on
+SkillTree adds a section of its own to every map by plugging a section into the entry-point group
+`skilltree.map_sections`; SkillTree ships none and names none.
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+from importlib.metadata import entry_points
+from pathlib import Path
+
+from .model import (SkillTree, TreeNode, assign_coords, base_identity, compose_summary, crumb_path, node_skills_dir,
+                    skill_name)
+
+MAP_SUFFIX = "where-you-are"
+MAP_MARK = ".skilltree-map"            # inside a map skill folder: it is the map, never a node
+GROUP = "skilltree.map_sections"
+NAME_LIMIT = 64                        # the longest skill name a platform takes
+FULL_BRANCHES = 30                     # past this many top-level branches, the map names them without descriptions
+
+_registered: list = []
+_load_errors: list[str] = []
+
+
+def is_map_dir(d: Path) -> bool:
+    """True when the skill folder `d` is a positional map SkillTree wrote."""
+    return (Path(d) / MAP_MARK).is_file()
+
+
+def map_identity(node: TreeNode) -> str:
+    """The map skill's identity for a node: `<coord>-<name>-where-you-are`, or `<coord>-where-you-are` when that
+    would pass the platform's limit on a skill name (the coordinate alone is unique in its tree)."""
+    full = f"{base_identity(node)}-{MAP_SUFFIX}"
+    if len(full) <= NAME_LIMIT:
+        return full
+    return f"{node.coord or node.name[:NAME_LIMIT - len(MAP_SUFFIX) - 1]}-{MAP_SUFFIX}"
+
+
+# ── the plug-in point: sections a layer above adds to every map ──────────────
+def register_section(section) -> None:
+    """Add a map section in a running program (an installed package uses the entry-point group instead). A
+    section is a callable `(tree_root, node, path) -> (heading, body) | None`, `path` the nodes from the root to
+    `node`."""
+    if section not in _registered:
+        _registered.append(section)
+
+
+def unregister_section(section) -> None:
+    if section in _registered:
+        _registered.remove(section)
+
+
+def sections() -> list:
+    """Every map section installed (by entry point, in name order) and then every one registered here."""
+    out: list = []
+    _load_errors.clear()
+    for ep in sorted(entry_points(group=GROUP), key=lambda e: e.name):
+        try:
+            out.append(ep.load())
+        except Exception as exc:                 # a broken plug-in never stops the map
+            _load_errors.append(f"{ep.name}: {exc}")
+    return out + list(_registered)
+
+
+def section_errors() -> list[str]:
+    """The map sections that failed to load or to run at the last map written, each with its reason."""
+    return list(_load_errors)
+
+
+# ── the map ───────────────────────────────────────────────────────────────────
+def _desc(node: TreeNode) -> str:
+    return node.description or compose_summary(node, full=False)
+
+
+def _node_dir(root: Path, path: list[TreeNode]) -> Path:
+    d = root
+    for n in path[1:]:
+        d = d / n.name
+    return d
+
+
+def _path_to(root_node: TreeNode, selector: str | None) -> list[TreeNode] | None:
+    """The nodes from the root down to the node a name, coordinate or identity selects (the root when None)."""
+    def walk(n: TreeNode, trail: list[TreeNode]):
+        trail = trail + [n]
+        if selector is None or n.name == selector or n.coord == selector or skill_name(n) == selector:
+            return trail
+        for c in n.children:
+            hit = walk(c, trail)
+            if hit:
+                return hit
+        return None
+    return walk(root_node, [])
+
+
+def _line(n: TreeNode, here: TreeNode | None, root: Path, trail: list[TreeNode], at: Path, localize: bool,
+          brief: bool = False) -> str:
+    md = node_skills_dir(_node_dir(root, trail)) / skill_name(n) / "SKILL.md"
+    mark = " ← you are here" if n is here else ""
+    what = "" if brief else f": {_desc(n)}"
+    return f"- {skill_name(n)} ({n.kind}){what} — Read `{crumb_path(md, at, localize=localize)}`{mark}"
+
+
+def render(tree_root: str | Path, tree: SkillTree, path: list[TreeNode], *, localize: bool = False) -> str:
+    """The map body for the node at the end of `path`: where it is, the path down, the top-level branches, the
+    siblings at each level of the path, what lies below, then each installed section. Paths are relative to the
+    node's folder, or absolute with `localize` — the form of a tree read through a link."""
+    root = Path(tree_root)
+    node = path[-1]
+    at = _node_dir(root, path)
+    where = ("Every path below is absolute." if localize else
+             "Every path below is relative to this node's folder, the folder that holds this file's `.claude/`.")
+    out = [f"You are at **{skill_name(node)}** ({node.kind}), address `{node.coord or '-'}`: {_desc(node)}",
+           "", where, "", "## The path down to here"]
+    out += [_line(n, node, root, path[:i + 1], at, localize) for i, n in enumerate(path)]
+    out += ["", "## The top-level branches"]
+    top = path[1] if len(path) > 1 else None
+    brief = len(path[0].children) > FULL_BRANCHES
+    for c in path[0].children:
+        line = _line(c, node, root, [path[0], c], at, localize, brief=brief and c is not top)
+        out.append(line + (" ← your branch" if c is top and c is not node else ""))
+    if not path[0].children:
+        out.append("- (the tree has no branches)")
+    out += ["", "## Around you at each level"]
+    for depth in range(1, len(path)):
+        parent, mine = path[depth - 1], path[depth]
+        others = [c for c in parent.children if c is not mine]
+        names = ", ".join(skill_name(c) for c in others) or "(none)"
+        out.append(f"- under {skill_name(parent)}: {skill_name(mine)}, beside it {names}")
+    if len(path) == 1:
+        out.append("- (you are at the root)")
+    out += ["", "## Below you"]
+    out += ([_line(c, None, root, path + [c], at, localize) for c in node.children] or ["- (a leaf — nothing below)"])
+    for section in sections():
+        try:
+            got = section(root, node, list(path))
+        except Exception as exc:
+            _load_errors.append(f"{getattr(section, '__name__', section)}: {exc}")
+            continue
+        if got:
+            heading, body = got
+            out += ["", f"## {heading}", body.rstrip()]
+    return "\n".join(out) + "\n"
+
+
+def map_text(tree_root: str | Path, tree: SkillTree, path: list[TreeNode], *, localize: bool = False) -> str:
+    """A node's whole map skill: its frontmatter (the map's identity, a coordinate-prefixed description) and body."""
+    from .materialize import _front
+    here = path[-1]
+    desc = (f"[{here.coord}] " if here.coord else "") + \
+        f"Where you are in the tree: {skill_name(here)}, the path down to it and the branches around it."
+    return _front(map_identity(here), desc, render(tree_root, tree, path, localize=localize))
+
+
+def _load(tree_root: Path) -> SkillTree:
+    manifest = tree_root / "skilltree.json"
+    if not manifest.is_file():
+        raise ValueError(f"no skilltree.json manifest at {tree_root}")
+    tree = SkillTree.load(manifest)
+    assign_coords(tree.root)
+    return tree
+
+
+def write_map(tree_root: str | Path, node: str | None = None, *, tree: SkillTree | None = None,
+              localize: bool = False) -> Path:
+    """Write the map of one node (the root when None) into its own skills folder; returns the map's SKILL.md."""
+    root = Path(tree_root)
+    tree = tree or _load(root)
+    path = _path_to(tree.root, node)
+    if path is None:
+        raise ValueError(f"no node {node!r} in the tree at {root}")
+    folder = node_skills_dir(_node_dir(root, path)) / map_identity(path[-1])
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / MAP_MARK).write_text("SkillTree's positional map for this node; rewritten by emit and the position "
+                                   "hook, never edited by hand.\n", encoding="utf-8")
+    md = folder / "SKILL.md"
+    md.write_text(map_text(root, tree, path, localize=localize), encoding="utf-8")
+    return md
+
+
+def write_maps(tree_root: str | Path, *, tree: SkillTree | None = None, localize: bool = False) -> list[Path]:
+    """Write the map of every node of the tree; returns the map folders that did not exist before."""
+    root = Path(tree_root)
+    tree = tree or _load(root)
+    made: list[Path] = []
+
+    def walk(n: TreeNode, trail: list[TreeNode]) -> None:
+        trail = trail + [n]
+        folder = node_skills_dir(_node_dir(root, trail)) / map_identity(n)
+        existed = folder.exists()
+        write_map(root, n.coord or n.name, tree=tree, localize=localize)
+        if not existed:
+            made.append(folder)
+        for c in n.children:
+            walk(c, trail)
+    walk(tree.root, [])
+    return made
+
+
+def expected_maps(tree_root: str | Path, tree: SkillTree) -> set[Path]:
+    """The map folder every node of the tree should have, and no other."""
+    root = Path(tree_root)
+    out: set[Path] = set()
+
+    def walk(n: TreeNode, trail: list[TreeNode]) -> None:
+        trail = trail + [n]
+        out.add((node_skills_dir(_node_dir(root, trail)) / map_identity(n)).resolve())
+        for c in n.children:
+            walk(c, trail)
+    walk(tree.root, [])
+    return out
+
+
+def stale_maps(tree_root: str | Path, tree: SkillTree | None = None) -> list[Path]:
+    """Every map folder under the tree that is not the map of one of its nodes — left by a node removed, moved or
+    readdressed, or copied in from elsewhere. A nested tree with a manifest of its own keeps its own maps and is not
+    entered. With no tree, every map under the folder is stale."""
+    root = Path(tree_root)
+    want = expected_maps(root, tree) if tree is not None else set()
+    found: list[Path] = []
+    for here, dirs, files in os.walk(root):
+        hp = Path(here)
+        if hp != root and (hp / "skilltree.json").is_file():
+            dirs[:] = []
+            continue
+        dirs[:] = [d for d in dirs if d not in (".git", "node_modules", "__pycache__")]
+        if MAP_MARK in files and hp.resolve() not in want:
+            found.append(hp)
+    return sorted(found)
+
+
+def installed(tree_root: str | Path) -> bool:
+    """True when the tree has a place recorded in its ledger: it is installed, and its paths are written absolute."""
+    from .forest import placements
+    return bool(placements(tree_root))
+
+
+def tree_of(path: str | Path) -> tuple[Path, str] | None:
+    """For a node's `SKILL.md`, the tree root above it and the node's identity; None for any other file."""
+    p = Path(path).resolve()
+    if p.name != "SKILL.md" or p.parent.parent.name != "skills" or is_map_dir(p.parent):
+        return None
+    for d in [p.parent, *p.parents]:
+        if (d / "skilltree.json").is_file():
+            return d, p.parent.name
+    return None
+
+
+def hook(stdin=None, stdout=None) -> int:
+    """The position hook: read a PostToolUse event; when the agent Read a node's `SKILL.md`, hand it that node's map as
+    added context, naming the node's folder so every relative path resolves, and rewrite the map on disk where the
+    tree can be written. Anything else, or any fault, passes silently: a hook never blocks."""
+    stdin, stdout = stdin or sys.stdin, stdout or sys.stdout
+    try:
+        event = json.load(stdin)
+        if event.get("tool_name") != "Read":
+            return 0
+        found = tree_of((event.get("tool_input") or {}).get("file_path", ""))
+        if not found:
+            return 0
+        root, ident = found
+        tree = _load(root)
+        path = _path_to(tree.root, ident)
+        if path is None:
+            return 0
+        form = installed(root)
+        body = render(root, tree, path, localize=form)
+        try:
+            write_map(root, ident, tree=tree, localize=form)
+        except OSError:
+            pass                                 # a tree that cannot be written still shows the agent its map
+        folder = _node_dir(root, path).resolve()
+        json.dump({"hookSpecificOutput": {"hookEventName": "PostToolUse",
+                                          "additionalContext": f"[SkillTree positional map — this node's folder is "
+                                                               f"{folder}]\n{body}"}}, stdout)
+    except Exception:
+        return 0
+    return 0

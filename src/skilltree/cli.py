@@ -68,7 +68,8 @@ def emit_cmd(root: Path, root_forest: bool, forest_name: str | None, localize: b
         raise SystemExit(1)
     extra = " (synthesized root)" if report.get("synthesized_root") else ""
     moves = f", {report.get('moves')} moved" if report.get("moves") else ""
-    click.echo(f"✓ emitted {report['nodes']} node(s) under {report['root']}{extra}{moves}")
+    restored = f", {report.get('restored')} placement link(s) restored" if report.get("restored") else ""
+    click.echo(f"✓ emitted {report['nodes']} node(s) under {report['root']}{extra}{moves}{restored}")
     if report.get("journal"):
         click.echo(f"  journal: {report['journal']}  (reverse with `skilltree unemit`)")
 
@@ -99,7 +100,7 @@ def unemit_cmd(root: Path) -> None:
     if not rep.get("ok"):
         click.echo(f"✗ {rep.get('error')}")
         raise SystemExit(1)
-    click.echo(f"✓ reversed: {rep['moved_back']} dir(s) moved back, {rep['removed']} synthesized node(s) removed")
+    click.echo(f"✓ reversed: {rep['moved_back']} dir(s) moved back, {rep['removed']} folder(s) the step made removed")
 
 
 _DEFAULT_RULES = Path.home() / ".claude" / "rules"
@@ -313,6 +314,44 @@ def adapt_cmd(agent: str, root: Path, target: Path | None, node: str | None) -> 
         click.echo(f"  - {name}")
     if rep.get("start_in"):
         click.echo(f"  start Codex in {rep['start_in']}")
+
+
+@main.command(name="position")
+@click.argument("root", required=False, type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.option("--node", default=None, help="the node whose map to write and show (name or coord; default the root)")
+@click.option("--all", "every", is_flag=True, help="write the map of every node")
+@click.option("--hook", is_flag=True, help="run as the position hook: read a PostToolUse event on stdin")
+def position_cmd(root: Path | None, node: str | None, every: bool, hook: bool) -> None:
+    """Write and show the positional map of a node: where it is, the path down to it, every top-level branch and
+    the siblings at each level. With --hook it is the hook the plugin installs: after the agent Reads a node's
+    SKILL.md, that node's map is rewritten and handed to the agent."""
+    from .position import hook as run_hook, write_map, write_maps
+    if hook:
+        raise SystemExit(run_hook())
+    if root is None:
+        click.echo("✗ ROOT is needed unless --hook is given")
+        raise SystemExit(1)
+    try:
+        if every:
+            made = write_maps(root)
+            click.echo(f"✓ wrote every node's map ({len(made)} new)")
+            return
+        md = write_map(root, node)
+    except ValueError as exc:
+        click.echo(f"✗ {exc}")
+        raise SystemExit(1)
+    click.echo(md.read_text(encoding="utf-8").split("---", 2)[-1].strip())
+
+
+@main.command(name="unproject")
+@click.argument("tree_root", type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.argument("target", type=click.Path(path_type=Path))
+def unproject_cmd(tree_root: Path, target: Path) -> None:
+    """Retire every placement of TREE_ROOT into TARGET: its links removed (never a real folder) and its ledger
+    entries dropped, so `cohere` no longer asks for it back."""
+    from .forest import unproject
+    removed = unproject(tree_root, target)
+    click.echo(f"✓ retired {len(removed)} link(s) from {target}")
 
 
 @main.command(name="detectors")

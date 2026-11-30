@@ -59,13 +59,14 @@ def load(tree_root: str | Path, node: str | None = None) -> tuple[SkillTree, Tre
 
 
 def layer(tree_root: str | Path, node: str | None, descend_line) -> list[tuple[str, str]]:
-    """The layer of a node, each skill as `(identity, SKILL.md text)`: the node's own skill first, then each child's.
+    """The layer of a node, each skill as `(identity, SKILL.md text)`: the node's own skill first, then each child's,
+    then the node's positional map.
 
     Every skill keeps its body, its index summary and its tables; Claude Code's Read-descend block is replaced by
     `descend_line(child)` for each child of the node the skill belongs to, the way this agent descends.
     """
     root = Path(tree_root)
-    _, here, path = load(root, node)
+    tree, here, path = load(root, node)
     out: list[tuple[str, str]] = []
     for member, member_path in [(here, path)] + [(c, path + [c.name]) for c in here.children]:
         md = node_skills_dir(_node_dir(root, member_path)) / skill_name(member) / "SKILL.md"
@@ -78,6 +79,10 @@ def layer(tree_root: str | Path, node: str | None, descend_line) -> list[tuple[s
             body += f"\n\n## Descend — the next layer ({len(member.children)})\n{lines}"
         version = int(fields["version"]) if fields.get("version", "").isdigit() else None
         out.append((skill_name(member), _front(skill_name(member), fields.get("description", ""), body, version)))
+    # the node's positional map travels with its layer, its paths absolute, since the agent reads it from elsewhere
+    from ..position import _path_to, map_identity, map_text
+    trail = _path_to(tree.root, here.coord or here.name)
+    out.append((map_identity(here), map_text(root, tree, trail, localize=True)))
     return out
 
 

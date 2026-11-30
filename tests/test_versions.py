@@ -56,7 +56,7 @@ def test_a_skill_placed_twice_has_two_versions_and_the_breadcrumb_leads_to_the_s
     assert rep["ok"], rep
     assert rep["version"] == 2
     skills = root / "debug" / ".claude" / "skills"
-    assert sorted(p.name for p in skills.iterdir()) == ["0.1-debug-v1", "0.1-debug-v2"]
+    assert sorted(p.name for p in skills.iterdir()) == ["0.1-debug-v1", "0.1-debug-v2", "0.1-debug-where-you-are"]
     v1 = (skills / "0.1-debug-v1" / "SKILL.md").read_text()
     v2 = (skills / "0.1-debug-v2" / "SKILL.md").read_text()
     assert "name: 0.1-debug-v1" in v1 and "version: 1" in v1 and "bisecting" in v1
@@ -79,7 +79,7 @@ def test_a_third_placement_is_version_three(tmp_path):
     rep = place(_skill(tmp_path / "b" / "debug", "debug", "three", "third"), into="root", tree_root=root)
     assert rep["version"] == 3
     names = sorted(p.name for p in (root / "debug" / ".claude" / "skills").iterdir())
-    assert names == ["0.1-debug-v1", "0.1-debug-v2", "0.1-debug-v3"]
+    assert names == ["0.1-debug-v1", "0.1-debug-v2", "0.1-debug-v3", "0.1-debug-where-you-are"]
     assert cohere(root) == []
 
 
@@ -164,7 +164,7 @@ def test_emit_gives_every_version_its_coordinate(tmp_path):
     rep = emit(root, root_forest=True, forest_name="flat")
     assert rep["ok"], rep
     names = sorted(p.name for p in (root / "alpha" / ".claude" / "skills").iterdir())
-    assert names == ["0.1-alpha-v1", "0.1-alpha-v2"]
+    assert names == ["0.1-alpha-v1", "0.1-alpha-v2", "0.1-alpha-where-you-are"]
     assert "name: 0.1-alpha-v2" in (root / "alpha" / ".claude" / "skills" / "0.1-alpha-v2" / "SKILL.md").read_text()
     assert cohere(root) == []
     unemit(root)

@@ -22,6 +22,7 @@ from; the numbered sections after them are the design itself, one section per fe
 - for the law of SkillTree's layer — what it stands on, and that it names nothing built on it → §10
 - for every version, each a design of its own → §11 · `design/the-versions.md`
 - for walking a tree under Codex or Gemini, which load skills otherwise than Claude Code → §12 · `design/adapters.md`
+- for the positional map — where the agent is, shown wherever it stands — and the position hook → §13 · `design/position.md`
 - for releasing a version → the dev flow `.claude/rules/22-seq-release-skilltree.md`
 - for where anything stands → the board, `.claude/rules/skilltree_dev_states.md`; for the history →
   `CHANGELOG.md`
@@ -92,14 +93,17 @@ The command line, `skilltree <command>`:
 | `fold <target> --into <node> --tree <root> [--kind K] [--what-for TEXT] [--name NAME] [--absolute]` | add a pointer row to a node's table; `--kind` names a kind a detector speaks for |
 | `adapt codex\|gemini <root> [<target>] [--node N]` | write the layer of a node — its skill and each child's, with their summaries — into the `.agents/skills/` folder Codex or Gemini reads, each skill saying how to descend under that agent |
 | `detectors` | list the detectors installed: each kind SkillTree has been taught beyond a skill |
-| `project <root> <target> [--policy progressive\|flat] [--link absolute\|relative] [--node N]` | surface a tree into a skills folder as links |
+| `project <root> <target> [--policy progressive\|flat] [--link absolute\|relative] [--node N]` | surface a tree into a skills folder as links, the place recorded so a link removed is reported and restored |
+| `unproject <root> <target>` | retire a place a tree was projected into: its links removed and its record dropped |
+| `position [<root>] [--node N] [--all] [--hook]` | write and show a node's positional map — where it is, the path down to it, every top-level branch and the siblings at each level; `--hook` is the hook the plugin installs, run after every Read |
 | `notify <root> [--rules-dir D] [--remedy TEXT]` · `watch <root> [--interval S] [--once] [--remedy TEXT]` | write the tree's health into one notice file, once or on a timer |
 | `demo` | build a small tree, walk it, check it, break it, and show the check catching the break |
 
 The library, `import skilltree`: `SkillTree`, `TreeNode`, `parse_identity`, `parse_version`, `version_identity`,
 `logical_name` and `newest` (the model), `materialize` and `validate` (write and
 check), `discover`, `cohere`, `emit`, `place`, `unemit` and `watch` (coherence), `project`, `link_tree` and `build_forest` (surfacing), `Detector`, `Problem`, `detectors`, `register`, `add_row` and `fold` (detectors and rows), `build_map`, `build_index` and `search` (navigation), and `adapters`,
-`adapter` and `ADAPTERS` (other coding agents).
+`adapter` and `ADAPTERS` (other coding agents), and `position`, `write_maps`, `register_section`, `placements`,
+`missing_placements`, `restore_placements` and `unproject` (the positional map and the places a tree is projected into).
 
 ## HOW IT WORKS
 
@@ -125,6 +129,11 @@ it is installed. Because the platform does nothing to keep such a structure inta
 `validate` refuses a tree a model could not walk, `cohere` names every way the disk has drifted from the manifest,
 `emit` repairs it in place, and a watch writes the verdict into one notice file that every session reads, so a broken
 tree announces itself.
+
+Wherever the model stands in a tree it is also shown, without asking, where it is: each node's folder holds a generated
+map skill — the node's address, the path down to it, every top-level branch and the siblings at each level — which
+loads with the node, and the plugin's hook hands it to the model the moment it Reads into a node. So a model deep in a
+tree never loses the shape of the whole.
 
 ## WHAT IT NEEDS
 
@@ -215,13 +224,17 @@ tree owed its root, never a valid shape.**
   two or more, or none — is a bare forest, and one holding a lone skill is a tree of one; either is said to be
   uncoordinated when its skills carry no coordinates. With one, it names each drift: a node missing, a node present
   under another coordinate, a branch whose breadcrumbs name children it does not have or lack ones it has, a stray
-  skill sitting in a node's own skills folder, and a node on disk the manifest does not hold. An empty list is
-  coherence.
+  skill sitting in a node's own skills folder, a node on disk the manifest does not hold, a positional map no node
+  holds (§13), and, for each place the tree was projected into, a link missing, a link left by an earlier shape, or a
+  link another tree holds (§4). An empty list is coherence. A node's positional map is never read as a node or a
+  stray.
 - **`emit`** makes the disk match the manifest again, in place and without destroying anything: it reassigns
   coordinates and rewrites each node's generated tail and frontmatter, keeping the hand-written body. Given a bare
   forest and asked to root it, it synthesizes a root and moves each skill folder whole — every file in it — into its
   node's folder; a skill that is a symlink is copied from what it points at and the link removed, so its new home is
-  writable. Every move, copy and creation is written to `.emit-journal.json`.
+  writable. It writes every node's positional map and removes every map no node holds (§13), and makes each place the
+  tree was projected into hold what the tree projects now (§4). Every move, copy and creation is written to `.emit-journal.json`, the maps it makes or rewrites
+  among them.
 - **`unemit`** replays that journal backwards: each folder moved back, its original `SKILL.md` restored, each link
   made again exactly as it was, the synthesized root and manifest removed, the emptied folders pruned. The round trip
   is byte for byte.
@@ -254,11 +267,19 @@ directly. A link is absolute, or relative so the pair can move together. Project
 localizes the tree's breadcrumbs. Re-running it replaces the same links; it never links a folder onto itself, and never
 links a node into its own folder. `link_tree` is the progressive projection under its older name. `build_forest`
 writes one forest root whose breadcrumbs lead to several trees' roots and links it to the top; `list_links` and
-`unlink` show and remove links, never a real folder.
+`unlink` show and remove links, never a real folder. **Every place is recorded:** each projection writes its place,
+policy, link form and node, and each link with what it points at, into the tree's ledger of placements,
+`.skilltree-placements.json` beside the manifest — this machine's places, never shipped, kept when the tree is
+rebuilt — and each place is measured against what the tree projects now. A link removed by hand, left dangling, or
+pointing elsewhere is a drift `cohere` reports and `emit` restores; a link an earlier shape of the tree left there is
+removed; a link another tree holds in the same place is reported and never overwritten. `unproject` retires a place on
+purpose, removing only this tree's links. **A tree with a place recorded is installed:** `emit` writes its breadcrumbs
+and maps absolute whatever form it is asked, so its form never turns on whether a link happened to be missing; to ship
+it portable again, `unproject` every place first. A forest root is no tree's projection, and no ledger records it.
 
 **Detectors — how SkillTree learns a kind of thing it does not know.** SkillTree knows one kind of thing, a skill
 folder, which is what its two papers describe. Every other kind — an agent's folder, a chapter, a volume — belongs to
-a layer built on SkillTree, and SkillTree never names one. So SkillTree has one extension point: a **detector**, a
+a layer built on SkillTree, and SkillTree never names one. So SkillTree's extension point for kinds is a **detector**, a
 plug-in a package registers under the Python entry-point group `skilltree.detectors`. A detector gives SkillTree
 four things for its kind: how to recognize one in a folder; what a row for it holds; the heading of its table; and
 the check a row must pass, each finding saying how serious it is, what is wrong, why, and what fixes it. SkillTree does the rest the same way for every kind: `discover` asks each registered
@@ -372,16 +393,18 @@ The files, line by line: `design/the-public-face.md`.
   own (§5), and gates nothing: a node
   is entered by a Read, and a system that decides which Reads to offer next makes a gated flow a sequence of Reads
   over a SkillTree, in that system.
-- **The measure of what belongs, and the one door upward.** SkillTree holds what its papers describe (`papers/`, §9)
-  and one extension point, the detector (§4). A layer built on SkillTree teaches it that layer's kinds by plugging a
-  detector in; SkillTree runs whatever detectors are installed and names none of them, so each layer above adds its
-  own without SkillTree, or any other layer, changing.
+- **The measure of what belongs, and the doors upward.** SkillTree holds what its papers describe (`papers/`, §9)
+  and two extension points: the detector (§4), by which a layer built on SkillTree teaches it that layer's kinds, and
+  the map section (§13), by which a layer adds its own section to every positional map. SkillTree runs whatever is
+  installed at either and names none of it, so each layer above adds its own without SkillTree, or any other layer,
+  changing.
 - **Not breaking what imports it.** A version changes names other programs call, so the release flow finds every
   program that imports `skilltree` by searching for it, and each one that calls a changed name changes in its own
   project as its own version (`.claude/rules/22-seq-release-skilltree.md`). That search is the release's, and its
   results are never written into this design.
 - **Where skills are kept.** Where an installation keeps every skill in one store and places it into projects, the
-  places are SkillTree projections, and SkillTree restores a projection that has gone missing (1.0.0).
+  places are SkillTree projections, recorded in the tree's ledger of placements, and SkillTree restores a projection
+  that has gone missing (§4).
 
 ## §11 The versions
 
@@ -399,7 +422,8 @@ agent's folder. The portable foundation is the `SKILL.md` format and the `.agent
 and the index summaries every branch carries, so routing by metadata works under every agent.
 
 - **The layer.** An adapter writes the layer of the node the agent stands at — that node's own skill and each child's,
-  flattened, each keeping its body, its index summary and its tables — into `<target>/.agents/skills/`. In each skill
+  flattened, each keeping its body, its index summary and its tables — and the node's positional map (§13), its paths
+  absolute, into `<target>/.agents/skills/`. In each skill
   it writes, the Read-tool descend block is replaced by one line per child saying how to descend under that agent.
   Before writing, it removes exactly the skills it wrote last, which a marker file in that folder names, and never
   another skill. The tree's own files — its manifest and every node's `.claude` — are only read; a layer written into a
@@ -413,3 +437,35 @@ and the index summaries every branch carries, so routing by metadata works under
   child and reload skills.
 
 The files, line by line: `design/adapters.md`.
+
+## §13 The positional map — where the agent is, shown wherever it stands
+
+A branch's skill says what lies below it; the positional map says what lies above and around. Wherever an agent stands
+in a tree it is shown, without asking, the map of where it is: the node's address and kind, the path from the root
+down to it, every top-level branch with its own marked, the siblings at each level of that path, and what lies below,
+each line naming its skill and a path relative to the node's folder. So the map shifts as the agent moves.
+
+- **Where it lives.** The map is a generated skill, `<coord>-<name>-where-you-are` (or `<coord>-where-you-are` where
+  that would pass a platform's limit of 64 characters on a skill name), in the node's own skills folder beside the
+  node's skill, so a Read into a node loads its map by the same injection that loads the node. A marker file in the
+  map's folder keeps `discover`, `cohere`, `emit` and `search` from ever reading it as a node. Past thirty top-level
+  branches a map names the others without their descriptions, so a wide tree does not cost the agent its whole index
+  on every step.
+- **A tree has exactly its nodes' maps.** `emit` and `place` write every node's map, since a node added or moved changes
+  what each shows, remove every map no node holds — one left by a node removed, moved or readdressed, or copied in —
+  and journal both with their step (§3); `cohere` reports such a map as `stale_map`. A map's paths take the tree's
+  form: relative in a tree that ships, absolute in a tree that is installed (§4), since an installed tree is read
+  through links.
+- **The position hook**, which the plugin installs, runs after every Read: when the file read is a node's `SKILL.md`,
+  it hands the agent that node's map at once as added context, headed by the node's folder so every path resolves
+  wherever the agent read it from, and rewrites the map on disk where the tree can be written — a tree it cannot
+  write still shows its map. Anything else, or any fault, passes silently, so the hook never blocks. `skilltree
+  position` writes and shows a map by hand. The adapters carry the node's map in the layer they write (§12), so an
+  agent under Codex or Gemini is shown where it is too.
+- **One plug-in point.** The map shows only the tree. A layer built on SkillTree — a navigation system with zones of
+  its own — adds its own section to every map by plugging a section into the entry-point group
+  `skilltree.map_sections` (or `register_section` in a running program): given the tree root, the node and its path, it
+  returns a heading and a body. SkillTree ships no section and names none (§10), the same law as the detectors (§4); a
+  section that fails is left out of the map and recorded.
+
+The file, line by line: `design/position.md`.

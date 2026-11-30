@@ -10,13 +10,14 @@ Details `DESIGN.md` §12 and the `adapt` row of ITS INTERFACE. The version that 
 One package, `skilltree.adapters`, and one module per agent inside it. The package holds what every agent shares:
 loading a tree and the node the agent stands at (`load`), building that node's layer with each child's descend line
 written by the agent's own function (`layer`), and putting a layer into an `.agents/skills/` folder while removing
-only what the last layer put there (`write_layer`). Each agent's module adds two things: `write`, which says where the
+only what the last layer put there (`write_layer`). A layer carries the node's positional map too (`position.md`),
+so an agent under Codex or Gemini is shown where it is as one under Claude Code is. Each agent's module adds two things: `write`, which says where the
 layer goes for that agent, and `descend`, which writes the child's layer the way that agent moves down. The tree is
 read through the manifest, `skilltree.json`, and its nodes' own `SKILL.md` files, and none of them is written; Codex's
 layer goes into a node's folder beside its `.claude`, which `discover`, `cohere` and `validate` never read. An agent with
 no module is refused by `adapter`, naming the ones there are.
 
-## `src/skilltree/adapters/__init__.py` — 111 lines
+## `src/skilltree/adapters/__init__.py` — 116 lines
 
 The shared half of every adapter; imported by `codex.py`, `gemini.py`, `cli.py`'s `adapt` and the package's
 `__init__.py`.
@@ -29,10 +30,10 @@ The shared half of every adapter; imported by `codex.py`, `gemini.py`, `cli.py`'
 | 25-31 | `_node_dir` | a node's folder in the tree from its path of names, the root's folder being the tree's | `layer`, `codex.write`, `codex._line` | — |
 | 32-45 | `_split` | a `SKILL.md`'s frontmatter fields, each read as YAML reads its scalar, and its body | `layer` | `_read_scalar` |
 | 46-59 | `load` | the tree from its manifest, coordinates assigned, and the node a name or coordinate selects (the root when none) with its path of names; refuses a folder with no manifest and a node the tree lacks | `layer`, `codex.write`, `codex._line`, `gemini.write` | `SkillTree.load`, `assign_coords`, `find_node` |
-| 60-82 | `layer` | the node's skill then each child's, each read from its node's skills folder; the Read-descend block removed and, for a node with children, one descend line per child written by the agent's function; the frontmatter written again with its version kept; refuses a node whose `SKILL.md` is missing | `codex.write`, `gemini.write` | `load`, `_node_dir`, `node_skills_dir`, `skill_name`, `_split`, `_front` |
-| 83-100 | `write_layer` | makes `<target>/.agents/skills`, removes every skill folder the marker names (never a link, never another skill), writes each skill of the layer and records their names in the marker; returns the folder and the names | `codex.write`, `gemini.write` | `json`, `shutil.rmtree` |
-| 101-109 | `adapter` | the adapter module for an agent by its name; refuses a name with none, listing the adapters | `cli.py`'s `adapt`, callers of the library | `codex`, `gemini` |
-| 110-111 | `ADAPTERS` | the names of the agents there are adapters for | callers of the library | — |
+| 60-87 | `layer` | the node's skill then each child's, each read from its node's skills folder; the Read-descend block removed and, for a node with children, one descend line per child written by the agent's function; the frontmatter written again with its version kept; then the node's positional map, its paths absolute since the agent reads it from another folder; refuses a node whose `SKILL.md` is missing | `codex.write`, `gemini.write` | `load`, `_node_dir`, `node_skills_dir`, `skill_name`, `_split`, `_front`, `position._path_to`, `position.map_identity`, `position.map_text` |
+| 88-105 | `write_layer` | makes `<target>/.agents/skills`, removes every skill folder the marker names (never a link, never another skill), writes each skill of the layer and records their names in the marker; returns the folder and the names | `codex.write`, `gemini.write` | `json`, `shutil.rmtree` |
+| 106-114 | `adapter` | the adapter module for an agent by its name; refuses a name with none, listing the adapters | `cli.py`'s `adapt`, callers of the library | `codex`, `gemini` |
+| 115-116 | `ADAPTERS` | the names of the agents there are adapters for | callers of the library | — |
 
 ## `src/skilltree/adapters/codex.py` — 37 lines
 

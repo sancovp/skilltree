@@ -26,10 +26,11 @@ flowchart TB
 
   subgraph OPS["OPERATIONS"]
     COH["cohere.py — discover · cohere · emit · unemit · relink · the notice · §3"]:::ops
-    FOREST["forest.py — project · link_tree · build_forest · §4"]:::ops
+    FOREST["forest.py — project · link_tree · build_forest · the ledger of placements · §4"]:::ops
     DET["detect.py · rows.py — the detectors plugged in, and the rows each adds to a node · §4"]:::ops
     NAV["mapper.py · search.py — map and search · §5"]:::ops
     ADAPT["adapters/ — a node's layer written for Codex and Gemini · §12"]:::ops
+    POS["position.py — the positional map, its sections, the position hook · §13"]:::ops
   end
 
   subgraph CORE["THE TREE"]
@@ -46,7 +47,7 @@ flowchart TB
   subgraph DEPS["OUTSIDE — their internals are not ours"]
     CLICK["click · SEAM: the command group"]:::dep
     FTS["SQLite FTS5 · SEAM: build_index / search"]:::dep
-    CC["Claude Code · SEAM: the Read tool loads a folder's layer"]:::dep
+    CC["Claude Code · SEAM: the Read tool loads a folder's layer · a PostToolUse hook after each Read"]:::dep
     AGENTS["Codex · Gemini · SEAM: each loads the skills of an .agents/skills folder"]:::dep
     UP["packages that plug a detector or a search tagger into SkillTree, the layer that holds exchanges, reports and a marketplace, and the programs that import it, found by the release flow's search · SEAM: the library's names, the command line, a Read of a node · §10"]:::dep
   end
@@ -60,6 +61,7 @@ flowchart TB
   API --> DET
   DET --> MODEL
   UP -.->|"registers its detectors"| DET
+  UP -.->|"registers its map sections"| POS
   COH -->|"the one frontmatter writer"| MAT
   FOREST --> MODEL
   FOREST --> COH
@@ -74,6 +76,14 @@ flowchart TB
   ADAPT --> MODEL
   ADAPT -->|"the one frontmatter writer"| MAT
   ADAPT -.->|"writes the layer each reads"| AGENTS
+  CLI --> POS
+  API --> POS
+  COH -->|"maps written with every step"| POS
+  COH -->|"the ledger read and restored"| FOREST
+  NAV -->|"the map marker"| POS
+  POS --> MODEL
+  POS -->|"the one frontmatter writer"| MAT
+  CC -.->|"runs the position hook"| POS
   UP --> API
 ```
 
@@ -82,3 +92,4 @@ flowchart TB
 | dev flow | the box it runs through |
 |---|---|
 | `22-seq-release-skilltree.md` — one version of the design, built, checked, handed off and published | every box: a version touches the code, the face and the build files together |
+| `22-seq-positional-map.md` — a change to the positional map, its hook, or the ledger of placements | `POS`, with `COH` and `FOREST` |

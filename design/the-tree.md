@@ -38,7 +38,7 @@ fail; warnings report an unknown kind, an undeclared breadcrumb and an undeclare
 `__init__.py` is the library's face: the version, read from the installed distribution or, in a checkout that is not
 installed, from `pyproject.toml`, and every public name re-exported from its module.
 
-## `src/skilltree/__init__.py` — 69 lines
+## `src/skilltree/__init__.py` — 74 lines
 
 The package's entry: every name a caller imports from `skilltree`, and its version. It imports from every module of
 the package and is imported by every caller of the library and by the tests.
@@ -47,9 +47,9 @@ the package and is imported by every caller of the library and by the tests.
 |---|---|---|---|---|
 | 1-7 | the module's docstring | says what a SkillTree is: skill dirs wired by Read-breadcrumbs, the validator as the system | — | — |
 | 8-19 | the version | `__version__` from the installed `agent-skilltree` distribution; when the package is not installed, the version `pyproject.toml` two folders up states, else `0+unknown` | callers of the library; `cli.py`'s `--version` reads the distribution itself | `importlib.metadata`, `tomllib` |
-| 20-49 | the re-exports | imports each public name from its module: materialize, model (the version names among them), forest, detect, rows, search, mapper, cohere (`place` among them), validate, and the `adapters` package with `adapter` and `ADAPTERS` | every `from skilltree import …` | every module of the package |
-| 50-55 | the rows module's earlier name | makes `skilltree.tome`, the name 0.3.0 gave the rows module, answer with `rows`, as an import and as an attribute | the programs that import the module by that name | `sys.modules` |
-| 56-69 | `__all__` | the list of public names, the library's interface | `from skilltree import *` | — |
+| 20-51 | the re-exports | imports each public name from its module: materialize, model (the version names among them), forest (the ledger of placements among them), the `position` module with `write_maps`, `register_section` and `unregister_section` (its own `write_map` reached as `position.write_map`, since `write_map` is the folder map's), detect, rows, search, mapper, cohere (`place` among them), validate, and the `adapters` package with `adapter` and `ADAPTERS` | every `from skilltree import …` | every module of the package |
+| 52-57 | the rows module's earlier name | makes `skilltree.tome`, the name 0.3.0 gave the rows module, answer with `rows`, as an import and as an attribute | the programs that import the module by that name | `sys.modules` |
+| 58-74 | `__all__` | the list of public names, the library's interface | `from skilltree import *` | — |
 
 ## `src/skilltree/model.py` — 316 lines
 
@@ -79,7 +79,7 @@ imports it.
 | 238-247 | `assign_coords` | gives every node its coordinate, root `base` (default `0`) | `materialize`, `cohere.cohere`, `cohere.emit`, `cohere.place`, `mapper.build_map` | — |
 | 248-316 | `SkillTree` | the tree and its manifest: `to_manifest` writes the plain kind's rows under `frameworks`, every other kind under `rows` (heading, columns, items) only when there are any, and a versioned node's `versions` and `newest`, so a manifest of plain rows and no versions is the manifest 0.3.0 wrote; `from_manifest` reads all of them; `save` stores each source path relative to the manifest; `load` resolves it back; `nodes`, `edges` | every module, callers of the library | `json`, `os.path`, `newest` |
 
-## `src/skilltree/materialize.py` — 133 lines
+## `src/skilltree/materialize.py` — 137 lines
 
 Writes a model to disk as nested folders with Read-breadcrumbs. Called by the `build` command and
 the tests; it calls the model's addressing and summary functions.
@@ -93,7 +93,7 @@ the tests; it calls the model's addressing and summary functions.
 | 44-59 | `_read_scalar` | the writer's inverse: a double-quoted value as its text through JSON, or as the text inside its quotes when it holds an escape only YAML has; a single-quoted value with its doubled quotes undone; any other value as it is | `cohere._front`, `search._read_skill` | `json.loads` |
 | 60-67 | `_front` | a `SKILL.md`'s text: its frontmatter — `name`, `description` and, for a versioned skill, `version` — every value through `_yaml_scalar`, then its body; the one frontmatter writer | `_write_node`, `cohere._rewrite_node_md`, `cohere._rewrite_version_md` | `_yaml_scalar` |
 | 68-118 | `_write_node` | one node: its body from its source skill or a stub; for a branch, the index summary and the descend block with one breadcrumb per child; the node's row tables, one per kind last; the coordinate before the description; `version: N` for a versioned node's newest; then each child, recursively | `materialize` | `skill_name`, `newest`, `compose_summary`, `crumb_path`, `rows_tables`, `_front` |
-| 119-133 | `materialize` | assigns coordinates when asked, replaces the folder, writes the root and, through it, every node, then saves the manifest beside the root | `cli build_cmd`, the tests | `assign_coords`, `_write_node`, `SkillTree.save` |
+| 119-137 | `materialize` | assigns coordinates when asked, replaces the folder — keeping the tree's ledger of placements, which records places outside the folder — writes the root and, through it, every node, then saves the manifest beside the root | `cli build_cmd`, the tests | `assign_coords`, `_write_node`, `SkillTree.save` |
 
 ## `src/skilltree/validate.py` — 162 lines
 

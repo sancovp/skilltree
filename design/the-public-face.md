@@ -4,7 +4,8 @@ REFERENCE DETAIL — READ when its topic is the active task; NOT deprecated, NOT
 
 Details `DESIGN.md` §1 and §9. The versions that change these files are in `the-versions.md`: 0.4.2 (the site's data
 and its version prose from the design), 0.6.0 (a stylesheet holding only the rules its pages use, the plugin skill's
-remedy for a release-kept skills folder), 0.8.0 (the plugin skill naming the adapters).
+remedy for a release-kept skills folder), 0.8.0 (the plugin skill naming the adapters), 1.0.0 (the plugin's
+position hook, `hooks/hooks.json`).
 
 ## The design of this group
 
@@ -16,7 +17,10 @@ PyPI; nothing in the published repository or on PyPI is edited by hand.
 description and its author. Its one skill, `skills/skilltree/SKILL.md`, is program text: its frontmatter says what it
 is and when it fires; its body says what SkillTree solves, how to install the package with no step for the person
 (`skilltree --help` or `pip install agent-skilltree`), every command, the law of descent (Read, never `cat`), the
-lowest-cost first run, and where the deeper material is.
+lowest-cost first run, and where the deeper material is. Its one hook, registered in `hooks/hooks.json` (the folder's
+`hooks/CLAUDE.md` says what it holds), is the position hook: after every Read it runs `skilltree position --hook`, which
+rewrites the positional map of a node just entered and shows it to the agent (`DESIGN.md` §13); where the `skilltree`
+command is not installed it does nothing and never fails.
 
 **The papers**, kept as program text by the owner's ruling and fixed as written: `papers/flat-vs-tree.md` argues that a
 skill library's relations are already there and a flat folder throws them away, that the cost of the flat loading

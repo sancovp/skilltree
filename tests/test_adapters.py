@@ -42,8 +42,8 @@ def _tree(tmp: Path) -> Path:
     return materialize(tree, tmp / "tree", coords=True)
 
 
-ROOT_LAYER = {"0-root", "0.1-debug", "0.2-explain"}
-DEBUG_LAYER = {"0.1-debug", "0.1.1-bisect", "0.1.2-trace"}
+ROOT_LAYER = {"0-root", "0.1-debug", "0.2-explain", "0-root-where-you-are"}
+DEBUG_LAYER = {"0.1-debug", "0.1.1-bisect", "0.1.2-trace", "0.1-debug-where-you-are"}
 
 
 def test_codex_reads_exactly_the_root_layer_and_descends_by_restarting_at_the_child(tmp_path):

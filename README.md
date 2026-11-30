@@ -75,14 +75,17 @@ The command line, `skilltree <command>`:
 | `fold <target> --into <node> --tree <root> [--kind K] [--what-for TEXT] [--name NAME] [--absolute]` | add a pointer row to a node's table; `--kind` names a kind a detector speaks for |
 | `adapt codex\|gemini <root> [<target>] [--node N]` | write the layer of a node — its skill and each child's, with their summaries — into the `.agents/skills/` folder Codex or Gemini reads, each skill saying how to descend under that agent |
 | `detectors` | list the detectors installed: each kind SkillTree has been taught beyond a skill |
-| `project <root> <target> [--policy progressive\|flat] [--link absolute\|relative] [--node N]` | surface a tree into a skills folder as links |
+| `project <root> <target> [--policy progressive\|flat] [--link absolute\|relative] [--node N]` | surface a tree into a skills folder as links, the place recorded so a link removed is reported and restored |
+| `unproject <root> <target>` | retire a place a tree was projected into: its links removed and its record dropped |
+| `position [<root>] [--node N] [--all] [--hook]` | write and show a node's positional map — where it is, the path down to it, every top-level branch and the siblings at each level; `--hook` is the hook the plugin installs, run after every Read |
 | `notify <root> [--rules-dir D] [--remedy TEXT]` · `watch <root> [--interval S] [--once] [--remedy TEXT]` | write the tree's health into one notice file, once or on a timer |
 | `demo` | build a small tree, walk it, check it, break it, and show the check catching the break |
 
 The library, `import skilltree`: `SkillTree`, `TreeNode`, `parse_identity`, `parse_version`, `version_identity`,
 `logical_name` and `newest` (the model), `materialize` and `validate` (write and
 check), `discover`, `cohere`, `emit`, `place`, `unemit` and `watch` (coherence), `project`, `link_tree` and `build_forest` (surfacing), `Detector`, `Problem`, `detectors`, `register`, `add_row` and `fold` (detectors and rows), `build_map`, `build_index` and `search` (navigation), and `adapters`,
-`adapter` and `ADAPTERS` (other coding agents).
+`adapter` and `ADAPTERS` (other coding agents), and `position`, `write_maps`, `register_section`, `placements`,
+`missing_placements`, `restore_placements` and `unproject` (the positional map and the places a tree is projected into).
 
 </details>
 
@@ -111,6 +114,11 @@ it is installed. Because the platform does nothing to keep such a structure inta
 `emit` repairs it in place, and a watch writes the verdict into one notice file that every session reads, so a broken
 tree announces itself.
 
+Wherever the model stands in a tree it is also shown, without asking, where it is: each node's folder holds a generated
+map skill — the node's address, the path down to it, every top-level branch and the siblings at each level — which
+loads with the node, and the plugin's hook hands it to the model the moment it Reads into a node. So a model deep in a
+tree never loses the shape of the whole.
+
 ## What it needs
 
 Python 3.11 or later and the `click` package, which pip installs with it. Search uses SQLite's FTS5, which ships with
@@ -131,7 +139,7 @@ which load skills from an `.agents/skills/` folder instead, walk the same tree t
 | **0.5.0** | detectors: a package plugs in what SkillTree should detect in a folder beyond a skill, and what a node holds for it; SkillTree itself knows only skills and names nothing built on it, and the exchange, the reports queue and the marketplace modules are gone. | reached |
 | **0.6.0** | the checks made true: every gate exiting non-zero on a fault, one rule of addressing, and a notice whose remedy fits the installation. | reached |
 | **0.7.0** | versioned skills: a skill placed again keeps its history, and descent and search go to its newest version. | reached |
-| **0.8.0** | adapters for other coding agents: the same tree walked under Codex and under Gemini, each by its own emulation of descent. | next |
+| **0.8.0** | adapters for other coding agents: the same tree walked under Codex and under Gemini, each by its own emulation of descent. | reached |
 | **1.0.0** | the positional map: wherever the agent stands, it is shown the branches above it and around it, and skills placed by the graph that owns them are restored when missing. | next |
 
 ## Links

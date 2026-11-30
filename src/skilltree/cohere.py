@@ -27,6 +27,7 @@ from pathlib import Path
 
 from .materialize import _front as _front_text, _read_scalar   # the one frontmatter writer, and its reader
 from .detect import detect_found, heading_of
+from .position import MAP_MARK, installed, is_map_dir, map_identity, stale_maps, write_map
 from .model import (PLAIN_HEADING, PORTABLE_NOTE, SkillTree, TreeNode, assign_coords, compose_summary,
                     base_identity, crumb_path, find_node, is_row_name, kind_headings, logical_name, newest, node_skills_dir,
                     parse_full, parse_identity, parse_version, rows_tables, set_kind_meta, skill_name,
@@ -63,10 +64,11 @@ def _front(skill_md: Path) -> dict:
 
 
 def _skill_dirs_in(node_dir: Path) -> list[Path]:
+    """The skill folders in a node's skills folder, its positional map excepted (it is the node's, not a node)."""
     cs = _skills_dir(node_dir)
     if not cs.exists():
         return []
-    return sorted(d for d in cs.iterdir() if d.is_dir() and (d / "SKILL.md").exists())
+    return sorted(d for d in cs.iterdir() if d.is_dir() and (d / "SKILL.md").exists() and not is_map_dir(d))
 
 
 def _is_tree_child(d: Path, *, detect: bool = False) -> bool:
@@ -180,7 +182,7 @@ def discover(root: str | Path, *, forest_name: str | None = None) -> SkillTree:
 # ── cohere: reality vs the engineered shape → drift findings ─────────────────
 @dataclass
 class Finding:
-    kind: str           # bare_forest | uncoordinated | coord_drift | stale_breadcrumb | stale_version | stray_skill | missing_node | extra_node
+    kind: str           # bare_forest | uncoordinated | coord_drift | stale_breadcrumb | stale_version | stray_skill | missing_node | extra_node | missing_placement
     coord: str | None
     name: str
     detail: str
@@ -215,6 +217,9 @@ def cohere(root: str | Path) -> list[Finding]:
         if any(c.coord is None for c in live.nodes()):
             findings.append(Finding("uncoordinated", None, live.root.name,
                 "nodes have no coordinates (never materialized with coords)"))
+        for m in stale_maps(root):
+            findings.append(Finding("stale_map", None, m.name,
+                f"a positional map with no tree to belong to ({m}) — `emit` removes it"))
         return findings
 
     canon = SkillTree.load(manifest)
@@ -284,6 +289,24 @@ def cohere(root: str | Path) -> list[Finding]:
             walk(c, path + [c.name])
 
     walk(canon.root, [canon.root.name])
+    for m in stale_maps(root, canon):
+        findings.append(Finding("stale_map", None, m.name,
+            f"a positional map no node of the tree holds, left by a node removed, moved or readdressed ({m}) — "
+            "`emit` removes it"))
+    from .forest import missing_placements
+    for gone in missing_placements(root):
+        for name in gone["missing"]:
+            findings.append(Finding("missing_placement", None, name,
+                f"placed into {gone['target']} by `project` ({gone['policy']}), absent, dangling or pointing "
+                "elsewhere — `emit` restores it"))
+        for name in gone["stale"]:
+            findings.append(Finding("stale_placement", None, name,
+                f"linked into {gone['target']} by an earlier shape of the tree, which no longer projects it — "
+                "`emit` removes it and makes what the tree projects now"))
+        for name in gone["taken"]:
+            findings.append(Finding("placement_conflict", None, name,
+                f"its place in {gone['target']} holds another tree's link — left as it is; `unproject` one of the "
+                "two trees from that place"))
     return findings
 
 
@@ -379,6 +402,13 @@ def relink(root: str | Path, *, localize: bool = False) -> dict:
             walk(c, node_dir / c.name)
 
     walk(tree.root, root)
+
+    def maps(node: TreeNode, node_dir: Path) -> None:   # a map the tree has takes the breadcrumbs' form; none is made
+        if (_skills_dir(node_dir) / map_identity(node) / "SKILL.md").is_file():
+            write_map(root, node.coord or node.name, tree=tree, localize=localize)
+        for c in node.children:
+            maps(c, node_dir / c.name)
+    maps(tree.root, root)
     return {"ok": True, "nodes": n, "localized": localize}
 
 
@@ -400,6 +430,7 @@ def emit(root: str | Path, *, root_forest: bool = False,
     which writes them absolute for the place the tree is installed — the install-time step."""
     root = Path(root)
     manifest = root / "skilltree.json"
+    localize = localize or installed(root)     # a tree with places recorded is installed, and stays localized
     synthesized = False
     prior_manifest: str | None = None
     if manifest.exists():
@@ -461,6 +492,9 @@ def emit(root: str | Path, *, root_forest: bool = False,
 
     walk(tree.root, root)
     tree.save(manifest)
+    _refresh_maps(root, tree, journal if (synthesized or journal) else None, localize)
+    from .forest import restore_placements
+    restored = restore_placements(root)
     wrote_journal = False
     if synthesized:
         journal.append({"op": "manifest", "path": str(manifest)})
@@ -474,7 +508,32 @@ def emit(root: str | Path, *, root_forest: bool = False,
     return {"ok": True, "nodes": n, "synthesized_root": synthesized,
             "root": skill_name(tree.root),
             "moves": sum(1 for e in journal if e["op"] in ("move", "desymlink")),
+            "restored": len(restored), "localized": localize,
             "journal": str(root / JOURNAL) if wrote_journal else None}
+
+
+def _refresh_maps(root: Path, tree: SkillTree, journal: list[dict] | None, localize: bool = False) -> None:
+    """Write every node's positional map, in the tree's form, and remove every map no node of the tree holds. When the
+    step is journaled, a map made new is a `create`, a map rewritten keeps its former text as a `restore_file`, and a
+    map removed keeps its files as `restore_file`s, so `unemit` returns every map as it was."""
+    for stale in stale_maps(root, tree):
+        if journal is not None:
+            for f in (stale / MAP_MARK, stale / "SKILL.md"):
+                if f.is_file():
+                    journal.append({"op": "restore_file", "path": str(f), "content": f.read_text(encoding="utf-8")})
+        shutil.rmtree(stale)
+    def walk(node: TreeNode, node_dir: Path) -> None:
+        folder = _skills_dir(node_dir) / map_identity(node)
+        md = folder / "SKILL.md"
+        if journal is not None:
+            if md.is_file():
+                journal.append({"op": "restore_file", "path": str(md), "content": md.read_text(encoding="utf-8")})
+            elif not folder.exists():
+                journal.append({"op": "create", "path": str(folder)})
+        write_map(root, node.coord or node.name, tree=tree, localize=localize)
+        for c in node.children:
+            walk(c, node_dir / c.name)
+    walk(tree.root, root)
 
 
 def _relocate(src: Path, dst: Path, journal: list[dict]) -> None:
@@ -576,6 +635,7 @@ def place(skill_dir: str | Path, *, into: str, tree_root: str | Path, name: str 
     _rewrite_node_md(target / "SKILL.md", child, child_dir, localize)
     _rewrite_node_md(parent_md, parent, parent_dir, localize)
     tree.save(manifest)
+    _refresh_maps(root, tree, journal)            # a new node changes the branches and siblings every map shows
     journal.append({"op": "restore_manifest", "path": str(manifest), "content": prior_manifest})
     _write_journal(root, journal)
     return {"ok": True, "node": skill_name(child), "parent": skill_name(parent), "version": version,
@@ -636,6 +696,7 @@ def unemit(root: str | Path) -> dict:
         elif op == "restore_manifest":
             Path(entry["path"]).write_text(entry["content"], encoding="utf-8")
         elif op == "restore_file":
+            Path(entry["path"]).parent.mkdir(parents=True, exist_ok=True)   # a removed map's folder comes back too
             Path(entry["path"]).write_text(entry["content"], encoding="utf-8")
     jpath.unlink()
     below = _stacked(root)
@@ -653,7 +714,8 @@ def unemit(root: str | Path) -> dict:
 _SEVERITY = {
     "bare_forest": "ERROR", "missing_node": "ERROR", "coord_drift": "ERROR",
     "stale_breadcrumb": "WARN", "stale_version": "WARN", "stray_skill": "WARN", "uncoordinated": "WARN",
-    "extra_node": "WARN",
+    "extra_node": "WARN", "missing_placement": "ERROR", "placement_conflict": "ERROR",
+    "stale_placement": "WARN", "stale_map": "WARN",
 }
 _BADGE = {"ERROR": "🔴", "WARN": "🟡"}
 NOTIFY_RULE = "00-system-notifications.md"      # sorts first → seen first in the rule block
