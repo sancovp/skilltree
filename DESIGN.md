@@ -98,7 +98,7 @@ The command line, `skilltree <command>`:
 | `notify <root> [--rules-dir D] [--remedy TEXT]` · `watch <root> [--interval S] [--once] [--remedy TEXT]` | write the tree's health into one notice file, once or on a timer |
 | `demo` | build a small tree, walk it, check it, break it, and show the check catching the break |
 
-The library, `import skilltree`: `SkillTree`, `TreeNode`, `parse_identity`, `parse_version`, `version_identity`,
+The library, `import skilltree`: `Skill` (one skill folder, read and written whole), `SkillTree`, `TreeNode`, `parse_identity`, `parse_version`, `version_identity`,
 `logical_name` and `newest` (the model), `materialize` and `validate` (write and
 check), `discover`, `cohere`, `emit`, `place`, `unemit` and `watch` (coherence), `project`, `link_tree` and `build_forest` (surfacing), `Detector`, `Problem`, `detectors`, `register`, `add_row` and `fold` (detectors and rows), `build_map`, `build_index` and `search` (navigation), and `adapters`,
 `adapter` and `ADAPTERS` (other coding agents), and `position`, `write_maps`, `register_section`, `placements`,
@@ -154,6 +154,7 @@ which load skills from an `.agents/skills/` folder instead, walk the same tree t
 - **0.7.0** — versioned skills: a skill placed again keeps its history, and descent and search go to its newest version.
 - **0.8.0** — adapters for other coding agents: the same tree walked under Codex and under Gemini, each by its own emulation of descent.
 - **1.0.0** — the positional map: wherever the agent stands, it is shown the branches above it and around it, and skills placed by the graph that owns them are restored when missing.
+- **1.1.0** — the skill as a type: one model of a skill folder, read and written whole, every field kept, so a program that handles skills builds on it instead of parsing `SKILL.md` its own way.
 
 ## §1 What SkillTree ends as, and how it installs
 
@@ -176,6 +177,16 @@ the publisher, never edited by hand. A version is released by the dev flow `.cla
 **The model.** A tree is `SkillTree(root)`; every node is a `TreeNode` with a name (its folder's name), a kind (`ac`
 an attention chain, `cor` a chain of reasoning, `sc` a skill chain, `skill` a plain skill), an optional source skill
 whose body it carries, an optional description, a coordinate, its children, and, for a node that holds rows, its rows (§4).
+**The skill.** The one kind of thing SkillTree knows is a skill folder, and it holds it as a type, `Skill`: the
+folder, its `name`, its `description`, its `version` when it is versioned, every other frontmatter field kept as it
+was written and in its order — the optional fields Claude Code reads and any a layer above adds — and its body.
+`Skill.read(folder)` is the one reader and `Skill.text()` the one writer, the inverse of each other: a value written
+as a quoted scalar reads back as its text, and a field SkillTree does not interpret is carried line for line, so a
+skill read and written again is byte for byte what it was, with no YAML library beneath it. Every module that reads
+or writes a `SKILL.md` — writing a node, coherence, the gate, the rows, search, map, the adapters and the positional
+map — does it through `Skill`, and a program built on SkillTree that handles skills takes its fields from it and adds
+its own by building on it, never by a parser of its own. A skill loads when its `name` and `description` are present;
+`Skill.problems()` says when they are not, and the gate asks it.
 **Coordinates** are assigned in one pass, `assign_coords`: the root is `0`, child *i* of a node at `c` is `c.i`. With
 coordinates on, a node's skill identity — its skill folder's name and its frontmatter `name` — is `<coord>-<name>`,
 so the flat list of skills a platform shows is sorted into tree order and every node is reachable by its address;

@@ -81,7 +81,7 @@ The command line, `skilltree <command>`:
 | `notify <root> [--rules-dir D] [--remedy TEXT]` · `watch <root> [--interval S] [--once] [--remedy TEXT]` | write the tree's health into one notice file, once or on a timer |
 | `demo` | build a small tree, walk it, check it, break it, and show the check catching the break |
 
-The library, `import skilltree`: `SkillTree`, `TreeNode`, `parse_identity`, `parse_version`, `version_identity`,
+The library, `import skilltree`: `Skill` (one skill folder, read and written whole), `SkillTree`, `TreeNode`, `parse_identity`, `parse_version`, `version_identity`,
 `logical_name` and `newest` (the model), `materialize` and `validate` (write and
 check), `discover`, `cohere`, `emit`, `place`, `unemit` and `watch` (coherence), `project`, `link_tree` and `build_forest` (surfacing), `Detector`, `Problem`, `detectors`, `register`, `add_row` and `fold` (detectors and rows), `build_map`, `build_index` and `search` (navigation), and `adapters`,
 `adapter` and `ADAPTERS` (other coding agents), and `position`, `write_maps`, `register_section`, `placements`,
@@ -141,6 +141,7 @@ which load skills from an `.agents/skills/` folder instead, walk the same tree t
 | **0.7.0** | versioned skills: a skill placed again keeps its history, and descent and search go to its newest version. | reached |
 | **0.8.0** | adapters for other coding agents: the same tree walked under Codex and under Gemini, each by its own emulation of descent. | reached |
 | **1.0.0** | the positional map: wherever the agent stands, it is shown the branches above it and around it, and skills placed by the graph that owns them are restored when missing. | reached |
+| **1.1.0** | the skill as a type: one model of a skill folder, read and written whole, every field kept, so a program that handles skills builds on it instead of parsing `SKILL.md` its own way. | next |
 
 ## Links
 

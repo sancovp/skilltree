@@ -197,3 +197,27 @@ their tests and pages. The map shows only the tree; a layer built above SkillTre
 its own — adds its own section to every map through one plug-in point, an entry-point group as the detectors have, so
 SkillTree names no zone and nothing above it. **Proof:** an agent moved through a tree is shown, at each step, the
 branches above and around it; a placement removed by hand is reported and restored.
+
+## 1.1.0 — the skill as a type
+
+**At its end:** SkillTree holds its one kind of thing as a type. `Skill` is one skill folder read and written whole:
+its folder, `name`, `description`, `version` when versioned, every other frontmatter field kept as written and in its
+order — the optional fields Claude Code reads (`allowed-tools`, `model`, `context`, `agent`, `hooks`, `user-invocable`,
+`disable-model-invocation`, `argument-hint`) and any field a layer above adds — and its body. `Skill.read(folder)` is
+the one reader, `Skill.text()` and `Skill.write(folder)` the one writer, each the inverse of the other: a value written
+as a quoted scalar reads back as its text, a field SkillTree does not interpret is carried line for line, so read then
+written a skill is byte for byte what it was, and the package still depends on `click` alone. `Skill.problems()` names
+what keeps a skill from loading (no `name`, no `description`). Every reader and writer of a `SKILL.md` inside SkillTree
+goes through it: the frontmatter writer and `_write_node`'s body strip in `materialize.py`, `_front` and the rewrites in
+`cohere.py`, `_has_frontmatter` in `validate.py`, `rows.py`, `_read_skill` in `search.py`, `read_description` in
+`mapper.py` for a `SKILL.md`, `adapters/__init__.py` and `position.py`. A tree written by 1.0.0 is read the same and,
+emitted again, changes not one byte.
+
+**What changes:** a new module `skill.py` (the type, its reader and writer); `__init__.py` exporting `Skill`; the
+modules above, each reading and writing through it and losing its own parsing; the plugin skill's library line; a test
+module for the type; every group page covering a changed file, and §2. The library gains one name and loses none, and
+no command and no format on disk changes. **Proof:** every `SKILL.md` of a corpus of skills SkillTree did not write
+(this machine's skills folder and two other projects' shipped skills, copied) read and written again equals itself
+byte for byte, every field kept; a 1.0.0 tree emitted by 1.1.0 is unchanged byte for byte; `search` over the corpus
+returns the same hits in the same order before and after; each replaced reader's behaviour pinned by a test that passes
+on 1.0.0's code and on 1.1.0's; the gate refusing a skill with no `name` or no `description` through `Skill.problems()`.

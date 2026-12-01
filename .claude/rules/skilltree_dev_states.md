@@ -22,6 +22,7 @@ Phases: DESIGNED · BUILT · RELEASED (`22-seq-release-skilltree.md`). The READM
 | 0.7.0 | versioned skills — 0.7.0 | ● | ● | ● |
 | 0.8.0 | adapters for other coding agents — 0.8.0 | ● | ● | ● |
 | 1.0.0 | the positional map — 1.0.0 | ● | ● | ● |
+| 1.1.0 | the skill as a type — 1.1.0 | ● | | |
 
 ## THE GAPS
 
