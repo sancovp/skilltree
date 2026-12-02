@@ -18,6 +18,7 @@ except PackageNotFoundError:
     __version__ = (_toml.loads(_pyproject.read_text())["project"]["version"]
                    if _pyproject.is_file() else "0+unknown")
 
+from .skill import Skill
 from .materialize import materialize
 from .model import (
     PLAIN,
@@ -57,7 +58,7 @@ _sys.modules[__name__ + ".tome"] = _rows
 globals()["tome"] = _rows
 
 __all__ = [
-    "SkillTree", "TreeNode", "materialize", "validate", "is_valid", "Violation",
+    "Skill", "SkillTree", "TreeNode", "materialize", "validate", "is_valid", "Violation",
     "link_tree", "build_forest", "list_links", "unlink", "project",
     "placements", "missing_placements", "restore_placements", "unproject",
     "position", "write_maps", "register_section", "unregister_section",

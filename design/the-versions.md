@@ -219,5 +219,7 @@ module for the type; every group page covering a changed file, and §2. The libr
 no command and no format on disk changes. **Proof:** every `SKILL.md` of a corpus of skills SkillTree did not write
 (this machine's skills folder and two other projects' shipped skills, copied) read and written again equals itself
 byte for byte, every field kept; a 1.0.0 tree emitted by 1.1.0 is unchanged byte for byte; `search` over the corpus
-returns the same hits in the same order before and after; each replaced reader's behaviour pinned by a test that passes
-on 1.0.0's code and on 1.1.0's; the gate refusing a skill with no `name` or no `description` through `Skill.problems()`.
+is unchanged for every skill whose description 1.0.0 read correctly, and every skill whose description 1.0.0 cut off
+— indexing its first line, or a bare `|` — is listed in the proof with its old and its new indexed text; each replaced
+reader's behaviour pinned by a test that passes on 1.0.0's code and on 1.1.0's; the gate refusing a skill with no `name`
+or no `description` through `Skill.problems()`.

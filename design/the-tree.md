@@ -4,7 +4,7 @@ REFERENCE DETAIL — READ when its topic is the active task; NOT deprecated, NOT
 
 Details `DESIGN.md` §2 and the library's names in ITS INTERFACE. The versions that change these files are in
 `the-versions.md` (0.4.2 for the one frontmatter writer, 0.5.0 for a node's rows held per detector's kind, 0.6.0 for the identity
-parser in the model, 0.7.0 for versioned nodes).
+parser in the model, 0.7.0 for versioned nodes, 1.1.0 for the skill as a type).
 
 ## The design of this group
 
@@ -24,21 +24,34 @@ versioned identity back.
 `.claude/skills/<identity>/`, each child's folder beside the parent's `.claude`, each branch's skill ending with its
 generated tail — the index summary, the descend block and, for a node that holds rows, its table — and the manifest beside the
 root. It replaces the folder it is given (`overwrite`), which is why repairing a tree in place is `emit`'s, never
-`materialize`'s. Every frontmatter value goes through one quoting function, `_yaml_scalar`, so a description that
-opens with a coordinate's `[` or holds `: ` is a quoted YAML scalar. `_front` is the one writer of a node's
-frontmatter: coherence's rewrite (and through it `add_row`) calls it. `_read_scalar` is its
-inverse for every reader of frontmatter: a quoted value comes back as its text, and a value whose escapes only YAML
-reads — another author's — comes back as the text inside its quotes, never as an error.
+`materialize`'s. Each node's skill is written through the skill type: read whole from its source when it has one, so
+every field the source carries is kept, then given the node's identity, its coordinate-prefixed description, its
+version and its body. `_front` stays as the name a program built on SkillTree imports for a new skill's text, and is
+`Skill.new(...).text()`.
+
+`skill.py` holds the one kind of thing SkillTree knows as a type, `Skill`: a skill folder's `SKILL.md`, its
+frontmatter kept field by field as written — each field's key and lines, a comment and a list or mapping carried line
+for line — and its body as it stands. `Skill.parse` and `Skill.read` are the one reader, `Skill.text` and
+`Skill.write` the one writer, each the inverse of the other, so a skill read and written again is byte for byte what it
+was. A field's value is read as YAML reads a scalar, with no YAML library: plain, single- or double-quoted, a block
+scalar (`|` keeps its lines, `>` folds them), or a plain scalar folded over several lines. Setting a field to the value
+it holds changes nothing; setting another value writes that one field again through `_yaml_scalar`, which quotes a
+value bare YAML would misread — one opening with a coordinate's `[`, one holding `: ` — and `_read_scalar` reads a
+double-quoted value back as YAML does, its escapes decoded and, over several lines, folded. `name`,
+`description` and `version` — SkillTree's version of a versioned skill, the field when it holds an integer, never an
+author's own release number — may be read and set; `content` is the body without its surrounding blank lines, set in
+SkillTree's layout; `problems()` names what keeps a skill from loading, which the gate asks. Every module of the package
+that reads or writes a `SKILL.md` does it through this type.
 
 `validate.py` is the gate on what `materialize` wrote and anything since: it walks the manifest and, at each node, checks
-that the skill exists, loads (has `name` and `description`), names a resolvable Read breadcrumb for each child and no
+that the skill exists, loads (`Skill.problems()` names nothing: its frontmatter has `name` and `description`), names a resolvable Read breadcrumb for each child and no
 dead one, has no two children of one name, and that the table of a node that holds rows holds every row and every row resolves. Errors
 fail; warnings report an unknown kind, an undeclared breadcrumb and an undeclared table row.
 
 `__init__.py` is the library's face: the version, read from the installed distribution or, in a checkout that is not
 installed, from `pyproject.toml`, and every public name re-exported from its module.
 
-## `src/skilltree/__init__.py` — 74 lines
+## `src/skilltree/__init__.py` — 75 lines
 
 The package's entry: every name a caller imports from `skilltree`, and its version. It imports from every module of
 the package and is imported by every caller of the library and by the tests.
@@ -47,9 +60,38 @@ the package and is imported by every caller of the library and by the tests.
 |---|---|---|---|---|
 | 1-7 | the module's docstring | says what a SkillTree is: skill dirs wired by Read-breadcrumbs, the validator as the system | — | — |
 | 8-19 | the version | `__version__` from the installed `agent-skilltree` distribution; when the package is not installed, the version `pyproject.toml` two folders up states, else `0+unknown` | callers of the library; `cli.py`'s `--version` reads the distribution itself | `importlib.metadata`, `tomllib` |
-| 20-51 | the re-exports | imports each public name from its module: materialize, model (the version names among them), forest (the ledger of placements among them), the `position` module with `write_maps`, `register_section` and `unregister_section` (its own `write_map` reached as `position.write_map`, since `write_map` is the folder map's), detect, rows, search, mapper, cohere (`place` among them), validate, and the `adapters` package with `adapter` and `ADAPTERS` | every `from skilltree import …` | every module of the package |
-| 52-57 | the rows module's earlier name | makes `skilltree.tome`, the name 0.3.0 gave the rows module, answer with `rows`, as an import and as an attribute | the programs that import the module by that name | `sys.modules` |
-| 58-74 | `__all__` | the list of public names, the library's interface | `from skilltree import *` | — |
+| 20-52 | the re-exports | imports each public name from its module: the skill type `Skill`, materialize, model (the version names among them), forest (the ledger of placements among them), the `position` module with `write_maps`, `register_section` and `unregister_section` (its own `write_map` reached as `position.write_map`, since `write_map` is the folder map's), detect, rows, search, mapper, cohere (`place` among them), validate, and the `adapters` package with `adapter` and `ADAPTERS` | every `from skilltree import …` | every module of the package |
+| 53-58 | the rows module's earlier name | makes `skilltree.tome`, the name 0.3.0 gave the rows module, answer with `rows`, as an import and as an attribute | the programs that import the module by that name | `sys.modules` |
+| 59-75 | `__all__` | the list of public names, the library's interface, `Skill` first | `from skilltree import *` | — |
+
+## `src/skilltree/skill.py` — 334 lines
+
+The skill as a type: one skill folder's `SKILL.md`, read and written whole. It imports only the standard library
+(`json`, `re`, `pathlib`); `materialize`, `cohere`, `validate`, `rows`, `search`, `mapper`, `adapters`, `position`,
+`forest` and `cli` read and write every `SKILL.md` through it, and `__init__` exports it.
+
+| lines | what it is | what it does | called by | calls |
+|---|---|---|---|---|
+| 1-11 | the module's docstring | the type: read whole, written whole, every field kept in its order, the body as it stands, no YAML library | — | — |
+| 12-23 | imports, `SKILL_FILE` and the three patterns | the file's name; a field's opening line (a key at the first column, a colon, the rest); a block scalar's indicator with its chomping; an integer | the functions below | — |
+| 24-31 | `_yaml_scalar` | a value as it is written: quoted as a JSON string, which is a YAML double-quoted scalar, when bare YAML would misread it — one opening with `[`, `{`, `&`, `*`, `!`, a bar, `>`, `%`, `@`, a backtick or a quote, one holding `: `, one opening with `- `, one with surrounding whitespace or a newline | `Skill.set`; `materialize` re-exports it | `json.dumps` |
+| 32-37 | `_ESCAPES` and `_HEX` | every escape a YAML double-quoted scalar has, and the widths of its hexadecimal escapes | `_unescape` | — |
+| 38-65 | `_unescape` | a double-quoted scalar's text with YAML's escapes decoded — JSON's and the ones only YAML has (`\ `, `\x`, `\U`, `\e`, `\N`, `\_`); a backslash before anything else kept as written; a surrogate pair made one character | `_read_scalar`, `_Field.value` | — |
+| 66-77 | `_read_scalar` | a one-line value read back as its text: a double-quoted one with its escapes decoded; a single-quoted one with its doubled quotes undone; anything else as it stands | `_Field.value`; `materialize` re-exports it | `_unescape` |
+| 78-94 | `_fold_double` | a double-quoted scalar over several lines folded as YAML folds it: an escaped line break joins with nothing, an empty line is a line break, any other a space, each continuation line's leading whitespace dropped | `_Field.value` | — |
+| 95-99 | `_line` | a line without its line ending | `Skill.parse` | — |
+| 100-131 | `_Field` | one field as written — its key (none for a comment or a line before the first key) and its lines, endings included; `value` reads it as YAML reads a scalar: a block scalar, a double-quoted scalar over several lines (folded, then its escapes decoded), a list or mapping (None, carried and not read), continuation lines folded with spaces, a comment line left out, else the scalar | `Skill` | `_KEY`, `_BLOCK`, `_block_value`, `_fold_double`, `_unescape`, `_read_scalar` |
+| 132-155 | `_block_value` | a block scalar's text from its indented lines: `|` keeps the lines, `>` folds them, a blank line a line break; clipped to one final newline, or stripped with `-` | `_Field.value` | — |
+| 156-173 | `Skill`, its docstring and `__init__` | the type: its folder, the opening `---` line, the fields, the closing `---` line and the body | every caller | — |
+| 174-211 | `parse`, `read` and `new` | a skill from its text (a first line of `---`, a byte-order mark allowed, and a closing `---`; else the whole text is the body; a line at the first column holding a key opens a field, every other line joins the field before it); from a folder's `SKILL.md`, opened without newline translation; a new skill from a name, a description, a version and content | every reader; `materialize._front`, `position.map_text`, `forest.build_forest` | `_line`, `_KEY`, `_Field` |
+| 212-227 | `text` and `write` | the text, the inverse of `parse`; the file written into a folder (its own folder when none is given), the folder made, without newline translation | every writer | — |
+| 228-250 | `has_frontmatter`, `keys`, `_field`, `get` and `raw` | whether the file has a frontmatter; every key in its order; a field's value as YAML reads it, or a default; a field's lines as written | the readers | `_Field.value` |
+| 251-274 | `set` | gives a field a value: kept when it already holds it, written again when it holds another, added after the last of the keys named that it holds (else `name` first, `description` after `name`, anything else at the end), removed with None; a skill with no frontmatter gets one | the properties, the writers | `_yaml_scalar` |
+| 275-294 | `name` and `description` | read stripped; set, keeping a field's lines when the value it holds already, so a block scalar's last newline is no change | every reader and writer | `get`, `set` |
+| 295-311 | `version` | SkillTree's version of a versioned skill — the field when it holds an integer, never an author's release number; set after `name` and `description`, a number written over whatever the field held — so SkillTree's writers set it only on a node SkillTree versions — and None taking away only an integer version | `materialize._write_node`, `cohere`, `validate._walk`, `search._read_skill` | `_INT`, `get`, `set` |
+| 312-322 | `content` | the body without its surrounding blank lines; set in SkillTree's layout, one blank line after the frontmatter, the text, one final newline | the writers, `search._read_skill`, `cli position_cmd` | — |
+| 323-332 | `problems` | what keeps the skill from loading: no `name`, no `description` | `validate._has_frontmatter`, the tests | `name`, `description` |
+| 333-334 | `__repr__` | the skill's name and folder, for a reader of the object | — | — |
 
 ## `src/skilltree/model.py` — 316 lines
 
@@ -79,23 +121,21 @@ imports it.
 | 238-247 | `assign_coords` | gives every node its coordinate, root `base` (default `0`) | `materialize`, `cohere.cohere`, `cohere.emit`, `cohere.place`, `mapper.build_map` | — |
 | 248-316 | `SkillTree` | the tree and its manifest: `to_manifest` writes the plain kind's rows under `frameworks`, every other kind under `rows` (heading, columns, items) only when there are any, and a versioned node's `versions` and `newest`, so a manifest of plain rows and no versions is the manifest 0.3.0 wrote; `from_manifest` reads all of them; `save` stores each source path relative to the manifest; `load` resolves it back; `nodes`, `edges` | every module, callers of the library | `json`, `os.path`, `newest` |
 
-## `src/skilltree/materialize.py` — 137 lines
+## `src/skilltree/materialize.py` — 111 lines
 
 Writes a model to disk as nested folders with Read-breadcrumbs. Called by the `build` command and
-the tests; it calls the model's addressing and summary functions.
+the tests; it calls the model's addressing and summary functions and writes each node through the skill type.
 
 | lines | what it is | what it does | called by | calls |
 |---|---|---|---|---|
 | 1-14 | the module's docstring | the layout of a node and its children on disk | — | — |
-| 15-28 | imports and `_CRUMB` | the breadcrumb line's form: a list item naming the child's identity and kind, then Read and the child's `SKILL.md` path in backticks; why the verb is Read | `_write_node` | — |
-| 29-32 | `node_skill_md` | the path of a node's `SKILL.md` in its folder | `cli`, the tests | — |
-| 33-43 | `_yaml_scalar` | quotes a frontmatter value bare YAML would misread (one opening with `[`, `{`, `&`, `*`, `!`, a bar, `>`, `%`, `@`, a backtick or a quote; one holding `: `; one opening with `- `) as a JSON string, which is a valid YAML scalar | `_front`, `forest.build_forest` | `json.dumps` |
-| 44-59 | `_read_scalar` | the writer's inverse: a double-quoted value as its text through JSON, or as the text inside its quotes when it holds an escape only YAML has; a single-quoted value with its doubled quotes undone; any other value as it is | `cohere._front`, `search._read_skill` | `json.loads` |
-| 60-67 | `_front` | a `SKILL.md`'s text: its frontmatter — `name`, `description` and, for a versioned skill, `version` — every value through `_yaml_scalar`, then its body; the one frontmatter writer | `_write_node`, `cohere._rewrite_node_md`, `cohere._rewrite_version_md` | `_yaml_scalar` |
-| 68-118 | `_write_node` | one node: its body from its source skill or a stub; for a branch, the index summary and the descend block with one breadcrumb per child; the node's row tables, one per kind last; the coordinate before the description; `version: N` for a versioned node's newest; then each child, recursively | `materialize` | `skill_name`, `newest`, `compose_summary`, `crumb_path`, `rows_tables`, `_front` |
-| 119-137 | `materialize` | assigns coordinates when asked, replaces the folder — keeping the tree's ledger of placements, which records places outside the folder — writes the root and, through it, every node, then saves the manifest beside the root | `cli build_cmd`, the tests | `assign_coords`, `_write_node`, `SkillTree.save` |
+| 15-28 | imports and `_CRUMB` | the skill type, and its `_read_scalar` and `_yaml_scalar` under this module's name for the programs that import them from here; the breadcrumb line's form: a list item naming the child's identity and kind, then Read and the child's `SKILL.md` path in backticks; why the verb is Read | `_write_node`; programs built on SkillTree | `skill.Skill` |
+| 29-32 | `node_skill_md` | the path of a node's `SKILL.md` in its folder | `cli`, the tests, programs built on SkillTree | — |
+| 33-38 | `_front` | a new skill's `SKILL.md` text — `name`, `description`, `version` for a versioned skill, then the body — written by `Skill.new`, under the name programs built on SkillTree import | programs built on SkillTree, the tests | `Skill.new`, `Skill.text` |
+| 39-92 | `_write_node` | one node: its source skill read whole (every field it carries kept) and its body taken, or a stub; for a branch, the index summary and the descend block with one breadcrumb per child; the node's row tables, one per kind last; the coordinate before the description; the node's identity, description and body set, and `version` set to the newest for a node SkillTree versions — on any other node an author's own `version` field is left as written — and the skill written; then each child, recursively | `materialize` | `skill_name`, `newest`, `compose_summary`, `crumb_path`, `rows_tables`, `Skill.read`, `Skill.write` |
+| 93-111 | `materialize` | assigns coordinates when asked, replaces the folder — keeping the tree's ledger of placements, which records places outside the folder — writes the root and, through it, every node, then saves the manifest beside the root | `cli build_cmd`, the tests | `assign_coords`, `_write_node`, `SkillTree.save` |
 
-## `src/skilltree/validate.py` — 162 lines
+## `src/skilltree/validate.py` — 161 lines
 
 The gate. Reads the manifest and the disk; writes nothing. Called by the `build` and `validate` commands and the
 validator and the tests.
@@ -103,11 +143,11 @@ validator and the tests.
 | lines | what it is | what it does | called by | calls |
 |---|---|---|---|---|
 | 1-21 | the module's docstring | what the gate checks: every node loads, every branch has a breadcrumb per child, every breadcrumb resolves, sibling names are unique, every row table round-trips, each kind's detectors pass each row, and a versioned node keeps its versions | — | — |
-| 22-37 | imports and the two patterns | a breadcrumb's backticked `…/SKILL.md` path, whatever the verb; a table line's first cell | — | `detect.check_row`, `detect.for_kind`, the model |
-| 38-44 | `Violation` | one finding: severity, where, message | every check | — |
-| 45-55 | `_has_frontmatter` and `_skill_md` | whether a `SKILL.md` has `name` and `description`; a node's `SKILL.md` path via `node_skills_dir` | `_walk` | `node_skills_dir` |
-| 56-99 | `_walk` | at each node: the skill exists and loads, the kind is known; for a versioned node, a warning when its newest does not say its version or when a recorded older version is not on disk as a loadable skill (the tree is still walked through the newest); no two children share a name, every child has a breadcrumb that resolves, every breadcrumb is a declared child; then the row-table check and each child | `validate` | `skill_name`, `newest`, `version_identity`, `_check_rows` |
-| 100-146 | `_check_rows` | one kind's table on one node: every row's name one path segment; the table exists under its heading, no second table stands under a former heading of the kind or under `Rows: <kind>`, holds every manifest row, every row's target exists, a plain row's as a file (relative to the node's skill folder or absolute), an undeclared table row a warning; then, for a kind other than the plain one, every check of every detector of the kind on each row (handed the node's skill folder so relative paths resolve), each finding a violation at its own level, or one warning when no detector of the kind is installed | `_walk` | `kind_heading`, `kind_headings`, `detect.for_kind`, `detect.check_row` |
-| 147-158 | `validate` | loads the manifest (or takes a model), refuses a folder with none, walks from the root | `cli`, the tests | `SkillTree.load`, `_walk` |
-| 159-162 | `is_valid` | true when no finding is an error | the tests | `validate` |
+| 22-38 | imports and the two patterns | the skill type; a breadcrumb's backticked `…/SKILL.md` path, whatever the verb; a table line's first cell | — | `detect.check_row`, `detect.for_kind`, `skill.Skill`, the model |
+| 39-45 | `Violation` | one finding: severity, where, message | every check | — |
+| 46-54 | `_has_frontmatter` and `_skill_md` | whether a `SKILL.md` loads — read through the skill type, `Skill.problems()` naming nothing, so a line in the body that looks like a field counts for nothing; a node's `SKILL.md` path via `node_skills_dir` | `_walk`; programs built on SkillTree | `Skill.read`, `Skill.problems`, `node_skills_dir` |
+| 55-98 | `_walk` | at each node: the skill exists and loads, the kind is known; for a versioned node, a warning when its newest's SkillTree version (`Skill.version`) is not its newest or when a recorded older version is not on disk as a loadable skill (the tree is still walked through the newest); no two children share a name, every child has a breadcrumb that resolves, every breadcrumb is a declared child; then the row-table check and each child | `validate` | `skill_name`, `newest`, `version_identity`, `Skill.read`, `_check_rows` |
+| 99-145 | `_check_rows` | one kind's table on one node: every row's name one path segment; the table exists under its heading, no second table stands under a former heading of the kind or under `Rows: <kind>`, holds every manifest row, every row's target exists, a plain row's as a file (relative to the node's skill folder or absolute), an undeclared table row a warning; then, for a kind other than the plain one, every check of every detector of the kind on each row (handed the node's skill folder so relative paths resolve), each finding a violation at its own level, or one warning when no detector of the kind is installed | `_walk` | `Skill.read` (the node's body), `kind_heading`, `kind_headings`, `detect.for_kind`, `detect.check_row` |
+| 146-157 | `validate` | loads the manifest (or takes a model), refuses a folder with none, walks from the root | `cli`, the tests | `SkillTree.load`, `_walk` |
+| 158-161 | `is_valid` | true when no finding is an error | the tests | `validate` |
 

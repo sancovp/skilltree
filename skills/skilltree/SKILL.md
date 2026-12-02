@@ -43,6 +43,19 @@ skilltree --help >/dev/null 2>&1 || pip install agent-skilltree
 | `skilltree notify <root> [--rules-dir D] [--remedy TEXT]` | one decoherence check writing the managed notice rule (`--remedy` for a read-only release skills folder) |
 | `skilltree watch <root> [--rules-dir D] [--remedy TEXT]` | the decoherence cron — a drifted tree announces itself |
 
+## The library
+
+When code must read, make or write a skill, use `from skilltree import Skill` — never parse a `SKILL.md` by hand.
+
+| to | call |
+|---|---|
+| read a skill | `Skill.read("path/to/deploy")` — the skill's folder, the one holding `SKILL.md`, not the file; `Skill.parse(text)` reads a `SKILL.md`'s text |
+| make one | `Skill.new(name, description, content="", version=None)` |
+| read its fields | `.name` · `.description` · `.content` (the body), each trimmed of the spaces and line breaks at its ends · `.version` (SkillTree's integer version; None when it has none, and for an author's release number such as `2.0.0`, which is kept as written) · `.keys()` every frontmatter field in order · `.get(field)` a field's value as YAML reads it — a block or quoted description comes back as its text, its line breaks kept — and None for a list or a mapping, whose lines `.raw(field)` gives as written |
+| change it | set `.name`, `.description`, `.version` or `.content`, or `.set(field, value)` (None removes the field): only that field's lines change |
+| write it | `.write(folder)` writes the folder's `SKILL.md`, making the folder when it is missing, every other field kept byte for byte; `.text()` returns the same text |
+| know whether it loads | `.problems()` — a list of what keeps the skill from loading in Claude Code (`no \`name\` in its frontmatter`, `no \`description\` in its frontmatter`), empty when it loads; `skilltree validate` refuses a tree holding such a node |
+
 ## The one law that makes descent work
 
 Breadcrumbs instruct you to **use the Read tool** on a child's SKILL.md — that
@@ -54,7 +67,18 @@ bytes arrive, the skill does not load). Never descend with `cat`.
 ```bash
 skilltree cohere ~/.claude                      # see the drift before changing anything
 skilltree emit ~/.claude --root-forest          # tree-ify (reversible: unemit)
+skilltree tree ~/.claude                        # every skill by its address
+skilltree search ~/.claude "roll back" --scope 0.2   # search inside one branch
+skilltree unemit ~/.claude                      # undo, byte for byte
 ```
+
+`<root>` is the folder whose skills become the tree: a project folder holding `.claude/skills`, or `~/.claude` itself,
+which holds `skills/`. `emit --root-forest` moves each skill folder whole into a node folder of its own beside the
+root's `.claude` (`deploy/.claude/skills/0.2-deploy/`), and writes the manifest `skilltree.json`, the journal
+`.emit-journal.json`, and beside every node its map skill `<coord>-<name>-where-you-are`; the children of a node are
+numbered in name order, so read a branch's coordinate from `tree` before passing it to `--scope`; `unemit` removes all of it
+and puts every file back byte for byte. `cohere` and `validate` exit 1 when they find anything, 0 when the tree is
+clean.
 
 For an installation whose skills folder is a read-only release, pass `--remedy` to `notify` / `watch` and run `emit` on the new release while it is writable, then promote it.
 

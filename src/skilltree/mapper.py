@@ -18,8 +18,9 @@ import re
 from pathlib import Path
 
 from .model import TreeNode, assign_coords, compose_summary, skill_name
+from .skill import Skill
 
-_DESC = re.compile(r"^description:\s*(.+)$", re.I | re.M)
+_DESC = re.compile(r"^description:\s*(.+)$", re.I | re.M)    # a README's description line
 
 
 def read_description(d: Path) -> str:
@@ -29,8 +30,11 @@ def read_description(d: Path) -> str:
         f = d / fn
         if f.is_file():
             txt = f.read_text(encoding="utf-8", errors="ignore")
-            m = _DESC.search(txt)
-            if m:
+            if fn == "SKILL.md":                     # a skill's description through the skill type, on one line
+                desc = Skill.parse(txt, d).description
+                if desc:
+                    return desc.replace("\n", " ")[:160]
+            elif m := _DESC.search(txt):
                 return m.group(1).strip().strip("\"'")[:160]
             for line in txt.splitlines():
                 s = line.strip()

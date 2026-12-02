@@ -13,8 +13,8 @@ import re
 import shutil
 from pathlib import Path
 
-from ..materialize import _front, _read_scalar
 from ..model import SkillTree, TreeNode, assign_coords, find_node, node_skills_dir, skill_name
+from ..skill import Skill
 
 SKILLS_DIR = Path(".agents") / "skills"           # the portable folder every adapter writes
 MARKER = ".skilltree-layer.json"                    # what the adapter wrote last, so it removes only its own
@@ -28,20 +28,6 @@ def _node_dir(root: Path, path: list[str]) -> Path:
     for name in path[1:]:
         d = d / name
     return d
-
-
-def _split(md: Path) -> tuple[dict[str, str], str]:
-    """A `SKILL.md`'s frontmatter fields and its body."""
-    text = md.read_text(encoding="utf-8")
-    if not text.lstrip().startswith("---"):
-        return {}, text.strip()
-    _, front, body = text.split("---", 2)
-    fields = {}
-    for line in front.splitlines():
-        if ":" in line:
-            k, v = line.split(":", 1)
-            fields[k.strip()] = _read_scalar(v)
-    return fields, body.strip()
 
 
 def load(tree_root: str | Path, node: str | None = None) -> tuple[SkillTree, TreeNode, list[str]]:
@@ -72,13 +58,14 @@ def layer(tree_root: str | Path, node: str | None, descend_line) -> list[tuple[s
         md = node_skills_dir(_node_dir(root, member_path)) / skill_name(member) / "SKILL.md"
         if not md.is_file():
             raise ValueError(f"the tree has no SKILL.md for {skill_name(member)} at {md}")
-        fields, body = _split(md)
-        body = _DESCEND.sub("", body).rstrip()
+        skill = Skill.read(md.parent)               # read whole: every field the node's skill carries travels with it
+        body = _DESCEND.sub("", skill.content).rstrip()
         if member.children:
             lines = "\n".join(descend_line(c) for c in member.children)
             body += f"\n\n## Descend — the next layer ({len(member.children)})\n{lines}"
-        version = int(fields["version"]) if fields.get("version", "").isdigit() else None
-        out.append((skill_name(member), _front(skill_name(member), fields.get("description", ""), body, version)))
+        skill.name, skill.description = skill_name(member), skill.description or ""
+        skill.content = body
+        out.append((skill_name(member), skill.text()))
     # the node's positional map travels with its layer, its paths absolute, since the agent reads it from elsewhere
     from ..position import _path_to, map_identity, map_text
     trail = _path_to(tree.root, here.coord or here.name)
@@ -99,7 +86,7 @@ def write_layer(target: str | Path, skills: list[tuple[str, str]]) -> dict:
                 shutil.rmtree(old)
     for name, text in skills:
         (folder / name).mkdir(parents=True, exist_ok=True)
-        (folder / name / "SKILL.md").write_text(text, encoding="utf-8")
+        Skill.parse(text).write(folder / name)
     marker.write_text(json.dumps({"skills": [n for n, _ in skills]}, indent=2), encoding="utf-8")
     return {"ok": True, "folder": str(folder), "skills": [n for n, _ in skills]}
 

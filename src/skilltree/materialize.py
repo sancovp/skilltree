@@ -14,12 +14,12 @@ Leaves carry the actual skill content (from skill_src); no further breadcrumbs.
 """
 from __future__ import annotations
 
-import re
 from pathlib import Path
 import shutil
 
 from .model import (PORTABLE_NOTE, SkillTree, TreeNode, assign_coords, compose_summary, crumb_path,
                     newest, node_skills_dir, rows_tables, skill_name)
+from .skill import Skill, _read_scalar, _yaml_scalar   # the scalar rules live with the type; named here for importers
 
 # A breadcrumb line is parseable by validate.py: `- <name> (<kind>): Read `<path>`` — the path
 # portable (relative to the node's folder) or localized (absolute); see model.crumb_path.
@@ -32,53 +32,23 @@ def node_skill_md(node_dir: Path, node_name: str) -> Path:
     return node_skills_dir(node_dir) / node_name / "SKILL.md"
 
 
-def _yaml_scalar(v: str) -> str:
-    """Quote a frontmatter value when bare YAML would misparse it — e.g. a
-    coord-prefixed description `[0.8.4] …` reads as a flow sequence and
-    strict parsers reject the whole file (issue #1). json.dumps yields a
-    valid YAML double-quoted scalar."""
-    import json as _json
-    if re.match(r"[\[\{&*!|>%@`'\"]", v) or ": " in v or v.startswith("- "):
-        return _json.dumps(v)
-    return v
-
-
-def _read_scalar(v: str) -> str:
-    """The inverse of `_yaml_scalar` for a frontmatter value read back: a double-quoted scalar as its text — through
-    JSON, whose escapes `_yaml_scalar` writes, and as the text between the quotes when the value holds an escape only
-    YAML has (another author's `C:\\Users`) — a single-quoted one with its doubled quotes undone, anything else as it is."""
-    import json as _json
-    v = v.strip()
-    if len(v) >= 2 and v[0] == v[-1] == '"':
-        try:
-            return _json.loads(v)
-        except ValueError:
-            return v[1:-1]
-    if len(v) >= 2 and v[0] == v[-1] == "'":
-        return v[1:-1].replace("''", "'")
-    return v
-
-
 def _front(name: str, description: str, body: str, version: int | None = None) -> str:
-    """The one frontmatter writer: `name`, `description` and, for a versioned skill, `version`."""
-    ver = f"version: {int(version)}\n" if version is not None else ""
-    return (f"---\nname: {_yaml_scalar(name)}\n"
-            f"description: {_yaml_scalar(description)}\n{ver}---\n\n"
-            f"{body.rstrip()}\n")
+    """A new skill's `SKILL.md` text — `name`, `description`, `version` for a versioned skill, then the body — written
+    by the skill type (`Skill.new`), under the name programs built on SkillTree import."""
+    return Skill.new(name, description, body, version=version).text()
 
 
 def _write_node(node: TreeNode, node_dir: Path, root: Path, localize: bool = False) -> None:
     sname = skill_name(node)                      # coord-prefixed identity (or plain name)
     skill_md = node_skill_md(node_dir, sname)
-    skill_md.parent.mkdir(parents=True, exist_ok=True)
 
-    # base body: the node's own skill content (from src) or a stub
+    # the node's own skill (from src), read whole so every field it carries is kept, or a stub
     if node.skill_src and (Path(node.skill_src) / "SKILL.md").exists():
-        src = (Path(node.skill_src) / "SKILL.md").read_text(encoding="utf-8")
-        # strip frontmatter from the source body; we re-emit our own
-        base = src.split("---", 2)[-1].strip() if src.lstrip().startswith("---") else src.strip()
+        skill = Skill.read(node.skill_src)
+        base = skill.content
         desc = node.description or f"{node.kind} node {node.name}"
     else:
+        skill = Skill()
         base = f"SkillTree {node.kind} node `{node.name}`."
         desc = node.description or f"{node.kind} node {node.name} in a SkillTree."
     if node.children:
@@ -111,7 +81,11 @@ def _write_node(node: TreeNode, node_dir: Path, root: Path, localize: bool = Fal
     if node.coord:
         desc = f"[{node.coord}] {desc}"
 
-    skill_md.write_text(_front(sname, desc, body, newest(node)), encoding="utf-8")
+    skill.name, skill.description = sname, desc
+    if node.versions:                      # SkillTree's number only where it versions; an author's field kept elsewhere
+        skill.version = newest(node)
+    skill.content = body
+    skill.write(skill_md.parent)
 
     # recurse: each child's dir is a sibling of this node's .claude (tree-path uses plain name)
     for child in node.children:

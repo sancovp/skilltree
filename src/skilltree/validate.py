@@ -26,6 +26,7 @@ from pathlib import Path
 import re
 
 from .detect import check_row, for_kind
+from .skill import Skill
 from .model import (KINDS, PLAIN, SkillTree, TreeNode, is_row_name, kind_heading, kind_headings, newest,
                     node_skills_dir, row_kinds, skill_name, version_identity)
 
@@ -45,10 +46,8 @@ class Violation:
 
 
 def _has_frontmatter(skill_md: Path) -> bool:
-    if not skill_md.is_file():
-        return False
-    txt = skill_md.read_text(encoding="utf-8", errors="replace")
-    return bool(re.search(r"^\s*name:\s*\S", txt, re.M) and re.search(r"^\s*description:\s*\S", txt, re.M))
+    """True when the skill loads: its frontmatter holds a `name` and a `description` (`Skill.problems()` is empty)."""
+    return skill_md.is_file() and not Skill.read(skill_md.parent, errors="replace").problems()
 
 
 def _skill_md(node_dir: Path, name: str) -> Path:
@@ -66,7 +65,7 @@ def _walk(node: TreeNode, node_dir: Path, out: list[Violation]) -> None:
         out.append(Violation("error", node.name, "SKILL.md lacks name/description frontmatter (won't auto-load)"))
     if node.versions:
         # the newest carries its number; every older version recorded stays on disk, reachable by its identity
-        if not re.search(rf"^\s*version:\s*{newest(node)}\s*$", skill_md.read_text(encoding="utf-8"), re.M):
+        if Skill.read(skill_md.parent, errors="replace").version != newest(node):
             out.append(Violation("warning", node.name, f"the newest version's SKILL.md does not say version: {newest(node)}"))
         for v in node.versions:
             if v != newest(node) and not _has_frontmatter(_skill_md(node_dir, version_identity(node, v))):
@@ -79,7 +78,7 @@ def _walk(node: TreeNode, node_dir: Path, out: list[Violation]) -> None:
         out.append(Violation("error", node.name, f"duplicate child name {d!r} (sibling dirs collide)"))
 
     if node.children:
-        text = skill_md.read_text(encoding="utf-8")
+        text = Skill.read(skill_md.parent).body
         # a portable breadcrumb is relative to the node's folder; a localized one is absolute
         found = {(Path(m) if Path(m).is_absolute() else node_dir / m).resolve()
                  for m in _CRUMB_RE.findall(text)}
@@ -103,7 +102,7 @@ def _check_rows(node: TreeNode, kind: str, skill_md: Path, node_dir: Path, out: 
     """One kind's table round-trip, then its detectors' checks. The manifest rows are the source of
     truth; the table in SKILL.md must carry every one, and every row's target must resolve. An
     undeclared table row is only a warning (fix by adding it or re-emitting)."""
-    text = skill_md.read_text(encoding="utf-8")
+    text = Skill.read(skill_md.parent).body
     heading = kind_heading(node, kind)
     found = re.search(rf"^## {re.escape(heading)}[ \t]*$", text, re.M)
     rows = [r for r in node.rows[kind] if is_row_name(r.get("name"))]

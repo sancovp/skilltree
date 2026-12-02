@@ -58,11 +58,11 @@ placements) and `position.installed`. It imports the model, and coherence's `rel
 | 194-210 | `restore_placements` | each placement made what the tree projects now: its stale links removed, its missing ones made, a link another tree holds spared; returns the links made | `cohere.emit` | `missing_placements`, `unlink`, `project` |
 | 211-227 | `unproject` | a place retired: its links that point into this tree removed, never a real folder and never another tree's, and its ledger entries dropped, so `cohere` asks for it no more | `cli unproject_cmd`, callers of the library, the tests | `unlink`, `_ledger`, `_inside`, `_save_ledger` |
 | 228-236 | `link_tree` | the progressive, absolute projection | the tests, callers of the earlier name | `project` |
-| 237-262 | `build_forest` | a forest root whose breadcrumbs lead to each member tree's root, linked into the skills folder; it is no tree's projection, so no ledger records it | the tests | `SkillTree.load`, `_yaml_scalar`, `_symlink` |
+| 237-262 | `build_forest` | a forest root whose breadcrumbs lead to each member tree's root, linked into the skills folder; it is no tree's projection, so no ledger records it | the tests | `SkillTree.load`, `Skill.new`, `Skill.write`, `_symlink` |
 | 263-273 | `list_links` | every link in a skills folder and whether it resolves | the tests | — |
 | 274-285 | `unlink` | removes named links, never a real folder | `restore_placements`, `unproject`, the tests | — |
 
-## `src/skilltree/rows.py` — 106 lines
+## `src/skilltree/rows.py` — 107 lines
 
 The one operation that adds a row by hand. Imported by `__init__.py` — which also answers `skilltree.tome`, the name 0.3.0 gave this module, with it — and by the command line's `fold`; the programs outside SkillTree that import it are found by the release flow's search and are written nowhere in this design.
 
@@ -70,8 +70,8 @@ The one operation that adds a row by hand. Imported by `__init__.py` — which a
 |---|---|---|---|---|
 | 1-13 | the module's docstring | what a row is, the plain kind and a detector's kind, `add_row` as the operation that adds one, and `fold` as `add_row` with the plain kind | — | — |
 | 14-20 | imports | the detectors' `for_kind` and `heading_of`; the model | — | — |
-| 21-99 | `add_row` | refuses a missing manifest, a plain-kind target with no `SKILL.md`, a target that does not exist and an unknown node; points the row at the target's `SKILL.md` when it has one, else at the target; names it from the skill's frontmatter, else its folder (a file's folder), and refuses a name that is not one path segment; stores its path relative to the node's skill folder unless asked for absolute; records the kind's heading and columns from its defining detector, or the extra keys given when none is installed, keeping every column the kind already had (`model.set_kind_meta`); upserts by name; saves the manifest; rewrites only the node's `SKILL.md`; reports the row and whether it replaced one | `fold`, `cli fold_cmd`, callers of the library, the tests | `cohere._front`, `cohere._rewrite_node_md`, `find_node`, `SkillTree.load`, `SkillTree.save`, `detect.for_kind`, `model.set_kind_meta` |
-| 100-106 | `fold` | `add_row` with the plain kind | callers of the library, the tests | `add_row` |
+| 21-100 | `add_row` | refuses a missing manifest, a plain-kind target with no `SKILL.md`, a target that does not exist and an unknown node; points the row at the target's `SKILL.md` when it has one, else at the target; names it from the skill's `name`, read through the skill type, else its folder (a file's folder), and refuses a name that is not one path segment; stores its path relative to the node's skill folder unless asked for absolute; records the kind's heading and columns from its defining detector, or the extra keys given when none is installed, keeping every column the kind already had (`model.set_kind_meta`); upserts by name; saves the manifest; rewrites only the node's `SKILL.md`; reports the row and whether it replaced one | `fold`, `cli fold_cmd`, callers of the library, the tests | `Skill.read`, `cohere._rewrite_node_md`, `find_node`, `SkillTree.load`, `SkillTree.save`, `detect.for_kind`, `model.set_kind_meta` |
+| 101-107 | `fold` | `add_row` with the plain kind | callers of the library, the tests | `add_row` |
 
 ## `src/skilltree/detect.py` — 149 lines
 

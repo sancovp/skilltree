@@ -7,22 +7,22 @@ TRIGGER:[work in `base/skilltree`] · N tables, one per workflow type · their s
 
 ## THE VERSIONS
 
-Phases: DESIGNED · BUILT · RELEASED (`22-seq-release-skilltree.md`). The README's roadmap reads RELEASED.
+Phases: DESIGNED · BUILT · SEEN WORKING · RELEASED (`22-seq-release-skilltree.md`). The README's roadmap reads RELEASED.
 
-| version | what it holds | DESIGNED | BUILT | RELEASED |
-|---|---|:-:|:-:|:-:|
-| 0.1.0 | the tree and its gate — `design/the-versions.md` 0.1.0 | ● | ● | ● |
-| 0.2.0 | map and search in one product — 0.2.0 | ● | ● | ● |
-| 0.3.0 | rows on a node — 0.3.0 | ● | ● | ● |
-| 0.4.0 | portable trees — 0.4.0 | ● | ● | ● |
-| 0.4.1 | the install line — 0.4.1 | ● | ● | ● |
-| 0.4.2 | the design and its face — 0.4.2 | ● | ● | ● |
-| 0.5.0 | detectors — 0.5.0 | ● | ● | ● |
-| 0.6.0 | the checks made true — 0.6.0 | ● | ● | ● |
-| 0.7.0 | versioned skills — 0.7.0 | ● | ● | ● |
-| 0.8.0 | adapters for other coding agents — 0.8.0 | ● | ● | ● |
-| 1.0.0 | the positional map — 1.0.0 | ● | ● | ● |
-| 1.1.0 | the skill as a type — 1.1.0 | ● | | |
+| version | what it holds | DESIGNED | BUILT | SEEN WORKING | RELEASED |
+|---|---|:-:|:-:|:-:|:-:|
+| 0.1.0 | the tree and its gate — `design/the-versions.md` 0.1.0 | ● | ● | | ● |
+| 0.2.0 | map and search in one product — 0.2.0 | ● | ● | | ● |
+| 0.3.0 | rows on a node — 0.3.0 | ● | ● | | ● |
+| 0.4.0 | portable trees — 0.4.0 | ● | ● | | ● |
+| 0.4.1 | the install line — 0.4.1 | ● | ● | | ● |
+| 0.4.2 | the design and its face — 0.4.2 | ● | ● | | ● |
+| 0.5.0 | detectors — 0.5.0 | ● | ● | | ● |
+| 0.6.0 | the checks made true — 0.6.0 | ● | ● | | ● |
+| 0.7.0 | versioned skills — 0.7.0 | ● | ● | | ● |
+| 0.8.0 | adapters for other coding agents — 0.8.0 | ● | ● | | ● |
+| 1.0.0 | the positional map — 1.0.0 | ● | ● | | ● |
+| 1.1.0 | the skill as a type — 1.1.0 | ● | ● | ● | |
 
 ## THE GAPS
 
@@ -58,6 +58,8 @@ that closes it.
 | the stylesheet holds rules no page uses (the GlyphSteer band, the proof grid, the section heads, the last call, `.btn-gold`, `.legacy`, `.bb`) and none for `checklist` and `cta-band`, which the home page uses — §9 · 0.6.0 | ● | ● | ● |
 | `emit`, `cohere`, `relink`, `validate`, `materialize`, `rows` and `forest` hardcoded `.claude/skills` instead of using `node_skills_dir`, causing `emit --root-forest` on a user-level `.claude` folder to nest `.claude/.claude/skills` — §2 · §3 · 0.6.0 | ● | ● | ● |
 | maps left after their node moved, placements called present while dangling, relative map paths through links, a hook that wrote before it showed, form flips, two trees' links overwritten, the ledger lost on rebuild, names past 64, maps read as hits — §13 · §4 · 1.0.0 | ● | ● | ● |
+| the source distribution left out `CHANGELOG.md` and `assets/header.svg`, which the README links to, so its long description's links resolved to nothing inside it — §9 · 1.1.0 | ● | ● | ● |
+| a search hit's `version` is SkillTree's version — 1 for a skill whose frontmatter holds an author's release number, where 1.0.0 read its leading digits — and the design does not say what a hit's `version` gives a caller (the review of pull request 2921) — §5 · the next version | ● | | |
 
 ## OPEN
 
@@ -72,3 +74,4 @@ Phases: RAISED · PUT · RULED · CLEARED. Questions only the owner can answer.
 | Is what SkillTree detects beyond a skill added by detectors plugged into it, in place of a fork of it (`DESIGN.md` §4)? | ● | ● | ● | ● |
 | Do the exchange and the reports queue, which the papers do not name, stay in SkillTree or leave with the rows (`design/the-versions.md` 0.5.0)? | ● | ● | ● | ● |
 | At 1.0.0, does SkillTree's positional map show the zones of a layer built on it, or stand on its own (`design/the-versions.md` 1.0.0)? | ● | ● | ● | ● |
+| At 1.1.0, does `search` read a multi-line description whole through the skill type, changing which hits 33 corpus searches return, or keep 1.0.0's first-line reading so the hits stay the same (`design/the-versions.md` 1.1.0)? | ● | ● | ● | ● |

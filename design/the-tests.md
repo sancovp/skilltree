@@ -338,3 +338,62 @@ build of 1.0.0 as well, each on the defect its name states.
 | 271-280 | `test_a_map_name_never_passes_the_platform_limit` | a node whose map identity would pass 64 characters gets `<coord>-where-you-are`, and the tree stays coherent |
 | 281-302 | `test_no_reader_takes_a_map_and_a_map_left_in_a_flat_folder_goes` | folder search answers no map; a map left in a flat folder is `stale_map`, `emit --root-forest` removes it, and `unemit` returns the folder byte for byte |
 | 303-311 | `test_a_wide_tree_names_its_far_branches_briefly` | past thirty top-level branches, a map keeps its own branch's description and names the others briefly |
+
+## `tests/test_skill.py` — 217 lines
+
+The skill as a type (1.1.0): `skill.py`, its export from `__init__.py`, and the writers and the gate that moved onto
+it. Every test here fails on 1.0.0, which has no `skilltree.skill` to import; with the type alone added to 1.0.0, the
+three on the writers and the gate still fail, each on what its name states.
+
+| lines | what it is | what it proves |
+|---|---|---|
+| 1-7 | docstring and imports | — |
+| 8-29 | `AUTHORED` | the fixture: an authored skill with a block-scalar description, a field SkillTree does not interpret, a nested mapping with a list, a comment, a boolean field and a body with trailing spaces |
+| 30-34 | `test_exported_by_the_library` | `skilltree.Skill` is the type and `Skill` is in `__all__` |
+| 35-45 | `test_read_then_written_is_byte_for_byte` | the fixture read from a folder and written to another is byte for byte what it was |
+| 46-50 | `test_crlf_and_no_trailing_newline_are_kept` | Windows line endings and a missing final newline survive a parse and a write |
+| 51-59 | `test_every_field_kept_in_order` | every key in its order; a field's value read, a mapping carried and not read, its lines kept |
+| 60-67 | `test_block_and_folded_scalars_read_as_yaml_reads_them` | `|` keeps its lines, `>-` folds them with a blank line a break, a plain scalar over two lines folds with a space |
+| 68-76 | `test_quoted_scalars_read_back_as_their_text` | a double-quoted, a single-quoted with a doubled quote, and a path whose escape only YAML reads each come back as their text |
+| 77-82 | `test_a_double_quoted_scalar_over_lines_reads_as_yaml_reads_it` | a double-quoted description over three lines — an escaped line break, an escaped space, a `\n` and a plain fold — reads as YAML reads it; a surrogate pair, a `\x` and a `\e` escape decode |
+| 83-91 | `test_new_writes_what_the_frontmatter_writer_wrote` | `Skill.new` writes the frontmatter 1.0.0's writer wrote, its quoting included, and reads back to the same values |
+| 92-98 | `test_setting_an_unchanged_value_changes_nothing` | setting the name and the block description they already hold leaves every byte |
+| 99-107 | `test_setting_another_value_rewrites_only_that_field` | a new description rewrites that field alone, every other field and the body kept |
+| 108-113 | `test_a_new_field_lands_after_its_neighbours` | a version added lands after `name` and `description`, before an author's field |
+| 114-124 | `test_version_is_skilltrees_integer_only` | an author's `2.0.0` is no SkillTree version and is never taken away; SkillTree's integer version is read and removed |
+| 125-132 | `test_a_file_without_frontmatter_is_all_body` | a page with no frontmatter is all body, and setting a name and description gives it one |
+| 133-150 | `test_emit_keeps_every_field_an_authored_skill_carries` | `emit --root-forest` over authored skills keeps each skill's `allowed-tools` and its mapping |
+| 151-159 | `test_materialize_keeps_the_sources_fields` | a node written from a source skill keeps the source's `model` field |
+| 160-168 | `_crlf_forest` | the fixture: a flat folder of two skills written with Windows line endings |
+| 169-177 | `test_emit_then_unemit_returns_a_crlf_skill_byte_for_byte` | `emit --root-forest` then `unemit` gives back every CRLF `SKILL.md` byte for byte — the journal keeps each file's exact text (`cohere._file_text`, `_put_file_text`) |
+| 178-189 | `test_relink_keeps_a_crlf_skills_line_endings` | `relink` to the localized form rewrites a CRLF branch's breadcrumb and keeps every line ending CRLF — the skill read and written through the type |
+| 190-202 | `test_emit_keeps_an_authors_version_on_a_node_it_never_versioned` | `emit --root-forest` keeps an author's integer `version: 3` and release number `version: 2.0.0` on nodes SkillTree never versioned (`materialize._write_node`, `cohere._rewrite_node_md`) |
+| 203-210 | `test_the_gate_reads_only_the_frontmatter` | a body line that looks like a field makes no skill load |
+| 211-217 | `test_problems_name_what_keeps_a_skill_from_loading` | no name, no description, or neither, each named |
+
+## `tests/test_readers_pinned.py` — 160 lines
+
+Every reader and writer of a `SKILL.md` that moved onto the skill type in 1.1.0, its behaviour pinned: every test here
+passes on 1.0.0's code and on 1.1.0's, so the move changed nothing these tests hold — the frontmatter written, the
+body kept, an emitted tree left byte for byte, the names and descriptions read back.
+
+| lines | what it is | what it proves |
+|---|---|---|
+| 1-16 | docstring and imports | — |
+| 17-19 | `SOURCE` | the fixture source skill: a single-quoted description holding `: ` and a body |
+| 20-25 | `_src` | writes a skill folder |
+| 26-34 | `_tree` | the fixture: a coordinated tree of a root and two leaves, one carrying the source skill, materialized |
+| 35-39 | `_leaf_md` | the leaf's `SKILL.md` |
+| 40-47 | `_snapshot` | every file, link and folder under a tree, by its bytes |
+| 48-55 | `test_materialize_strips_the_source_frontmatter_and_writes_its_own` | the leaf's `SKILL.md` is exactly the node's frontmatter, the source's body and the leaf's line (`materialize._write_node`) |
+| 56-63 | `test_emit_on_an_emitted_tree_changes_no_byte` | an emitted tree emitted again is byte for byte the same (`cohere._rewrite_node_md`) |
+| 64-78 | `test_place_twice_then_emit_changes_no_byte_and_validates` | a skill placed twice is versioned, its description the newest's; `emit` then changes no byte and the gate finds no error and no version warning (`place`, `_rewrite_version_md`, `validate`) |
+| 79-85 | `test_discover_reads_each_description_without_its_coordinate` | `discover` reads each leaf's description, its coordinate left out |
+| 86-94 | `test_validate_refuses_a_skill_with_no_description` | a node's skill with no description is an error (`validate._has_frontmatter`) |
+| 95-102 | `test_add_row_takes_its_name_and_what_for_from_the_target` | a row is named and described from its target's frontmatter, a quoted description read as its text (`rows.add_row`) |
+| 103-110 | `test_place_takes_the_name_and_description_from_the_source` | `place` names and describes a new child from its source's frontmatter |
+| 111-120 | `test_search_reads_a_skill_and_a_page` | `_read_skill` gives a skill's coordinate, name, description, body, facet value and version, and a page's first line as its name |
+| 121-126 | `test_search_over_a_tree_finds_the_leaf` | `search_tree` over the fixture finds the leaf first |
+| 127-133 | `test_the_map_reads_a_skills_description` | `read_description` reads a quoted description, and with none falls to the first line |
+| 134-144 | `test_an_adapter_layer_carries_the_leaf_as_written` | a layer's leaf is the leaf's `SKILL.md` as written, and the root's frontmatter and descend lines are the adapter's (`adapters.layer`) |
+| 145-160 | `test_a_map_and_a_forest_root_are_written_with_their_frontmatter` | a positional map's frontmatter, the `position` command printing its body, and a forest root's frontmatter and breadcrumbs (`position.map_text`, `cli position_cmd`, `forest.build_forest`) |

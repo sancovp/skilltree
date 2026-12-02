@@ -1,7 +1,7 @@
 {
   "project": "skilltree",
   "tagline": "A navigable tree over flat skill dirs.",
-  "updated": "2026-11-29",
+  "updated": "2026-12-01",
   "phases": [
     {
       "id": "0.1.0",
@@ -79,9 +79,23 @@
       "status": "done",
       "blurb": "wherever the agent stands, it is shown the branches above it and around it, and skills placed by the graph that owns them are restored when missing",
       "items": []
+    },
+    {
+      "id": "1.1.0",
+      "title": "the skill as a type",
+      "status": "in_progress",
+      "blurb": "one model of a skill folder, read and written whole, every field kept, so a program that handles skills builds on it instead of parsing `SKILL.md` its own way",
+      "items": []
     }
   ],
   "changelog": [
+    {
+      "version": "v1.1.0",
+      "date": "2026-12-01",
+      "changes": [
+        "the skill as a type"
+      ]
+    },
     {
       "version": "v1.0.0",
       "date": "2026-11-29",

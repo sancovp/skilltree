@@ -12,7 +12,7 @@ every place it writes an argument)?
 
 | table | its states, in order | what each means |
 |---|---|---|
-| THE VERSIONS | DESIGNED · BUILT · RELEASED | its stage is written whole in `design/the-versions.md` · every part of the stage is in the code and every check below passes on it · it is on PyPI and in `sancovp/skilltree` at that version |
+| THE VERSIONS | DESIGNED · BUILT · SEEN WORKING · RELEASED | its stage is written whole in `design/the-versions.md` · every part of the stage is in the code and every check below passes on it · it is seen working on every model of agent that runs it (`scalable-publishing/.claude/rules/22-seq-write-a-readme-from-its-design.md`): a fresh agent on each, given only the plugin's skill and the version installed, runs the design's FIRST USE on a scratch folder of flat skills and the stage's own proof of use, every answer as the design says, the run recorded · it is on PyPI and in `sancovp/skilltree` at that version |
 | THE GAPS | FOUND · FIXED · PROVEN | a difference between the design and the code, named with the run or the line that shows it · the code changed to the design · a run, recorded in the same change, shows the design's behaviour |
 | OPEN | RAISED · PUT · RULED · CLEARED | asked in a line · in front of the owner · answered · written where it belongs |
 
@@ -59,8 +59,10 @@ every place it writes an argument)?
    `## <date> — <version>: <what it holds>`, its first bullet one line, which the site reads.
 5. `python3 scripts/update_site.py`; the hand-written prose of `site/index.html` read against the design's versions
    list.
-6. The board's THE VERSIONS row moved to BUILT.
-7. The checks of THE PROOF, each run bare and read.
+6. The checks of THE PROOF, each run bare and read.
+7. The board's THE VERSIONS row moved to BUILT once every check passes; then the version seen working — a fresh agent
+   on each model that runs it, given only the plugin's skill and the version installed, using it as the stage says —
+   and the row moved to SEEN WORKING with that run recorded.
 8. A ready pull request, through the canonical home's merge queue. When the publisher has run and PyPI and the public
    repository both hold the version: RELEASED marked in the board, then `python3 scripts/update_site.py` and
    `generate_unit_readme.py --source <canonical home> --unit base/skilltree --dir base/skilltree --no-changelog` run

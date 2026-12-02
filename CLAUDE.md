@@ -21,4 +21,4 @@ Development starts from the `how-to-develop-a-project` skill, then the dev flow 
 | `papers/` | the two papers and the first one's figure, kept as program text |
 | `site/` · `scripts/` | the static site and the script that builds its data from the design |
 | `assets/` | the README's header image |
-| `pyproject.toml` · `.claude-plugin/` · `LICENSE` · `README.md` | the build files, the plugin, the licence, the README the publisher writes |
+| `pyproject.toml` · `MANIFEST.in` · `.claude-plugin/` · `LICENSE` · `README.md` | the build files (`MANIFEST.in` carries the files the README links to into the source distribution), the plugin, the licence, the README the publisher writes |

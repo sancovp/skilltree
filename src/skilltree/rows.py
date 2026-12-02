@@ -39,7 +39,8 @@ def add_row(target: str | Path, *, into: str, tree_root: str | Path, kind: str =
                it absolute, for this machine only
     extra      any further keys of the row, which its detector's columns show
     """
-    from .cohere import _front, _rewrite_node_md   # frontmatter parse + surgical rewrite
+    from .cohere import _rewrite_node_md   # the surgical rewrite of the node's SKILL.md
+    from .skill import Skill
 
     tree_root = Path(tree_root)
     manifest = tree_root / "skilltree.json"
@@ -64,14 +65,14 @@ def add_row(target: str | Path, *, into: str, tree_root: str | Path, kind: str =
         node_dir = node_dir / nm
     holder_dir = node_skills_dir(node_dir) / skill_name(node)
 
-    front = _front(smd) if smd.is_file() else {}
-    row_name = name or front.get("name") or (tdir.parent.name if tdir.is_file() else tdir.name)
+    front = Skill.read(tdir) if smd.is_file() else Skill()
+    row_name = name or front.name or (tdir.parent.name if tdir.is_file() else tdir.name)
     if not is_row_name(row_name):
         return {"ok": False, "error": f"a row's name is one path segment, got {row_name!r}"}
     skill_path = (Path(os.path.relpath(points_at.resolve(), holder_dir.resolve())).as_posix() if relative
                   else str(points_at.resolve()))
     row = {"name": row_name,
-           "what_for": what_for or front.get("description", ""),
+           "what_for": what_for or front.description or "",
            "skill_path": skill_path, **extra}
     if kind != PLAIN:
         speakers = for_kind(kind)

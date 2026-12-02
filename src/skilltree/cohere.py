@@ -25,7 +25,7 @@ import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .materialize import _front as _front_text, _read_scalar   # the one frontmatter writer, and its reader
+from .skill import Skill                                     # every SKILL.md is read and written through the type
 from .detect import detect_found, heading_of
 from .position import MAP_MARK, installed, is_map_dir, map_identity, stale_maps, write_map
 from .model import (PLAIN_HEADING, PORTABLE_NOTE, SkillTree, TreeNode, assign_coords, compose_summary,
@@ -49,18 +49,6 @@ _CRUMB = "- {name} ({kind}): Read `{path}`"          # the verb is the Read TOOL
 
 _parse_ident = parse_identity
 _skills_dir = node_skills_dir
-
-
-def _front(skill_md: Path) -> dict:
-    """Parse the YAML-ish frontmatter of a SKILL.md (name/description lines)."""
-    text = skill_md.read_text(encoding="utf-8")
-    out: dict[str, str] = {}
-    if text.lstrip().startswith("---"):
-        for line in text.split("---", 2)[1].splitlines():
-            if ":" in line:
-                k, v = line.split(":", 1)
-                out[k.strip()] = _read_scalar(v)
-    return out
 
 
 def _skill_dirs_in(node_dir: Path) -> list[Path]:
@@ -143,7 +131,7 @@ def _discover_node(node_dir: Path, detect: bool = False) -> tuple[list[TreeNode]
     def _leaf(group: list[Path]) -> TreeNode:
         sd = _head(group)
         coord, name, _ = parse_full(sd.name)
-        desc = re.sub(r"^\[[\d.]+\]\s*", "", _front(sd / "SKILL.md").get("description", ""))
+        desc = re.sub(r"^\[[\d.]+\]\s*", "", Skill.read(sd).description or "")
         versions = sorted(v for d in group if (v := parse_version(d.name)[1]) is not None)
         # skill_src = the CURRENT on-disk location of the newest version (so emit can relocate it)
         return TreeNode(name=name, kind="skill", description=desc or None,
@@ -245,7 +233,7 @@ def cohere(root: str | Path) -> list[Finding]:
         else:
             # 2. branch breadcrumbs match the real children?
             if node.children:
-                body = smd.read_text(encoding="utf-8")
+                body = Skill.read(smd.parent).body
                 # compare by PLAIN name (strip the coord prefix and the version); coord drift is its own finding
                 crumbs = [parse_full(Path(p).name) for p in _CRUMB_RE.findall(body)]
                 have = {name for _, name, _ in crumbs}
@@ -317,18 +305,15 @@ def _rewrite_node_md(smd: Path, node: TreeNode, node_dir: Path, localize: bool =
     stub) if absent (e.g. a freshly synthesized forest root)."""
     sname = skill_name(node)
 
-    def _base_from(text: str) -> str:
-        body = text.split("---", 2)[-1] if text.lstrip().startswith("---") else text
-        return _strip_generated(body, node).strip()
-
     src_md = Path(node.skill_src) / "SKILL.md" if node.skill_src else None
-    if smd.exists():                                   # in-place re-cohere: keep existing body
-        base = _base_from(smd.read_text(encoding="utf-8"))
-    elif src_md and src_md.exists():                   # relocation: carry the body from skill_src
-        smd.parent.mkdir(parents=True, exist_ok=True)
-        base = _base_from(src_md.read_text(encoding="utf-8"))
+    if smd.exists():                                   # in-place re-cohere: keep existing body and fields
+        skill = Skill.read(smd.parent)
+        base = _strip_generated(skill.body, node).strip()
+    elif src_md and src_md.exists():                   # relocation: carry the body and fields from skill_src
+        skill = Skill.read(src_md.parent)
+        base = _strip_generated(skill.body, node).strip()
     else:                                              # fresh stub (e.g. a synthesized root)
-        smd.parent.mkdir(parents=True, exist_ok=True)
+        skill = Skill()
         base = f"SkillTree {node.kind} node `{node.name}`."
 
     desc = node.description or compose_summary(node, full=False)
@@ -353,7 +338,11 @@ def _rewrite_node_md(smd: Path, node: TreeNode, node_dir: Path, localize: bool =
     tables = rows_tables(node)             # regenerate every row table from the model rows
     if tables:
         tail += f"\n\n{tables}"
-    smd.write_text(_front_text(sname, desc, f"{base}{tail}", newest(node)), encoding="utf-8")
+    skill.name, skill.description = sname, desc
+    if node.versions:                      # SkillTree's number only where it versions; an author's field kept elsewhere
+        skill.version = newest(node)
+    skill.content = f"{base}{tail}"
+    skill.write(smd.parent)
 
 
 def _rewrite_version_md(smd: Path, node: TreeNode, version: int) -> None:
@@ -361,12 +350,13 @@ def _rewrite_version_md(smd: Path, node: TreeNode, version: int) -> None:
     the description, `version: N` — keeping everything below the frontmatter as it is."""
     if not smd.is_file():
         return
-    text = smd.read_text(encoding="utf-8")
-    body = text.split("---", 2)[-1] if text.lstrip().startswith("---") else text
-    desc = re.sub(r"^\[[\d.]+\]\s*", "", _front(smd).get("description", "") or f"{node.kind} node {node.name}")
+    skill = Skill.read(smd.parent)
+    desc = re.sub(r"^\[[\d.]+\]\s*", "", skill.description or f"{node.kind} node {node.name}")
     if node.coord:
         desc = f"[{node.coord}] {desc}"
-    smd.write_text(_front_text(version_identity(node, version), desc, body.strip(), version), encoding="utf-8")
+    skill.name, skill.description, skill.version = version_identity(node, version), desc, version
+    skill.content = skill.content          # the body kept, laid out as SkillTree writes every body
+    skill.write()
 
 
 def relink(root: str | Path, *, localize: bool = False) -> dict:
@@ -384,7 +374,8 @@ def relink(root: str | Path, *, localize: bool = False) -> dict:
         nonlocal n
         smd = _skills_dir(node_dir) / skill_name(node) / "SKILL.md"
         if node.children and smd.is_file():
-            text = smd.read_text(encoding="utf-8")
+            skill = Skill.read(smd.parent)
+            text = skill.body
             for c in node.children:
                 child_md = _skills_dir(node_dir / c.name) / skill_name(c) / "SKILL.md"
                 pat = re.compile(r"^(- " + re.escape(skill_name(c)) + r" \(" + re.escape(c.kind)
@@ -396,7 +387,8 @@ def relink(root: str | Path, *, localize: bool = False) -> dict:
             if not localize:
                 text = text.replace("you must use the Read tool.",
                                     "you must use the Read tool. " + PORTABLE_NOTE, 1)
-            smd.write_text(text, encoding="utf-8")
+            skill.body = text
+            skill.write()
             n += 1
         for c in node.children:
             walk(c, node_dir / c.name)
@@ -512,6 +504,19 @@ def emit(root: str | Path, *, root_forest: bool = False,
             "journal": str(root / JOURNAL) if wrote_journal else None}
 
 
+def _file_text(path: Path) -> str:
+    """A file's text exactly as it is on disk, its line endings included: the journal's copy of a file, which `unemit`
+    puts back byte for byte. A copy, never a reading of the skill."""
+    with open(path, encoding="utf-8", newline="") as fh:
+        return fh.read()
+
+
+def _put_file_text(path: Path, text: str) -> None:
+    """Write a journaled copy back exactly as it was kept, with no line ending translated."""
+    with open(path, "w", encoding="utf-8", newline="") as fh:
+        fh.write(text)
+
+
 def _refresh_maps(root: Path, tree: SkillTree, journal: list[dict] | None, localize: bool = False) -> None:
     """Write every node's positional map, in the tree's form, and remove every map no node of the tree holds. When the
     step is journaled, a map made new is a `create`, a map rewritten keeps its former text as a `restore_file`, and a
@@ -520,14 +525,14 @@ def _refresh_maps(root: Path, tree: SkillTree, journal: list[dict] | None, local
         if journal is not None:
             for f in (stale / MAP_MARK, stale / "SKILL.md"):
                 if f.is_file():
-                    journal.append({"op": "restore_file", "path": str(f), "content": f.read_text(encoding="utf-8")})
+                    journal.append({"op": "restore_file", "path": str(f), "content": _file_text(f)})
         shutil.rmtree(stale)
     def walk(node: TreeNode, node_dir: Path) -> None:
         folder = _skills_dir(node_dir) / map_identity(node)
         md = folder / "SKILL.md"
         if journal is not None:
             if md.is_file():
-                journal.append({"op": "restore_file", "path": str(md), "content": md.read_text(encoding="utf-8")})
+                journal.append({"op": "restore_file", "path": str(md), "content": _file_text(md)})
             elif not folder.exists():
                 journal.append({"op": "create", "path": str(folder)})
         write_map(root, node.coord or node.name, tree=tree, localize=localize)
@@ -547,7 +552,7 @@ def _relocate(src: Path, dst: Path, journal: list[dict]) -> None:
         shutil.copytree(src.resolve(), dst, symlinks=False)
         src.unlink()
     else:
-        orig = (src / "SKILL.md").read_text(encoding="utf-8") if (src / "SKILL.md").exists() else ""
+        orig = _file_text(src / "SKILL.md") if (src / "SKILL.md").exists() else ""
         journal.append({"op": "move", "from": str(src), "to": str(dst), "skill_md": orig})
         shutil.move(str(src), str(dst))
 
@@ -593,18 +598,18 @@ def place(skill_dir: str | Path, *, into: str, tree_root: str | Path, name: str 
     if hit is None:
         return {"ok": False, "error": f"no node {into!r} in the tree at {root}"}
     parent, path = hit
-    front = _front(src / "SKILL.md")
-    nm = name or logical_name(front.get("name") or src.name)
+    front = Skill.read(src)
+    nm = name or logical_name(front.name or src.name)
     if not is_row_name(nm):
         return {"ok": False, "error": f"{nm!r} is not a folder name a node can have"}
-    desc = description or re.sub(r"^\[[\d.]+\]\s*", "", front.get("description", "")) or None
+    desc = description or re.sub(r"^\[[\d.]+\]\s*", "", front.description or "") or None
 
     parent_dir = _node_dir(root, path)
     parent_md = _skills_dir(parent_dir) / skill_name(parent) / "SKILL.md"
     journal: list[dict] = []
     if parent_md.is_file():
         journal.append({"op": "restore_file", "path": str(parent_md),
-                        "content": parent_md.read_text(encoding="utf-8")})
+                        "content": _file_text(parent_md)})
     child = next((c for c in parent.children if c.name == nm), None)
     child_dir = parent_dir / nm
     if child is None:
@@ -671,7 +676,7 @@ def unemit(root: str | Path) -> dict:
                 frm.parent.mkdir(parents=True, exist_ok=True)
                 shutil.move(str(to), str(frm))
                 if entry.get("skill_md"):
-                    (frm / "SKILL.md").write_text(entry["skill_md"], encoding="utf-8")
+                    _put_file_text(frm / "SKILL.md", entry["skill_md"])
                 _prune_empty(to.parent, root)
                 moved += 1
         elif op == "desymlink":
@@ -697,7 +702,7 @@ def unemit(root: str | Path) -> dict:
             Path(entry["path"]).write_text(entry["content"], encoding="utf-8")
         elif op == "restore_file":
             Path(entry["path"]).parent.mkdir(parents=True, exist_ok=True)   # a removed map's folder comes back too
-            Path(entry["path"]).write_text(entry["content"], encoding="utf-8")
+            _put_file_text(Path(entry["path"]), entry["content"])
     jpath.unlink()
     below = _stacked(root)
     if below:                                       # the step before this one becomes the one to undo next

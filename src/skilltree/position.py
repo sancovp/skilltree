@@ -20,6 +20,7 @@ from pathlib import Path
 
 from .model import (SkillTree, TreeNode, assign_coords, base_identity, compose_summary, crumb_path, node_skills_dir,
                     skill_name)
+from .skill import Skill
 
 MAP_SUFFIX = "where-you-are"
 MAP_MARK = ".skilltree-map"            # inside a map skill folder: it is the map, never a node
@@ -154,11 +155,10 @@ def render(tree_root: str | Path, tree: SkillTree, path: list[TreeNode], *, loca
 
 def map_text(tree_root: str | Path, tree: SkillTree, path: list[TreeNode], *, localize: bool = False) -> str:
     """A node's whole map skill: its frontmatter (the map's identity, a coordinate-prefixed description) and body."""
-    from .materialize import _front
     here = path[-1]
     desc = (f"[{here.coord}] " if here.coord else "") + \
         f"Where you are in the tree: {skill_name(here)}, the path down to it and the branches around it."
-    return _front(map_identity(here), desc, render(tree_root, tree, path, localize=localize))
+    return Skill.new(map_identity(here), desc, render(tree_root, tree, path, localize=localize)).text()
 
 
 def _load(tree_root: Path) -> SkillTree:
@@ -183,7 +183,7 @@ def write_map(tree_root: str | Path, node: str | None = None, *, tree: SkillTree
     (folder / MAP_MARK).write_text("SkillTree's positional map for this node; rewritten by emit and the position "
                                    "hook, never edited by hand.\n", encoding="utf-8")
     md = folder / "SKILL.md"
-    md.write_text(map_text(root, tree, path, localize=localize), encoding="utf-8")
+    Skill.parse(map_text(root, tree, path, localize=localize)).write(folder)
     return md
 
 

@@ -4,7 +4,7 @@ The pages of SkillTree's design, each linked from the section of `../DESIGN.md` 
 
 | page | what it answers |
 |---|---|
-| `the-tree.md` | the model, coordinates, writing a tree and the gate — `__init__.py`, `model.py`, `materialize.py`, `validate.py` line by line |
+| `the-tree.md` | the model, coordinates, the skill as a type, writing a tree and the gate — `__init__.py`, `model.py`, `skill.py`, `materialize.py`, `validate.py` line by line |
 | `coherence.md` | discover, cohere, emit, unemit, relink and the notice — `cohere.py` line by line |
 | `surfacing-and-rows.md` | project and forests, and the rows a detector adds to a node — `forest.py`, `rows.py`, `detect.py` line by line |
 | `navigation.md` | map and search — `mapper.py`, `search.py` line by line |

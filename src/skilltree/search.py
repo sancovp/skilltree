@@ -17,9 +17,9 @@ import re
 import sqlite3
 from pathlib import Path
 
-from .materialize import _read_scalar
 from .model import parse_identity, parse_version
 from .position import is_map_dir
+from .skill import Skill
 
 _FTS_TERMS = re.compile(r"\w+")
 DEFAULT_EXTS = (".md", ".txt", ".mdx", ".rst")     # folder-mode (foldersearch) corpus
@@ -47,16 +47,15 @@ def _corpus(root: Path, exts: "tuple[str, ...] | None"):
 
 
 def _read_skill(md: Path, facet_field: str | None = None) -> tuple[str, str, str, str, str, int]:
+    """One file of the corpus through the skill type: its name (a page with no frontmatter `name` takes its first
+    heading), its description, its body, the facet field's value and SkillTree's version (1 when it has none)."""
     txt = md.read_text(encoding="utf-8", errors="replace")
-    nm = re.search(r"^\s*name:\s*(.+?)\s*$", txt, re.M)
-    ds = re.search(r"^\s*description:\s*(.+?)\s*$", txt, re.M)
-    fv = re.search(rf"^\s*{re.escape(facet_field)}:\s*(.+?)\s*$", txt, re.M) if facet_field else None
-    vs = re.search(r"^\s*version:\s*(\d+)", txt, re.M)
-    name = _read_scalar(nm.group(1)) if nm else _title(txt, md.stem)
-    desc = _read_scalar(ds.group(1)) if ds else ""      # a quoted YAML scalar read back as its text
-    facet_value = fv.group(1).strip() if fv else ""
-    version = int(vs.group(1)) if vs else 1
-    body = txt.split("---", 2)[-1].strip() if txt.lstrip().startswith("---") else txt.strip()
+    skill = Skill.parse(txt, md.parent)
+    name = skill.name or _title(txt, md.stem)
+    desc = skill.description or ""
+    facet_value = (skill.get(facet_field) or "").strip() if facet_field else ""
+    version = skill.version or 1
+    body = skill.content
     coord_or_none, _ = parse_identity(name)
     coord = coord_or_none or ""
     return coord, name, desc, body, facet_value, version

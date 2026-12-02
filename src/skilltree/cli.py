@@ -9,6 +9,7 @@ import click
 from .materialize import materialize, node_skill_md
 from .model import SkillTree, TreeNode
 from .validate import validate
+from .skill import Skill
 
 
 @click.group()
@@ -340,7 +341,7 @@ def position_cmd(root: Path | None, node: str | None, every: bool, hook: bool) -
     except ValueError as exc:
         click.echo(f"✗ {exc}")
         raise SystemExit(1)
-    click.echo(md.read_text(encoding="utf-8").split("---", 2)[-1].strip())
+    click.echo(Skill.read(md.parent).content)
 
 
 @main.command(name="unproject")
@@ -407,7 +408,7 @@ def demo() -> None:
         rootmd = node_skill_md(root, "cc-skill-tree")
         click.echo(f"  auto-loaded: {rootmd}")
         click.echo("  ── its body (the breadcrumbs) ──")
-        click.echo("\n".join("    " + l for l in rootmd.read_text().splitlines() if l.strip()))
+        click.echo("\n".join("    " + l for l in Skill.read(rootmd.parent).body.splitlines() if l.strip()))
 
         click.echo("\n══ 2. follow a breadcrumb down to a leaf ══")
         debugmd = node_skill_md(root / "debug", "debug")

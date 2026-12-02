@@ -16,8 +16,11 @@ PyPI; nothing in the published repository or on PyPI is edited by hand.
 **The plugin.** `.claude-plugin/plugin.json` names the plugin `skilltree`, its version (always the package's), its
 description and its author. Its one skill, `skills/skilltree/SKILL.md`, is program text: its frontmatter says what it
 is and when it fires; its body says what SkillTree solves, how to install the package with no step for the person
-(`skilltree --help` or `pip install agent-skilltree`), every command, the law of descent (Read, never `cat`), the
-lowest-cost first run, and where the deeper material is. Its one hook, registered in `hooks/hooks.json` (the folder's
+(`skilltree --help` or `pip install agent-skilltree`), every command, the library (code reads, makes and writes a skill
+through `Skill`, never by hand: a table of which call reads a skill from its folder or its text, makes one, reads each
+field — a list or mapping by its lines — changes one, writes it, and names what keeps it from loading), the law of
+descent (Read, never `cat`), the lowest-cost first run (cohere, emit, tree, a scoped search, unemit; what the root is;
+what `emit` writes and `unemit` removes; the checks' exit codes), and where the deeper material is. Its one hook, registered in `hooks/hooks.json` (the folder's
 `hooks/CLAUDE.md` says what it holds), is the position hook: after every Read it runs `skilltree position --hook`, which
 rewrites the positional map of a node just entered and shows it to the agent (`DESIGN.md` §13); where the `skilltree`
 command is not installed it does nothing and never fails.
@@ -43,13 +46,15 @@ beside the tree whose one lit layer moves down as it is Read — and heads the R
 
 **The build files.** `pyproject.toml`: the distribution `agent-skilltree`, its version, its description, its readme,
 its MIT licence, Python 3.11 or later, its author, its keywords, its one dependency `click`, its homepage, the
-`skilltree` console script (`skilltree.cli:main`), and the package found under `src/`. The folder carries no GitHub
+`skilltree` console script (`skilltree.cli:main`), and the package found under `src/`. `MANIFEST.in`: the two files the
+README links to that the source distribution would otherwise leave out, `CHANGELOG.md` and `assets/header.svg`, so
+every relative link of the package's long description resolves inside it (the licence goes in by itself). The folder carries no GitHub
 workflow: the suite runs in the release flow on our own machine. `.gitignore`: Python's build and cache output, virtual environments, a tree's runtime files (the search index, the emit
 journal, a manifest), a local preview configuration, and the operating system's folder files. `LICENSE`: MIT.
 
 ## `scripts/update_site.py` — 138 lines
 
-Run by hand after a version moves (the release dev flow's step 4). It reads the design, the board and the changelog,
+Run by hand after a version moves (the release dev flow's step 5). It reads the design, the board and the changelog,
 and writes `site/data.json`, which `site/app.js` reads.
 
 | lines | what it is | what it does | called by | calls |

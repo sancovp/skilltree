@@ -49,21 +49,21 @@ them.
 | lines | what it is | what it does | called by | calls |
 |---|---|---|---|---|
 | 1-13 | the module's docstring | what the map shows, where it lives, who writes and removes it, the marker, and the plug-in point | — | — |
-| 14-31 | imports and constants | `MAP_SUFFIX`, the map skill's name ending; `MAP_MARK`, the marker file; `GROUP`, the entry-point group; `NAME_LIMIT`, the longest skill name; `FULL_BRANCHES`, how many top-level branches keep their descriptions; the sections registered here and the errors of the last map | every function below | the model, `importlib.metadata.entry_points` |
-| 32-36 | `is_map_dir` | whether a skill folder is a map SkillTree wrote: it holds the marker | `cohere._skill_dirs_in`, `search._corpus`, `tree_of`, the tests | — |
-| 37-45 | `map_identity` | a node's map identity, its coordinate and name with `-where-you-are`, or its coordinate alone with it where the name would pass the limit | `write_map`, `write_maps`, `expected_maps`, `map_text`, `cohere._refresh_maps`, `cohere.relink`, the adapters | `base_identity` |
-| 46-54 | `register_section` | adds a section in a running program, once | a layer above, the tests | — |
-| 55-59 | `unregister_section` | removes a registered section | the tests | — |
-| 60-71 | `sections` | every section installed by entry point, in name order, then every one registered; one that fails to load is recorded and skipped | `render` | `entry_points` |
-| 72-76 | `section_errors` | the sections that failed to load or to run at the last map | callers of the library | — |
-| 77-81 | `_desc` | a node's description, or its composed summary | `render`, `_line` | `compose_summary` |
-| 82-88 | `_node_dir` | a node's folder from the nodes of its path | `render`, `_line`, `write_map`, `write_maps`, `expected_maps`, `hook` | — |
-| 89-102 | `_path_to` | the nodes from the root down to the node a name, coordinate or identity selects, the root when none | `write_map`, `hook`, the adapters | `skill_name` |
-| 103-110 | `_line` | one line of the map: identity, kind, description (left out when brief) and the path to its `SKILL.md`, relative to the node's folder or absolute, marked where the agent is | `render` | `node_skills_dir`, `crumb_path`, `skill_name`, `_desc` |
-| 111-152 | `render` | the map's body: where the node is and in which form its paths are, the path down, the top-level branches with the agent's own marked (brief past `FULL_BRANCHES`, its own branch always in full), the siblings at each level, what lies below, then each section's heading and body; a section that raises is recorded and left out | `map_text`, `hook` | `_line`, `_node_dir`, `sections`, `skill_name` |
-| 153-161 | `map_text` | a node's whole map skill: its identity, a coordinate-prefixed description and the body | `write_map`, the adapters | `map_identity`, `render`, `materialize._front` |
+| 14-32 | imports and constants (the skill type every map is written through among them) | `MAP_SUFFIX`, the map skill's name ending; `MAP_MARK`, the marker file; `GROUP`, the entry-point group; `NAME_LIMIT`, the longest skill name; `FULL_BRANCHES`, how many top-level branches keep their descriptions; the sections registered here and the errors of the last map | every function below | the model, `importlib.metadata.entry_points` |
+| 33-37 | `is_map_dir` | whether a skill folder is a map SkillTree wrote: it holds the marker | `cohere._skill_dirs_in`, `search._corpus`, `tree_of`, the tests | — |
+| 38-46 | `map_identity` | a node's map identity, its coordinate and name with `-where-you-are`, or its coordinate alone with it where the name would pass the limit | `write_map`, `write_maps`, `expected_maps`, `map_text`, `cohere._refresh_maps`, `cohere.relink`, the adapters | `base_identity` |
+| 47-55 | `register_section` | adds a section in a running program, once | a layer above, the tests | — |
+| 56-60 | `unregister_section` | removes a registered section | the tests | — |
+| 61-72 | `sections` | every section installed by entry point, in name order, then every one registered; one that fails to load is recorded and skipped | `render` | `entry_points` |
+| 73-77 | `section_errors` | the sections that failed to load or to run at the last map | callers of the library | — |
+| 78-82 | `_desc` | a node's description, or its composed summary | `render`, `_line` | `compose_summary` |
+| 83-89 | `_node_dir` | a node's folder from the nodes of its path | `render`, `_line`, `write_map`, `write_maps`, `expected_maps`, `hook` | — |
+| 90-103 | `_path_to` | the nodes from the root down to the node a name, coordinate or identity selects, the root when none | `write_map`, `hook`, the adapters | `skill_name` |
+| 104-111 | `_line` | one line of the map: identity, kind, description (left out when brief) and the path to its `SKILL.md`, relative to the node's folder or absolute, marked where the agent is | `render` | `node_skills_dir`, `crumb_path`, `skill_name`, `_desc` |
+| 112-153 | `render` | the map's body: where the node is and in which form its paths are, the path down, the top-level branches with the agent's own marked (brief past `FULL_BRANCHES`, its own branch always in full), the siblings at each level, what lies below, then each section's heading and body; a section that raises is recorded and left out | `map_text`, `hook` | `_line`, `_node_dir`, `sections`, `skill_name` |
+| 154-161 | `map_text` | a node's whole map skill: its identity, a coordinate-prefixed description and the body | `write_map`, the adapters | `map_identity`, `render`, `Skill.new`, `Skill.text` |
 | 162-170 | `_load` | the tree from its manifest, coordinates assigned; refuses a folder with no manifest | `write_map`, `write_maps`, `hook` | `SkillTree.load`, `assign_coords` |
-| 171-187 | `write_map` | one node's map written into its own skills folder, in the form asked: the marker, then `SKILL.md`; refuses a node the tree lacks | `write_maps`, `hook`, `cohere._refresh_maps`, `cohere.relink`, `cli position_cmd`, the tests | `_load`, `_path_to`, `map_identity`, `map_text` |
+| 171-187 | `write_map` | one node's map written into its own skills folder, in the form asked: the marker, then `SKILL.md`; refuses a node the tree lacks | `write_maps`, `hook`, `cohere._refresh_maps`, `cohere.relink`, `cli position_cmd`, the tests | `_load`, `_path_to`, `map_identity`, `map_text`, `Skill.parse`, `Skill.write` |
 | 188-206 | `write_maps` | every node's map written; returns the map folders that did not exist before | `cli position_cmd`, callers of the library, the tests | `_load`, `write_map`, `map_identity` |
 | 207-220 | `expected_maps` | the map folder each node of the tree should have, and no other | `stale_maps` | `map_identity`, `node_skills_dir` |
 | 221-238 | `stale_maps` | every map folder under the tree that is no node's map — never entering a nested tree with a manifest of its own; with no tree, every map under the folder | `cohere.cohere`, `cohere._refresh_maps`, the tests | `expected_maps`, `os.walk` |
