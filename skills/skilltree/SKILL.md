@@ -56,6 +56,23 @@ When code must read, make or write a skill, use `from skilltree import Skill` �
 | write it | `.write(folder)` writes the folder's `SKILL.md`, making the folder when it is missing, every other field kept byte for byte; `.text()` returns the same text |
 | know whether it loads | `.problems()` — a list of what keeps the skill from loading in Claude Code (`no \`name\` in its frontmatter`, `no \`description\` in its frontmatter`), empty when it loads; `skilltree validate` refuses a tree holding such a node |
 
+To build a nested tree from code, describe it and write it whole — writing coordinate-named skill folders yourself
+makes no tree (`validate` finds no `skilltree.json`, and `emit --root-forest` roots them flat, numbered by name):
+
+```python
+from skilltree import SkillTree, TreeNode, materialize, validate
+
+tree = SkillTree(TreeNode("root", "sc", children=[TreeNode("debug", "cor"), TreeNode("explain", "cor")]))
+materialize(tree, "out/", coords=True)    # every node an addressed folder, its breadcrumbs, and skilltree.json
+assert validate("out/") == []             # every branch can be walked
+```
+
+A node's kind says what its skill holds: `skill` a plain skill, `sc` a skill chain, `cor` a chain of reasoning, `ac` an
+attention chain. `coords=True` gives each node its address, its coordinate (`0`, `0.1`), and names its skill folder
+`<coordinate>-<name>` (`0-root`, `0.1-debug`), which is what `skilltree tree out/` prints. To add a skill under a node
+of a tree that exists, use `skilltree place <skill folder> --into <node> --tree out/`, `<node>` the node's coordinate
+(`0.1`) or its name (`debug`), never its folder's name.
+
 ## The one law that makes descent work
 
 Breadcrumbs instruct you to **use the Read tool** on a child's SKILL.md — that

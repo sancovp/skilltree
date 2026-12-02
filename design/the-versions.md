@@ -223,3 +223,25 @@ is unchanged for every skill whose description 1.0.0 read correctly, and every s
 — indexing its first line, or a bare `|` — is listed in the proof with its old and its new indexed text; each replaced
 reader's behaviour pinned by a test that passes on 1.0.0's code and on 1.1.0's; the gate refusing a skill with no `name`
 or no `description` through `Skill.problems()`.
+
+## 1.1.1 — a README to start from
+
+**At its end:** a newcomer can start from the README alone. Its FIRST USE says how to install the plugin in Claude
+Code — the marketplace that lists it and the plugin's name — and what the plugin brings: the skill that teaches Claude
+SkillTree and the position hook; which folder a command is pointed at (the folder that holds a `.claude/skills` folder,
+or a `.claude` folder itself); and that the Install line, `pip install agent-skilltree`, installs the command alone. Its
+Python example says what each kind of node means (`skill`, `sc`, `cor`, `ac`), and the Marketplace link is named for
+what it is, the catalog of its author's plugins, under Links. The plugin's skill says how to build a nested tree from
+code — described with `SkillTree` and `TreeNode`, written whole by `materialize` with coordinates, checked by `validate` —
+so an agent given only the skill can make a tree in Python as the README's example does. The README is written by the template flow from the design's README
+sections, as every README of SkillTree is, and read whole by a fresh reader before the version's pull request.
+
+**What changes:** the design's FIRST USE and ITS VERSIONS; the plugin's skill `skills/skilltree/SKILL.md`, its library
+section, and its page `design/the-public-face.md`; the README written again from them; the release flow, which
+gains the README's reading among its proofs, before the pull request; both build files at 1.1.1, `CHANGELOG.md` and
+the site's data. No code, no command and no format on disk changes. **Proof:** the generated README checked and equal
+to the generator's output; each command its FIRST USE names run as written in a clean Claude Code configuration and on
+a scratch folder; a fresh reader's verdict, before the pull request, that the README says what the design says and
+lacks nothing a newcomer needs to start; a fresh agent on each model that runs it, given only the plugin's skill and
+1.1.1 installed, running FIRST USE on a scratch folder and building a nested tree from Python, each step as the skill
+says; the publish dry run showing the README the public repository receives.

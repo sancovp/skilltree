@@ -5,7 +5,7 @@ REFERENCE DETAIL — READ when its topic is the active task; NOT deprecated, NOT
 Details `DESIGN.md` §1 and §9. The versions that change these files are in `the-versions.md`: 0.4.2 (the site's data
 and its version prose from the design), 0.6.0 (a stylesheet holding only the rules its pages use, the plugin skill's
 remedy for a release-kept skills folder), 0.8.0 (the plugin skill naming the adapters), 1.0.0 (the plugin's
-position hook, `hooks/hooks.json`).
+position hook, `hooks/hooks.json`), 1.1.1 (the plugin skill's nested tree built from code).
 
 ## The design of this group
 
@@ -18,7 +18,10 @@ description and its author. Its one skill, `skills/skilltree/SKILL.md`, is progr
 is and when it fires; its body says what SkillTree solves, how to install the package with no step for the person
 (`skilltree --help` or `pip install agent-skilltree`), every command, the library (code reads, makes and writes a skill
 through `Skill`, never by hand: a table of which call reads a skill from its folder or its text, makes one, reads each
-field — a list or mapping by its lines — changes one, writes it, and names what keeps it from loading), the law of
+field — a list or mapping by its lines — changes one, writes it, and names what keeps it from loading; and how a nested
+tree is built from code — `SkillTree` and `TreeNode` described, `materialize(tree, folder, coords=True)` writing it with
+its addresses, breadcrumbs and `skilltree.json`, `validate` checking it, each kind of node named, and why coordinate-named
+folders written by hand make no tree), the law of
 descent (Read, never `cat`), the lowest-cost first run (cohere, emit, tree, a scoped search, unemit; what the root is;
 what `emit` writes and `unemit` removes; the checks' exit codes), and where the deeper material is. Its one hook, registered in `hooks/hooks.json` (the folder's
 `hooks/CLAUDE.md` says what it holds), is the position hook: after every Read it runs `skilltree position --hook`, which

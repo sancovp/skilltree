@@ -23,6 +23,7 @@ Phases: DESIGNED · BUILT · SEEN WORKING · RELEASED (`22-seq-release-skilltree
 | 0.8.0 | adapters for other coding agents — 0.8.0 | ● | ● | | ● |
 | 1.0.0 | the positional map — 1.0.0 | ● | ● | | ● |
 | 1.1.0 | the skill as a type — 1.1.0 | ● | ● | ● | ● |
+| 1.1.1 | a README to start from — 1.1.1 | ● | ● | ● | |
 
 ## THE GAPS
 
@@ -60,6 +61,8 @@ that closes it.
 | maps left after their node moved, placements called present while dangling, relative map paths through links, a hook that wrote before it showed, form flips, two trees' links overwritten, the ledger lost on rebuild, names past 64, maps read as hits — §13 · §4 · 1.0.0 | ● | ● | ● |
 | the source distribution left out `CHANGELOG.md` and `assets/header.svg`, which the README links to, so its long description's links resolved to nothing inside it — §9 · 1.1.0 | ● | ● | ● |
 | a search hit's `version` is SkillTree's version — 1 for a skill whose frontmatter holds an author's release number, where 1.0.0 read its leading digits — and the design does not say what a hit's `version` gives a caller (the review of pull request 2921) — §5 · the next version | ● | | |
+| the plugin's root carries the project's `CLAUDE.md`, which an install copies into the plugin (measured: `skilltree@sancrev-marketplace` 1.1.0's installed copy holds it), where a plugin's root carries none — §9 · §1 · a later version | ● | | |
+| `skilltree tree` prints `(skill)` for every node of a materialized tree, its `sc` root and `cor` branches among them, because `discover` gives each node the kind `skill` and never reads the manifest's kinds (a fresh run on Sonnet and on Haiku, 1.1.1) — §3 · §7 · a later version | ● | | |
 
 ## OPEN
 

@@ -51,7 +51,19 @@ deep it has gone, not with how many skills exist.
 
 ## FIRST USE
 
-Point it at a skills folder, see what shape it is in, turn it into a tree, and undo it if you want:
+The Install line installs the `skilltree` command alone. In Claude Code, install the plugin instead: it is listed in
+`sancrev-marketplace`, the catalog of its author's plugins (the Marketplace link under Links):
+
+```bash
+claude plugin marketplace add sancovp/sancrev-marketplace
+claude plugin install skilltree@sancrev-marketplace
+```
+
+The plugin brings the skill that teaches Claude SkillTree (Claude installs the `skilltree` command itself the first
+time it needs it) and the position hook, which shows Claude where it stands each time it reads into a tree.
+
+Then point it at a project: the folder that holds a `.claude/skills` folder, or a `.claude` folder itself. See what
+shape it is in, turn it into a tree, and undo it if you want:
 
 ```bash
 skilltree cohere ~/my-project            # is it a tree, or a flat pile with no root?
@@ -61,7 +73,7 @@ skilltree search ~/my-project "deploy rollback" --scope 0.1   # search inside on
 skilltree unemit ~/my-project            # put everything back exactly as it was
 ```
 
-From a clone of the repository, `pip install -e .` installs the same command.
+From a clone of the repository, `pip install -e .` installs the same command as the Install line.
 
 From Python:
 
@@ -72,6 +84,10 @@ tree = SkillTree(TreeNode("root", "sc", children=[TreeNode("debug", "cor"), Tree
 materialize(tree, "out/", coords=True)    # write it to disk
 assert validate("out/") == []             # every branch can be walked
 ```
+
+Each node names its kind, which says what its skill holds: `skill` a plain skill, `sc` a skill chain (a sequence of
+skills composed into one), `cor` a chain of reasoning, `ac` an attention chain. Here the root is a skill chain over two
+chains of reasoning.
 
 ## ITS INTERFACE
 
@@ -155,6 +171,7 @@ which load skills from an `.agents/skills/` folder instead, walk the same tree t
 - **0.8.0** — adapters for other coding agents: the same tree walked under Codex and under Gemini, each by its own emulation of descent.
 - **1.0.0** — the positional map: wherever the agent stands, it is shown the branches above it and around it, and skills placed by the graph that owns them are restored when missing.
 - **1.1.0** — the skill as a type: one model of a skill folder, read and written whole, every field kept, so a program that handles skills builds on it instead of parsing `SKILL.md` its own way.
+- **1.1.1** — a README to start from: how to install the plugin and its position hook, which folder a command is pointed at, what each kind of node means, and what the Marketplace link is, the README read whole by a fresh reader before its release.
 
 ## §1 What SkillTree ends as, and how it installs
 
@@ -368,8 +385,9 @@ What each test proves, and of which file: `design/the-tests.md`.
 ## §9 The public face — the plugin skill, the papers, the site, the build files
 
 - **The plugin's skill**, `skills/skilltree/SKILL.md`, is the program text an agent reads: what SkillTree is, how to
-  install it with no step for the person, every command, the one law of descent (Read, never `cat`), and the
-  lowest-cost first run.
+  install it with no step for the person, every command, the library (a skill read, made and written through `Skill`,
+  and a nested tree described and written whole), the one law of descent (Read, never `cat`), and the lowest-cost first
+  run.
 - **The papers**, `papers/flat-vs-tree.md` ("Flat versus Tree: Why Agent Skills Need a Graph" — why, and the substrate
   correction) and `papers/skilltree-paper.md` ("Coordinate-Addressed Skill Trees: Progressive Disclosure on a Flat
   Filesystem" — the construction: coordinates, breadcrumbs, retrieval and coherence), are published

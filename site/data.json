@@ -1,7 +1,7 @@
 {
   "project": "skilltree",
   "tagline": "A navigable tree over flat skill dirs.",
-  "updated": "2026-12-01",
+  "updated": "2026-12-02",
   "phases": [
     {
       "id": "0.1.0",
@@ -86,9 +86,23 @@
       "status": "done",
       "blurb": "one model of a skill folder, read and written whole, every field kept, so a program that handles skills builds on it instead of parsing `SKILL.md` its own way",
       "items": []
+    },
+    {
+      "id": "1.1.1",
+      "title": "a README to start from",
+      "status": "in_progress",
+      "blurb": "how to install the plugin and its position hook, which folder a command is pointed at, what each kind of node means, and what the Marketplace link is, the README read whole by a fresh reader before its release",
+      "items": []
     }
   ],
   "changelog": [
+    {
+      "version": "v1.1.1",
+      "date": "2026-12-02",
+      "changes": [
+        "a README to start from"
+      ]
+    },
     {
       "version": "v1.1.0",
       "date": "2026-12-01",

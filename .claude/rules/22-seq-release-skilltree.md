@@ -63,7 +63,9 @@ every place it writes an argument)?
 7. The board's THE VERSIONS row moved to BUILT once every check passes; then the version seen working — a fresh agent
    on each model that runs it, given only the plugin's skill and the version installed, using it as the stage says —
    and the row moved to SEEN WORKING with that run recorded.
-8. A ready pull request, through the canonical home's merge queue. When the publisher has run and PyPI and the public
+8. The README's reading (THE PROOF): a fresh reader's verdict on the committed README, every gap it names fixed in the
+   design's README sections, the reading run again until it names nothing. Then a ready pull request, through the
+   canonical home's merge queue. When the publisher has run and PyPI and the public
    repository both hold the version: RELEASED marked in the board, then `python3 scripts/update_site.py` and
    `generate_unit_readme.py --source <canonical home> --unit base/skilltree --dir base/skilltree --no-changelog` run
    again (the data file's status and the README's roadmap are both read from RELEASED), all three committed together
@@ -80,6 +82,7 @@ every place it writes an argument)?
 | the design's read order and reach | `design_toc.py base/skilltree --check` (the `design-toc` skill) · `check_reachable.py` (the `top-level-design` skill) from `DESIGN.md` | the same | CURRENT · nothing unreached |
 | the board | `check_state_files.py` (the `state-file` skill) on the board | the same | it names the board and passes; every version in the design's versions list has a THE VERSIONS row |
 | the README's text | the sections `WHAT IT IS` … `ITS VERSIONS` of the design | the same | no `§`, no video, no relative link that fails to resolve inside `base/skilltree` (`awk` over the section range, then `ls` of each link) |
+| the README's reading | the committed README, before the ready pull request | a fresh reader with none of the session's conversation, given the generated `README.md` and the design whole | it says what the design says and lacks nothing a newcomer needs to install SkillTree and walk a first tree; each thing it names fixed in the design's README sections and the README written again, the reading run again until it names nothing, its verdict kept with the version's proofs |
 | the generated README | `generate_unit_readme.py --help` names `--check` | `generate_unit_readme.py --check --source <canonical home> --unit base/skilltree` | `README CHECKED`; where `--help` does not name `--check`, the generator has not landed and the version is not raised; and the committed `README.md` equals the generator's output written into a copy of the folder (`--check` renders without comparing, so only the diff shows a stale README) |
 | the package | `python -m build --outdir <scratch>` on the base's folder | the same on the change | the wheel's and the sdist's `Version` equals both build files; the long description's relative links resolve inside the sdist; no file of the folder the package names is missing |
 | the public repository | the publisher's export of `base/skilltree` | the same, listed | the secret scan over the change's added lines finds nothing; no machine path; every file the README, the plugin and the site link to is in the export |
@@ -88,7 +91,7 @@ every place it writes an argument)?
 | the names | `skilltree.__all__`, the command list and each signature on the base | the same on the change | every name, command and signature that differs is stated in the version's stage |
 | the gaps | each THE GAPS row's named run, on the base | each row's run on the change | FIXED rows run clean; PROVEN is marked only with the run's output recorded |
 
-NOT:[release a version in parts · raise a version while the publisher's entry and the README it needs are not in place
+NOT:[release a version in parts · open the pull request before the README's reading names nothing · raise a version while the publisher's entry and the README it needs are not in place
 and `auto_publish` is on · mark RELEASED before PyPI and the public repository hold the version · raise one build file
 and not the other · write a version's state into the design · mark a gap PROVEN with a residue of what it names still in
 the code · edit the published repository or upload to PyPI by hand · name, check or wait on any program built on
