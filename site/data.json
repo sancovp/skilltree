@@ -90,7 +90,7 @@
     {
       "id": "1.1.1",
       "title": "a README to start from",
-      "status": "in_progress",
+      "status": "done",
       "blurb": "how to install the plugin and its position hook, which folder a command is pointed at, what each kind of node means, and what the Marketplace link is, the README read whole by a fresh reader before its release",
       "items": []
     }

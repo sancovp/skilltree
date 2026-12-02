@@ -23,7 +23,7 @@ Phases: DESIGNED · BUILT · SEEN WORKING · RELEASED (`22-seq-release-skilltree
 | 0.8.0 | adapters for other coding agents — 0.8.0 | ● | ● | | ● |
 | 1.0.0 | the positional map — 1.0.0 | ● | ● | | ● |
 | 1.1.0 | the skill as a type — 1.1.0 | ● | ● | ● | ● |
-| 1.1.1 | a README to start from — 1.1.1 | ● | ● | ● | |
+| 1.1.1 | a README to start from — 1.1.1 | ● | ● | ● | ● |
 
 ## THE GAPS
 
@@ -63,6 +63,8 @@ that closes it.
 | a search hit's `version` is SkillTree's version — 1 for a skill whose frontmatter holds an author's release number, where 1.0.0 read its leading digits — and the design does not say what a hit's `version` gives a caller (the review of pull request 2921) — §5 · the next version | ● | | |
 | the plugin's root carries the project's `CLAUDE.md`, which an install copies into the plugin (measured: `skilltree@sancrev-marketplace` 1.1.0's installed copy holds it), where a plugin's root carries none — §9 · §1 · a later version | ● | | |
 | `skilltree tree` prints `(skill)` for every node of a materialized tree, its `sc` root and `cor` branches among them, because `discover` gives each node the kind `skill` and never reads the manifest's kinds (a fresh run on Sonnet and on Haiku, 1.1.1) — §3 · §7 · a later version | ● | | |
+| `design/CLAUDE.md` names `the-versions.md` as every version from 0.1.0 to 1.1.0, where the page holds 1.1.1 (the review of pull request 2936) — §9 · the next version | ● | | |
+| FIRST USE's `search … --scope 0.1` finds nothing on the tree its own `emit --root-forest` builds, which numbers the skills by name, so the skill the line means lands elsewhere (the review of pull request 2936) — the README's FIRST USE · the next version | ● | | |
 
 ## OPEN
 
