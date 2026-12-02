@@ -83,7 +83,7 @@
     {
       "id": "1.1.0",
       "title": "the skill as a type",
-      "status": "in_progress",
+      "status": "done",
       "blurb": "one model of a skill folder, read and written whole, every field kept, so a program that handles skills builds on it instead of parsing `SKILL.md` its own way",
       "items": []
     }
