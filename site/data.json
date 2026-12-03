@@ -97,7 +97,7 @@
     {
       "id": "1.1.2",
       "title": "what a re-read of 1.1.1 found",
-      "status": "in_progress",
+      "status": "done",
       "blurb": "`tree` showing each node's kind as the tree's manifest records it, FIRST USE's search lines meaning what they say, what a search hit's `version` gives, and the plugin published with no root `CLAUDE.md`",
       "items": []
     }

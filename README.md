@@ -201,7 +201,7 @@ which load skills from an `.agents/skills/` folder instead, walk the same tree t
 | **1.0.0** | the positional map: wherever the agent stands, it is shown the branches above it and around it, and skills placed by the graph that owns them are restored when missing. | reached |
 | **1.1.0** | the skill as a type: one model of a skill folder, read and written whole, every field kept, so a program that handles skills builds on it instead of parsing `SKILL.md` its own way. | reached |
 | **1.1.1** | a README to start from: how to install the plugin and its position hook, which folder a command is pointed at, what each kind of node means, and what the Marketplace link is, the README read whole by a fresh reader before its release. | reached |
-| **1.1.2** | what a re-read of 1.1.1 found: `tree` showing each node's kind as the tree's manifest records it, FIRST USE's search lines meaning what they say, what a search hit's `version` gives, and the plugin published with no root `CLAUDE.md`. | next |
+| **1.1.2** | what a re-read of 1.1.1 found: `tree` showing each node's kind as the tree's manifest records it, FIRST USE's search lines meaning what they say, what a search hit's `version` gives, and the plugin published with no root `CLAUDE.md`. | reached |
 
 ## Links
 
