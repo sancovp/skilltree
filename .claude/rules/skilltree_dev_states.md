@@ -78,6 +78,7 @@ that closes it.
 | a manifest whose `skilltree` value is not a mapping (`{"skilltree": 5}`) raises an `AttributeError` traceback from `from_manifest`, past the keyless guard's own boundary (the review of pull request 2951) — §3 · the version after 1.2.0 | ● | | |
 | `refresh_detectors()` drops the held read's load failures but not a row refused for its name, so `load_errors()` still names it and `skilltree detectors` keeps exiting 1 (the review of pull request 2951) — §4 · the version after 1.2.0 | ● | | |
 | a manifest row with no `skill_path` (a row of an older shape: `chapter_path`, `skills`) makes `emit` raise `KeyError: 'skill_path'` from `rows_table`, where a refusal naming the row and its node belongs (the CI's tome gate on pull request 2954) — §3 · §4 · the version after 1.2.0 | ● | | |
+| `fold` writes the manifest before it regenerates the node's page, so a page that fails (the row above) leaves a row the page lacks and `validate` refusing the tree; the manifest is to be written only once the page is — §4 · the version after 1.2.0 | ● | | |
 
 ## OPEN
 
