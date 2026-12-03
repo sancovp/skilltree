@@ -104,7 +104,7 @@
     {
       "id": "1.2.0",
       "title": "detectors read once",
-      "status": "in_progress",
+      "status": "done",
       "blurb": "the installed detectors found once per process and held, with one name that finds them again, so a program measuring many folders pays for the entry points once; a manifest with no `skilltree` key refused in words; emit's message true for a folder of one skill",
       "items": []
     }

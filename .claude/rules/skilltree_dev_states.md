@@ -25,7 +25,7 @@ Phases: DESIGNED · BUILT · SEEN WORKING · RELEASED (`22-seq-release-skilltree
 | 1.1.0 | the skill as a type — 1.1.0 | ● | ● | ● | ● |
 | 1.1.1 | a README to start from — 1.1.1 | ● | ● | ● | ● |
 | 1.1.2 | what a re-read of 1.1.1 found — 1.1.2 | ● | ● | ● | ● |
-| 1.2.0 | detectors read once — 1.2.0 | ● | ● | ● | |
+| 1.2.0 | detectors read once — 1.2.0 | ● | ● | ● | ● |
 
 ## THE GAPS
 
