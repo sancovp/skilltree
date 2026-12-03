@@ -275,3 +275,25 @@ The library's names, every other command and the format on disk are unchanged. *
 failing on 1.1.1's code; FIRST USE run as written on a scratch folder of flat skills, every command answering as the
 README says; the README read whole by a fresh reader until it names nothing; the publish dry run; after the publish,
 the public repository's README read back and its root holding no `CLAUDE.md`.
+
+## 1.2.0 — detectors read once
+
+**At its end:** the installed detectors are found once per process and held: `detectors()` reads the entry points of the
+group `skilltree.detectors` the first time it is called and answers from what it holds after that, beside the detectors
+`register` adds; one new name, `refresh_detectors()`, drops what it holds so the next call reads the entry points again,
+and `load_errors()` names the failures of the read it holds. A program that measures many folders — `discover` once per
+folder, `validate` once per row, a viewer measuring a whole root — pays for the entry points once. `SkillTree.load` on a
+`skilltree.json` that is JSON but holds no `skilltree` key refuses in words, naming the file, and `tree`, `cohere` and
+`validate` exit 1 with that line and no traceback, as §2 and §3 say a missing manifest is refused. `emit --root-forest`
+on a folder of one skill, which roots it as a tree of one with no root made, says so, and names no synthesized root. The
+1.1.2 stage's sentence is written once, each of its clauses stated a single time, and `the-public-face.md` names 1.1.2's
+changes to the plugin's skill (the `tree` row, `emit`'s `--name`) among the versions that change its files.
+
+**What changes:** `detect.py` (the held read, `refresh_detectors`); `__init__.py` exporting it; `model.py`'s `load`; the
+`emit` message in `cli.py`; their tests, each failing on 1.1.2; the group pages of every changed line; this page's 1.1.2
+stage and `the-public-face.md`. The library gains one name and loses none; no command and no format on disk changes.
+**Proof:** a counter on the entry-point read shows one read across a `discover` of a tree of many folders and a
+`validate` of many rows, and a second read after `refresh_detectors()`; a detector installed after the first call is
+found only after `refresh_detectors()`; a `skilltree.json` with no `skilltree` key refused by `tree`, `cohere` and
+`validate`, each a line naming the file and exit 1, no traceback; `emit --root-forest` on a folder of one skill printing
+no synthesized root; the suite and the release flow's checks.
