@@ -93,9 +93,23 @@
       "status": "done",
       "blurb": "how to install the plugin and its position hook, which folder a command is pointed at, what each kind of node means, and what the Marketplace link is, the README read whole by a fresh reader before its release",
       "items": []
+    },
+    {
+      "id": "1.1.2",
+      "title": "what a re-read of 1.1.1 found",
+      "status": "in_progress",
+      "blurb": "`tree` showing each node's kind as the tree's manifest records it, FIRST USE's search lines meaning what they say, what a search hit's `version` gives, and the plugin published with no root `CLAUDE.md`",
+      "items": []
     }
   ],
   "changelog": [
+    {
+      "version": "v1.1.2",
+      "date": "2026-12-02",
+      "changes": [
+        "what a re-read of 1.1.1 found"
+      ]
+    },
     {
       "version": "v1.1.1",
       "date": "2026-12-02",

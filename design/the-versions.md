@@ -245,3 +245,33 @@ a scratch folder; a fresh reader's verdict, before the pull request, that the RE
 lacks nothing a newcomer needs to start; a fresh agent on each model that runs it, given only the plugin's skill and
 1.1.1 installed, running FIRST USE on a scratch folder and building a nested tree from Python, each step as the skill
 says; the publish dry run showing the README the public repository receives.
+
+## 1.1.2 — what a re-read of 1.1.1 found
+
+**At its end:** `skilltree tree` shows each node's kind as the tree's manifest records it: it reads the tree on disk, as
+`discover` does, and where the root holds a `skilltree.json` it takes each node's kind from the manifest's node at the
+same coordinate, so a materialized tree shows its `sc` root and `cor` branches where `discover`, which reads the folders
+alone, says `skill`. FIRST USE's search lines mean what they say on the tree its own `emit --root-forest` builds: the
+first ranks every skill and shows each hit's address, the second keeps the ranking to the branch at an address `tree`
+printed. The design says what a search hit's `version` gives a caller: the skill's `version` field when it holds a whole
+number — the number SkillTree writes on a version it places (§3) — and 1 otherwise, so an author's release number
+answers 1 and stays in the skill as written; which hit is a skill's newest is decided by the `-v<N>` of its identity,
+never by this field. FIRST USE also says what a skill folder holds (a `SKILL.md` with a `name` and a `description`), that
+`skilltree --version` answers once the command is installed, what `emit --root-forest` moves and journals and what it names
+the root, that a scope on the tree it builds keeps one skill, and that the Python snippet prints nothing when the tree is
+valid; that the command needs Python 3.11 (said in WHAT IT IS, above the Install section), that `~/my-project` stands for the
+reader's own folder, that how to install it where a Python refuses a system-wide install, what a skill's `SKILL.md` looks like, that search
+shows the best ten unless `--limit` asks for more, what `emit --root-forest` writes and which kinds its tree holds, which
+Python the snippet runs in, that Claude Code first offers the root's skill and its map, to commit before `emit`, that the plugin's skill installs it when it is missing, that `cohere` exits 1
+while it finds a drift, how a user-level `~/.claude` is pointed at, and what Claude Code offers once the tree is made;
+the plugin's skill names `emit`'s `--name`. And the plugin is published with no root `CLAUDE.md`: the folder keeps the scaffold's for the
+sessions that work in it, and the publisher leaves it out of the public repository (scalable-publishing 2.0.2), so an
+installed plugin carries none.
+
+**What changes:** `cli.py` (`tree_cmd`), its rows in `design/the-cli.md`, a test in `tests/test_cli.py`; the design's
+FIRST USE, ITS INTERFACE's `discover`/`tree` row, §5 and ITS VERSIONS; `design/navigation.md`'s `search` row;
+`design/CLAUDE.md`; `.claude/rules/design_toc.md`, the table of contents this design owes past five hundred lines; the README written again from them; both build files at 1.1.2, `CHANGELOG.md` and the site's data.
+The library's names, every other command and the format on disk are unchanged. **Proof:** the suite, the new test
+failing on 1.1.1's code; FIRST USE run as written on a scratch folder of flat skills, every command answering as the
+README says; the README read whole by a fresh reader until it names nothing; the publish dry run; after the publish,
+the public repository's README read back and its root holding no `CLAUDE.md`.

@@ -5,7 +5,7 @@ REFERENCE DETAIL — READ when its topic is the active task; NOT deprecated, NOT
 Details `DESIGN.md` §5. The versions that change these files are in `the-versions.md`: 0.4.2 (hidden folders skipped
 only below the folder searched, a quoted description read back, the command line searching a tree's skills, any query
 answered), 0.6.0 (the identity parser from the model, the map refusing a loaded skills folder), 0.7.0 (newest-version
-descent), 1.1.0 (a skill's name, description, version and body read through the skill type).
+descent), 1.1.0 (a skill's name, description, version and body read through the skill type), 1.1.2 (what a hit's `version` gives, stated).
 
 ## The design of this group
 
@@ -22,7 +22,7 @@ files and folders below the folder skipped (folder mode); the command line picks
 through the skill type, so a quoted description reads back as its text and a description over several lines is
 indexed whole; a page with no frontmatter `name` takes its first line as its name. A query's words are passed as quoted terms joined as alternatives, so an operator word
 is searched as a word and a query with no word finds nothing; the ranking is BM25; a scope keeps a coordinate and everything under it; a facet keeps the hits carrying
-one tag, which a caller's tagger made from a frontmatter field the caller names; newest-only keeps each logical skill's highest version, SkillTree's integer `version` (1 when it has none).
+one tag, which a caller's tagger made from a frontmatter field the caller names; newest-only keeps each logical skill's highest `-v<N>`; each hit's `version` is the skill's `version` field when it holds a whole number, the number SkillTree writes on a version it places, and 1 otherwise, so an author's release number answers 1.
 
 ## `src/skilltree/mapper.py` — 130 lines
 

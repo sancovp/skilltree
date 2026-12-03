@@ -24,6 +24,7 @@ Phases: DESIGNED · BUILT · SEEN WORKING · RELEASED (`22-seq-release-skilltree
 | 1.0.0 | the positional map — 1.0.0 | ● | ● | | ● |
 | 1.1.0 | the skill as a type — 1.1.0 | ● | ● | ● | ● |
 | 1.1.1 | a README to start from — 1.1.1 | ● | ● | ● | ● |
+| 1.1.2 | what a re-read of 1.1.1 found — 1.1.2 | ● | ● | ● | |
 
 ## THE GAPS
 
@@ -60,11 +61,13 @@ that closes it.
 | `emit`, `cohere`, `relink`, `validate`, `materialize`, `rows` and `forest` hardcoded `.claude/skills` instead of using `node_skills_dir`, causing `emit --root-forest` on a user-level `.claude` folder to nest `.claude/.claude/skills` — §2 · §3 · 0.6.0 | ● | ● | ● |
 | maps left after their node moved, placements called present while dangling, relative map paths through links, a hook that wrote before it showed, form flips, two trees' links overwritten, the ledger lost on rebuild, names past 64, maps read as hits — §13 · §4 · 1.0.0 | ● | ● | ● |
 | the source distribution left out `CHANGELOG.md` and `assets/header.svg`, which the README links to, so its long description's links resolved to nothing inside it — §9 · 1.1.0 | ● | ● | ● |
-| a search hit's `version` is SkillTree's version — 1 for a skill whose frontmatter holds an author's release number, where 1.0.0 read its leading digits — and the design does not say what a hit's `version` gives a caller (the review of pull request 2921) — §5 · the next version | ● | | |
-| the plugin's root carries the project's `CLAUDE.md`, which an install copies into the plugin (measured: `skilltree@sancrev-marketplace` 1.1.0's installed copy holds it), where a plugin's root carries none — §9 · §1 · a later version | ● | | |
-| `skilltree tree` prints `(skill)` for every node of a materialized tree, its `sc` root and `cor` branches among them, because `discover` gives each node the kind `skill` and never reads the manifest's kinds (a fresh run on Sonnet and on Haiku, 1.1.1) — §3 · §7 · a later version | ● | | |
-| `design/CLAUDE.md` names `the-versions.md` as every version from 0.1.0 to 1.1.0, where the page holds 1.1.1 (the review of pull request 2936) — §9 · the next version | ● | | |
-| FIRST USE's `search … --scope 0.1` finds nothing on the tree its own `emit --root-forest` builds, which numbers the skills by name, so the skill the line means lands elsewhere (the review of pull request 2936) — the README's FIRST USE · the next version | ● | | |
+| a search hit's `version` is SkillTree's version — 1 for a skill whose frontmatter holds an author's release number, where 1.0.0 read its leading digits — and the design does not say what a hit's `version` gives a caller (the review of pull request 2921) — §5 · 1.1.2 | ● | ● | |
+| the plugin's root carries the project's `CLAUDE.md`, which an install copies into the plugin (measured: `skilltree@sancrev-marketplace` 1.1.0's installed copy holds it), where a plugin's root carries none — §9 · §1 · 1.1.2, by scalable-publishing 2.0.2 | ● | ● | |
+| `skilltree tree` prints `(skill)` for every node of a materialized tree, its `sc` root and `cor` branches among them, because `discover` gives each node the kind `skill` and never reads the manifest's kinds (a fresh run on Sonnet and on Haiku, 1.1.1) — §3 · §7 · 1.1.2 | ● | ● | |
+| `design/CLAUDE.md` names `the-versions.md` as every version from 0.1.0 to 1.1.0, where the page holds 1.1.1 (the review of pull request 2936) — §9 · 1.1.2 | ● | ● | |
+| FIRST USE's `search … --scope 0.1` finds nothing on the tree its own `emit --root-forest` builds, which numbers the skills by name, so the skill the line means lands elsewhere (the review of pull request 2936) — the README's FIRST USE · 1.1.2 | ● | ● | |
+| `detectors()` reads every installed package's entry points on each call, once per folder `discover` reads and per row `validate` checks (105 of 110 s of ChainCompiler's adoption of the monorepo root); a cache needs a refresh name, a minor version — §4 · a later version | ● | | |
+| `emit --root-forest` on a folder of one skill says `emitted 1 node(s) under 0-x (synthesized root)` while the skill itself is the root, a tree of one (the README's seventh reading, 1.1.2) — §3 · a later version | ● | | |
 
 ## OPEN
 

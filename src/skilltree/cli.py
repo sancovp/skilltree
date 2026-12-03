@@ -145,14 +145,20 @@ def watch_cmd(root: Path, rules_dir: Path | None, interval: float, once: bool, r
 @main.command(name="tree")
 @click.argument("root", type=click.Path(exists=True, file_okay=False, path_type=Path))
 def tree_cmd(root: Path) -> None:
-    """Show the coordinate tree on disk — every node with its `<coord>-<name>` address —
-    by reading the live filesystem (the materialized / skilltree-mapped structure)."""
+    """Show the coordinate tree on disk — every node with its `<coord>-<name>` address — read from the live
+    filesystem as `discover` reads it, each node's kind taken from the manifest's node at the same coordinate where
+    the root holds a `skilltree.json`, since the folders alone cannot say a node's kind."""
     from .cohere import discover
-    from .model import skill_name
+    from .model import SkillTree, assign_coords, skill_name
     root_node = discover(root).root
+    kinds: dict[str, str] = {}
+    if (root / "skilltree.json").is_file():
+        canon = SkillTree.load(root / "skilltree.json")
+        assign_coords(canon.root)
+        kinds = {n.coord: n.kind for n in canon.nodes() if n.coord is not None}
 
     def show(node, depth: int = 0) -> None:
-        click.echo("  " * depth + f"{skill_name(node)} ({node.kind})")
+        click.echo("  " * depth + f"{skill_name(node)} ({kinds.get(node.coord, node.kind)})")
         for c in node.children:
             show(c, depth + 1)
     show(root_node)

@@ -55,6 +55,18 @@ def test_cli_first_use_lifecycle_and_relink(tmp_path: Path):
     assert r.exit_code == 1 and "bare_forest" in r.output
 
 
+def test_cli_tree_shows_each_node_kind_as_the_manifest_records_it(tmp_path: Path):
+    # the README's Python tree: a skill chain over two chains of reasoning; `discover` reads the folders alone and says
+    # `skill`, while `tree` takes each node's kind from the manifest beside the tree
+    tree = SkillTree(TreeNode("root", "sc", children=[TreeNode("debug", "cor"), TreeNode("explain", "cor")]))
+    materialize(tree, tmp_path / "out", coords=True)
+    r = CliRunner().invoke(main, ["tree", str(tmp_path / "out")])
+    assert r.exit_code == 0, r.output
+    assert r.output.splitlines() == ["0-root (sc)", "  0.1-debug (cor)", "  0.2-explain (cor)"], r.output
+    r = CliRunner().invoke(main, ["tree", str(_flat(tmp_path / "flat"))])
+    assert r.exit_code == 0 and "(skill)" in r.output, r.output   # no manifest: the kinds `discover` reads
+
+
 def test_cli_build_validate_fold_detectors_and_project(tmp_path: Path):
     runner = CliRunner()
     src = tmp_path / "src-tree"

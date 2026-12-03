@@ -23,6 +23,7 @@ from; the numbered sections after them are the design itself, one section per fe
 - for walking a tree under Codex or Gemini, which load skills otherwise than Claude Code → §12 · `design/adapters.md`
 - for the positional map — where the agent is, shown wherever it stands — and the position hook → §13 · `design/position.md`
 - for releasing a version → the dev flow `.claude/rules/22-seq-release-skilltree.md`
+- for where a recurring question's answer is, and every heading's line → `.claude/rules/design_toc.md`, regenerated with every edit of this design
 - for where anything stands → the board, `.claude/rules/skilltree_dev_states.md`; for the history →
   `CHANGELOG.md`
 - PROGRAM TEXT: `skills/` · `papers/`
@@ -33,7 +34,7 @@ from; the numbered sections after them are the design itself, one section per fe
 SkillTree turns a flat folder of agent skills into a tree that a model walks one layer at a time. Every skill gets an
 address (`0`, `0.1`, `0.1.1`), every branch tells the model what lies below it and how to go down into it, and a set
 of checks keeps the tree true as skills are added, moved or removed. It is a Python library and a command line,
-`skilltree`, published on PyPI as `agent-skilltree`, and it ships as a Claude Code plugin whose one skill teaches
+`skilltree`, for Python 3.11 or later, published on PyPI as `agent-skilltree`, and it ships as a Claude Code plugin whose one skill teaches
 Claude to install and use it.
 
 ## THE PROBLEM IT SOLVES
@@ -51,39 +52,81 @@ deep it has gone, not with how many skills exist.
 
 ## FIRST USE
 
-The Install line installs the `skilltree` command alone. In Claude Code, install the plugin instead: it is listed in
-`sancrev-marketplace`, the catalog of its author's plugins (the Marketplace link under Links):
+The Install line installs the command alone; where a Python refuses a system-wide install (one its maker manages),
+install it in a virtual environment or with `pipx install agent-skilltree`. In Claude Code, install
+the plugin instead, from a shell where Claude Code's `claude` command is installed: it is listed in `sancrev-marketplace`, the catalog of its author's plugins (the Marketplace link under
+Links):
 
 ```bash
 claude plugin marketplace add sancovp/sancrev-marketplace
 claude plugin install skilltree@sancrev-marketplace
 ```
 
-The plugin brings the skill that teaches Claude SkillTree (Claude installs the `skilltree` command itself the first
-time it needs it) and the position hook, which shows Claude where it stands each time it reads into a tree.
+The plugin brings the skill that teaches Claude SkillTree — the first time Claude needs the `skilltree` command and does
+not find it, the skill has it run `pip install agent-skilltree` in the Python on its PATH — and the position hook, which
+shows Claude where it stands each time it reads into a tree. Once installed, `claude plugin list` shows
+`skilltree@sancrev-marketplace` enabled, and a new session's skills hold `skilltree:skilltree`.
+`skilltree --version` answers once the command is installed.
 
-Then point it at a project: the folder that holds a `.claude/skills` folder, or a `.claude` folder itself. See what
-shape it is in, turn it into a tree, and undo it if you want:
+Then point it at a project: the folder that holds a `.claude/skills` folder, or a `.claude` folder itself. A skill is a
+folder in it holding a `SKILL.md` whose frontmatter carries a `name` and a `description` — a skill missing either does
+not load; when `emit` roots a skill with no description it writes one, a summary of what the skill opens to, and
+`skilltree validate`, which checks a tree, refuses a node whose skill lacks either — as
+`.claude/skills/deploy/SKILL.md` does:
+
+```markdown
+---
+name: deploy
+description: ship the current branch to production, and roll it back if a check fails
+---
+
+The steps the skill teaches.
+```
+
+Run these in order — see what shape it is in, turn it into a tree, then show it, search it and undo it (`~/my-project` stands for your own project folder, and `--name` for the name its
+root takes):
 
 ```bash
 skilltree cohere ~/my-project            # is it a tree, or a flat pile with no root?
 skilltree emit ~/my-project --root-forest --name my-project   # make it a tree, in place
 skilltree tree ~/my-project              # show the tree, every skill by its address
-skilltree search ~/my-project "deploy rollback" --scope 0.1   # search inside one branch
-skilltree unemit ~/my-project            # put everything back exactly as it was
+skilltree search ~/my-project "deploy rollback"   # rank every skill and the root, the best ten (--limit for more); each hit shows its address
+skilltree search ~/my-project "deploy rollback" --scope 0.2   # rank only inside the branch at 0.2, an address the tree command printed
+skilltree unemit ~/my-project            # put everything back exactly as it was, a flat pile cohere reports again
 ```
+
+`emit --root-forest` moves each skill folder whole into a folder of its own beside `.claude` (inside it, when the folder
+pointed at is a `.claude` folder), which holds that node's `.claude/skills`, gives the root of a folder of two or more skills the project's name or `--name`'s (a folder of one skill
+is already a tree of one, rooted at that skill), writes the tree's manifest, `skilltree.json`, writes beside each node's skill its positional map
+(`<address>-<name>-where-you-are`), and records every move in `.emit-journal.json`, which `unemit` replays backwards — so commit the project first, or
+copy it, and `unemit` is the undo. The root it synthesizes is a skill chain (`sc`), and
+each skill it roots stays a plain skill (`skill`). On the tree it builds every skill is one branch of the root, numbered in name order, so a
+scope keeps one skill; on a nested tree a scope keeps a branch and everything beneath it. `cohere` exits 1 while it finds
+a drift, a flat pile with no root among them, and 0 once the tree is coherent. Your user-level skills are walked the same
+way: `skilltree cohere ~/.claude`, and `emit --root-forest` there moves them out of `~/.claude/skills` into the tree,
+`unemit` moving them back.
+
+Then open Claude Code in the project: of the whole tree it offers only the root's two skills, `0-my-project` and its
+positional map `0-my-project-where-you-are`, which says where in the tree Claude stands. A new session's list of skills
+shows those two beside Claude Code's own, and no deeper node. When Claude uses
+its Read tool on the breadcrumb a branch's skill ends with, Claude Code loads that branch's own skills folder — its skill,
+which ends with its children's breadcrumbs — and the position hook shows Claude where in the tree it stands.
 
 From a clone of the repository, `pip install -e .` installs the same command as the Install line.
 
-From Python:
+From Python, run from an empty folder:
 
 ```python
 from skilltree import SkillTree, TreeNode, materialize, validate
 
 tree = SkillTree(TreeNode("root", "sc", children=[TreeNode("debug", "cor"), TreeNode("explain", "cor")]))
-materialize(tree, "out/", coords=True)    # write it to disk
+materialize(tree, "out/", coords=True)    # write it to disk, each node named by its address (0, 0.1, 0.2)
 assert validate("out/") == []             # every branch can be walked
 ```
+
+The snippet runs in a Python where `agent-skilltree` is installed — a `pipx` install gives you the command alone, so
+install it with `pip` into the Python you run. It prints nothing when the tree is valid, and leaves the tree in `out/` in the folder it runs from, apart from any
+project, where `skilltree tree out/` shows it.
 
 Each node names its kind, which says what its skill holds: `skill` a plain skill, `sc` a skill chain (a sequence of
 skills composed into one), `cor` a chain of reasoning, `ac` an attention chain. Here the root is a skill chain over two
@@ -95,7 +138,7 @@ The command line, `skilltree <command>`:
 
 | command | what it does |
 |---|---|
-| `discover <root>` · `tree <root>` | read the tree that is actually on disk and print it, every skill by its address |
+| `discover <root>` · `tree <root>` | read the tree that is actually on disk and print it, every skill by its address and kind: `discover` reads the folders alone, and `tree` takes each node's kind from the manifest beside the tree when there is one |
 | `cohere <root>` | report where the tree on disk has drifted from its recorded shape; exits 1 on any drift |
 | `emit <root> [--root-forest] [--name N] [--localize]` | rewrite addresses and breadcrumbs in place; `--root-forest` turns a flat folder into a tree, moving each skill whole and recording every move |
 | `unemit <root>` | undo the last journaled step — a tree-making `emit` or a `place` — exactly; run again, the step before |
@@ -104,7 +147,7 @@ The command line, `skilltree <command>`:
 | `build <manifest> <root> [--localize]` | write a tree from its manifest, then check it |
 | `validate <root>` | check that every node loads and every breadcrumb leads somewhere |
 | `map <folder> [--write]` | render any folder as one addressed index file |
-| `search <folder> <query> [--scope C] [--ext E] [--limit N] [--all-versions]` | ranked search over any folder, optionally inside one branch; a skill kept in several versions answers with its newest unless every version is asked for |
+| `search <folder> <query> [--scope C] [--ext E] [--limit N] [--all-versions]` | ranked search over any folder, optionally inside one branch; a skill kept in several versions answers with its newest unless every version is asked for; each hit's `version` is the skill's `version` field when it is a whole number, and 1 otherwise |
 | `fold <target> --into <node> --tree <root> [--kind K] [--what-for TEXT] [--name NAME] [--absolute]` | add a pointer row to a node's table; `--kind` names a kind a detector speaks for |
 | `adapt codex\|gemini <root> [<target>] [--node N]` | write the layer of a node — its skill and each child's, with their summaries — into the `.agents/skills/` folder Codex or Gemini reads, each skill saying how to descend under that agent |
 | `detectors` | list the detectors installed: each kind SkillTree has been taught beyond a skill |
@@ -172,6 +215,7 @@ which load skills from an `.agents/skills/` folder instead, walk the same tree t
 - **1.0.0** — the positional map: wherever the agent stands, it is shown the branches above it and around it, and skills placed by the graph that owns them are restored when missing.
 - **1.1.0** — the skill as a type: one model of a skill folder, read and written whole, every field kept, so a program that handles skills builds on it instead of parsing `SKILL.md` its own way.
 - **1.1.1** — a README to start from: how to install the plugin and its position hook, which folder a command is pointed at, what each kind of node means, and what the Marketplace link is, the README read whole by a fresh reader before its release.
+- **1.1.2** — what a re-read of 1.1.1 found: `tree` showing each node's kind as the tree's manifest records it, FIRST USE's search lines meaning what they say, what a search hit's `version` gives, and the plugin published with no root `CLAUDE.md`.
 
 ## §1 What SkillTree ends as, and how it installs
 
@@ -344,7 +388,10 @@ answered and never raises. A caller may pass a tagger and the
 name of a frontmatter field: the tagger turns each skill's value of that field into tags, a facet the search can filter
 by; SkillTree ships no tagger and names none, so a system that steers retrieval plugs its own in. A skill kept in
 several versions (§3) answers with its newest by default, and every version when asked (`newest_only=False`,
-`--all-versions`); two skills of one name in different branches stay apart, being keyed by their coordinates. A
+`--all-versions`); two skills of one name in different branches stay apart, being keyed by their coordinates. Which
+hit is a skill's newest is decided by the `-v<N>` of its identity. Each hit also carries a `version`: the skill's
+`version` field when it holds a whole number — the number SkillTree writes on a version it places (§3) — and 1
+otherwise, so a skill whose author wrote a release number such as `1.4.0` answers 1 and keeps that field as written. A
 description written as a quoted YAML scalar is read back as its text, and one whose escapes only YAML reads as the
 text inside its quotes — never an error. A dense,
 meaning-based layer joins only when misses that BM25 cannot catch are recorded.

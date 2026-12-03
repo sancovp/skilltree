@@ -25,9 +25,9 @@ skilltree --help >/dev/null 2>&1 || pip install agent-skilltree
 
 | Command | What it does |
 |---|---|
-| `skilltree tree <root>` | show the coordinate tree on disk |
+| `skilltree tree <root>` | show the coordinate tree on disk, each node's kind as the tree's manifest records it |
 | `skilltree cohere <root>` | report drift between reality and the coherent shape (a bare forest, stale breadcrumbs, flat drops) |
-| `skilltree emit <root> [--root-forest] [--localize]` | re-cohere in place; `--root-forest` tree-ifies a flat forest (lossless — every move journaled); breadcrumbs portable unless `--localize` |
+| `skilltree emit <root> [--root-forest] [--name N] [--localize]` | re-cohere in place; `--root-forest` tree-ifies a flat forest under a synthesized root `0-<the folder's name>`, or `--name`'s (lossless — every move journaled); breadcrumbs portable unless `--localize` |
 | `skilltree relink <root> [--localize]` | rewrite only the breadcrumb paths: portable (relative to each node's folder — what you commit and ship) or absolute for this machine (`--localize`, after installing a tree) |
 | `skilltree unemit <root>` | reverse the last journaled step (a tree-making emit or a place), byte-for-byte; run again for the step before |
 | `skilltree place <skill> --into <node> --tree <root>` | put a skill folder under a node: a new name is a new child, a name the node already has becomes its next version (the earlier kept as `-v1`, the breadcrumb led to the newest) |

@@ -243,7 +243,7 @@ Detectors (`detect.py`, and every path a kind takes: `cohere.discover`, `cohere.
 | 325-336 | `test_detector_check_receives_holder_skill_dir_for_relative_paths` | `validate` hands a detector's `check` the node's skill folder so relative row paths resolve directly |
 | 337-371 | `test_discover_asks_detectors_about_folders_carrying_dotclaude_skills` | `discover` asks detectors about empty `.claude/skills` scaffolds, standalone trees with `skilltree.json`, and uncoordinated detected folders while preserving tree children |
 
-## `tests/test_cli.py` — 135 lines
+## `tests/test_cli.py` — 147 lines
 
 The command line (`cli.py`) and stylesheet hygiene (`site/style.css`).
 
@@ -252,10 +252,11 @@ The command line (`cli.py`) and stylesheet hygiene (`site/style.css`).
 | 1-12 | docstring and imports | — |
 | 13-19 | `_flat` | writes a flat skills folder |
 | 20-56 | `test_cli_first_use_lifecycle_and_relink` | `cohere`, `emit --root-forest`, `tree`, `discover`, `validate`, `search --scope`, `relink` and `unemit` through click's runner |
-| 57-88 | `test_cli_build_validate_fold_detectors_and_project` | `build`, `fold`, `detectors`, `project` (`progressive` and `flat`) and `validate` failure exit code |
-| 89-117 | `test_cli_notify_watch_remedy_and_map_refusal` | `notify --remedy`, `watch --once --remedy`, `map` stdout, `map --write` refusal on `.claude/skills` and success on plain folders |
-| 118-124 | `test_cli_demo_runs_and_catches_corruption` | `demo` runs end to end and catches the corrupted breadcrumb |
-| 125-135 | `test_site_stylesheet_has_no_unused_or_missing_page_classes` | `site/style.css` drops unused rules and defines `.checklist` and `.cta-band` |
+| 57-68 | `test_cli_tree_shows_each_node_kind_as_the_manifest_records_it` | `tree` on the README's Python tree prints its `sc` root and `cor` branches, each node's kind as the manifest records it, while a folder with no manifest prints the kinds `discover` reads |
+| 69-100 | `test_cli_build_validate_fold_detectors_and_project` | `build`, `fold`, `detectors`, `project` (`progressive` and `flat`) and `validate` failure exit code |
+| 101-129 | `test_cli_notify_watch_remedy_and_map_refusal` | `notify --remedy`, `watch --once --remedy`, `map` stdout, `map --write` refusal on `.claude/skills` and success on plain folders |
+| 130-136 | `test_cli_demo_runs_and_catches_corruption` | `demo` runs end to end and catches the corrupted breadcrumb |
+| 137-147 | `test_site_stylesheet_has_no_unused_or_missing_page_classes` | `site/style.css` drops unused rules and defines `.checklist` and `.cta-band` |
 
 ## `tests/test_versions.py` — 204 lines
 
