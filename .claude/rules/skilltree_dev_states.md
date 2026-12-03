@@ -25,7 +25,7 @@ Phases: DESIGNED · BUILT · SEEN WORKING · RELEASED (`22-seq-release-skilltree
 | 1.1.0 | the skill as a type — 1.1.0 | ● | ● | ● | ● |
 | 1.1.1 | a README to start from — 1.1.1 | ● | ● | ● | ● |
 | 1.1.2 | what a re-read of 1.1.1 found — 1.1.2 | ● | ● | ● | ● |
-| 1.2.0 | detectors read once — 1.2.0 | ● | | | |
+| 1.2.0 | detectors read once — 1.2.0 | ● | ● | ● | |
 
 ## THE GAPS
 
@@ -67,10 +67,16 @@ that closes it.
 | `skilltree tree` prints `(skill)` for every node of a materialized tree, its `sc` root and `cor` branches among them, because `discover` gives each node the kind `skill` and never reads the manifest's kinds (a fresh run on Sonnet and on Haiku, 1.1.1) — §3 · §7 · 1.1.2 | ● | ● | ● |
 | `design/CLAUDE.md` names `the-versions.md` as every version from 0.1.0 to 1.1.0, where the page holds 1.1.1 (the review of pull request 2936) — §9 · 1.1.2 | ● | ● | ● |
 | FIRST USE's `search … --scope 0.1` finds nothing on the tree its own `emit --root-forest` builds, which numbers the skills by name, so the skill the line means lands elsewhere (the review of pull request 2936) — the README's FIRST USE · 1.1.2 | ● | ● | ● |
-| `detectors()` reads every installed package's entry points on each call, once per folder `discover` reads and per row `validate` checks (105 of 110 s of ChainCompiler's adoption of the monorepo root); a cache needs a refresh name, a minor version — §4 · 1.2.0 | ● | | |
-| `emit --root-forest` on a folder of one skill says `emitted 1 node(s) under 0-x (synthesized root)` while the skill itself is the root, a tree of one (the README's seventh reading, 1.1.2) — §3 · 1.2.0 | ● | | |
-| `SkillTree.load` on a `skilltree.json` that is JSON but holds no `skilltree` key raises an uncaught `KeyError`, so `tree`, `cohere` and `validate` exit 1 with a traceback where a refusal naming the file belongs (the review of pull request 2940) — §3 · 1.2.0 | ● | | |
-| `design/the-public-face.md` names the versions changing its files only up to 1.1.1, and `design/the-versions.md`'s 1.1.2 "At its end" sentence repeats its clauses and does not parse — 1.2.0 | ● | | |
+| `detectors()` reads every installed package's entry points on each call, once per folder `discover` reads and per row `validate` checks (105 of 110 s of ChainCompiler's adoption of the monorepo root); a cache needs a refresh name, a minor version — §4 · 1.2.0 | ● | ● | ● |
+| `emit --root-forest` on a folder of one skill says `emitted 1 node(s) under 0-x (synthesized root)` while the skill itself is the root, a tree of one (the README's seventh reading, 1.1.2) — §3 · 1.2.0 | ● | ● | ● |
+| `SkillTree.load` on a `skilltree.json` that is JSON but holds no `skilltree` key raises an uncaught `KeyError`, so `tree`, `cohere` and `validate` exit 1 with a traceback where a refusal naming the file belongs (the review of pull request 2940) — §3 · 1.2.0 | ● | ● | ● |
+| `design/the-public-face.md` names the versions changing its files only up to 1.1.1, and `design/the-versions.md`'s 1.1.2 "At its end" sentence repeats its clauses and does not parse — 1.2.0 | ● | ● | ● |
+| the plugin skill's description lists `discover`, which its command table has no row for, and leaves out `tree`, `relink` and `notify`, which have rows (the 1.2.0 pages reader) — §9 · the version after 1.2.0 | ● | | |
+| the plugin skill's setup line, `skilltree --help … || pip install agent-skilltree`, says nothing of Python 3.11 or of a Python that refuses a system-wide install, which FIRST USE says (the 1.2.0 pages reader) — §9 · the version after 1.2.0 | ● | | |
+| the plugin skill's command table has no row for `discover`, `build` or `demo`, while §9 says its body names every command (the 1.2.0 pages reader) — §9 · the version after 1.2.0 | ● | | |
+| a `skilltree.json` that is not JSON makes `tree`, `cohere` and `validate` print a `json.JSONDecodeError` traceback, where a refusal naming the file belongs (the review of pull request 2951) — §3 · the version after 1.2.0 | ● | | |
+| a manifest whose `skilltree` value is not a mapping (`{"skilltree": 5}`) raises an `AttributeError` traceback from `from_manifest`, past the keyless guard's own boundary (the review of pull request 2951) — §3 · the version after 1.2.0 | ● | | |
+| `refresh_detectors()` drops the held read's load failures but not a row refused for its name, so `load_errors()` still names it and `skilltree detectors` keeps exiting 1 (the review of pull request 2951) — §4 · the version after 1.2.0 | ● | | |
 
 ## OPEN
 

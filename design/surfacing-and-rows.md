@@ -24,7 +24,10 @@ removing only this tree's links. A forest root is no tree's projection and no le
 plugging in a detector, under the entry-point group `skilltree.detectors` or by `register` in a running program. A
 detector names its kind, recognizes one in a folder, says what its table shows, and checks a row, returning problems
 that are plain records: a kind, a level, a file, what is wrong, why, and the fix. Two detectors may name one kind: the
-first defines it and both check it. SkillTree ships no detector and its source names no kind but a skill.
+first defines it and both check it. The installed detectors are read from the entry points once per process and held,
+so a `discover` of many folders and a `validate` of many rows read them once; `refresh_detectors` drops what is held so
+the next call reads them again, and `load_errors` names the failures of the read it holds. SkillTree ships no
+detector and its source names no kind but a skill.
 
 **Rows on a node** are pointers a node holds, by kind: a name, what the thing is for, where it lives, and whatever its
 detector's columns add. `discover` puts on a node the rows the detectors find in the folders beside it; `rows.py`'s
@@ -73,25 +76,27 @@ The one operation that adds a row by hand. Imported by `__init__.py` — which a
 | 21-100 | `add_row` | refuses a missing manifest, a plain-kind target with no `SKILL.md`, a target that does not exist and an unknown node; points the row at the target's `SKILL.md` when it has one, else at the target; names it from the skill's `name`, read through the skill type, else its folder (a file's folder), and refuses a name that is not one path segment; stores its path relative to the node's skill folder unless asked for absolute; records the kind's heading and columns from its defining detector, or the extra keys given when none is installed, keeping every column the kind already had (`model.set_kind_meta`); upserts by name; saves the manifest; rewrites only the node's `SKILL.md`; reports the row and whether it replaced one | `fold`, `cli fold_cmd`, callers of the library, the tests | `Skill.read`, `cohere._rewrite_node_md`, `find_node`, `SkillTree.load`, `SkillTree.save`, `detect.for_kind`, `model.set_kind_meta` |
 | 101-107 | `fold` | `add_row` with the plain kind | callers of the library, the tests | `add_row` |
 
-## `src/skilltree/detect.py` — 149 lines
+## `src/skilltree/detect.py` — 165 lines
 
-The detectors: the one way a package teaches SkillTree a kind beyond a skill (`DESIGN.md` §4). Imported by `__init__.py`, `rows.py`, `cohere.py`, `validate.py` and the command line's `detectors`. It imports only the standard library.
+The detectors: the one way a package teaches SkillTree a kind beyond a skill (`DESIGN.md` §4). Imported by `__init__.py`, `rows.py`, `cohere.py`, `validate.py` and the command line's `detectors`. It imports only the standard library. The entry points are read once per process and held, so a program measuring many folders pays for them once; `refresh_detectors` drops what is held.
 
 | lines | what it is | what it does | called by | calls |
 |---|---|---|---|---|
-| 1-12 | the module's docstring | what a detector is, the one path every kind takes through SkillTree, how one is registered, and that SkillTree ships none | — | — |
-| 13-20 | imports and constants | `GROUP`, the entry-point group `skilltree.detectors`; `LEVELS`, a finding's two levels | — | `importlib.metadata.entry_points` |
-| 21-38 | `Problem` | one thing a check found wrong with a row, a plain record: its kind, exactly what is wrong, its level (error or warning), the file, why it is wrong, what fixes it, and the detector it came from; printed as one line | a detector's `check`, `check_row`, `validate._check_rows` | — |
-| 39-55 | `Detector` | a detector for one kind: `kind`, `heading`, `columns`, `name`; `detect(folder)` returns a row or nothing; `check(row, node_dir)` returns problems; a package subclasses it or passes any object with the same members | packages that plug a kind in, the tests | — |
-| 56-66 | `register` | the list of detectors added in a running program and the list of load errors; adds a detector once | a program that plugs a detector in without installing a package, the tests | — |
-| 67-71 | `unregister` | removes a registered detector | the tests | — |
-| 72-83 | `_from_entry_points` | loads every entry point of the group in name order, making an instance of a class or a factory; a plug-in that fails to load is recorded with its reason and skipped | `detectors` | `entry_points` |
-| 84-88 | `detectors` | every detector installed, then every one registered | `for_kind`, `detect_rows`, `cli detectors_cmd`, the tests | `_from_entry_points` |
-| 89-95 | `load_errors` | the entry points that failed at the last `detectors` call | `cli detectors_cmd` | — |
-| 96-100 | `for_kind` | the detectors that speak for a kind, the defining one first | `check_row`, `rows.add_row`, `validate._check_rows` | `detectors` |
-| 101-104 | `who` | a detector's name for a finding: its `name`, else its kind | `check_row`, `cli detectors_cmd` | — |
-| 105-108 | `heading_of` | a detector's table heading: its `heading`, else its kind capitalized | `rows.add_row`, `cohere._attach_rows`, `cli detectors_cmd` | — |
-| 109-132 | `detect_found` | asks every detector about one folder, loading the detectors once: kind → the row found, by the first detector of the kind to return one, and the kind's defining detector, the first of that kind in the same load; a row whose name is not one path segment is not taken and is kept for `load_errors` | `detect_rows`, `cohere._attach_rows` | `detectors`, `model.is_row_name` |
-| 133-137 | `detect_rows` | the same reading as kind → row alone | callers of the library, the tests | `detect_found` |
-| 138-149 | `check_row` | every check of every detector of a kind on one row, each problem stamped with the detector it came from and held to the two levels | `validate._check_rows` | `for_kind`, `who` |
+| 1-13 | the module's docstring | what a detector is, the one path every kind takes through SkillTree, how one is registered, that the entry points are read once and held until `refresh_detectors`, and that SkillTree ships none | — | — |
+| 14-23 | imports and constants | `GROUP`, the entry-point group `skilltree.detectors`; `LEVELS`, a finding's two levels | — | `importlib.metadata.entry_points` |
+| 24-41 | `Problem` | one thing a check found wrong with a row, a plain record: its kind, exactly what is wrong, its level (error or warning), the file, why it is wrong, what fixes it, and the detector it came from; printed as one line | a detector's `check`, `check_row`, `validate._check_rows` | — |
+| 42-58 | `Detector` | a detector for one kind: `kind`, `heading`, `columns`, `name`; `detect(folder)` returns a row or nothing; `check(row, node_dir)` returns problems; a package subclasses it or passes any object with the same members | packages that plug a kind in, the tests | — |
+| 59-64 | the module's state | `_registered`, the detectors a running program added; `_held`, the detectors the entry points gave, none until the first read; `_load_errors`, the failures of the read `_held` holds; `_refused`, each row a detector offered under a name that is not one path segment | the functions below | — |
+| 65-70 | `register` | adds a detector once | a program that plugs a detector in without installing a package, the tests | — |
+| 71-75 | `unregister` | removes a registered detector | the tests | — |
+| 76-92 | `_from_entry_points` | the first time, loads every entry point of the group in name order, making an instance of a class or a factory, a plug-in that fails to load recorded with its reason and skipped, and holds the result and its failures; every later call answers from what is held | `detectors` | `entry_points` |
+| 93-100 | `refresh_detectors` | drops what is held and its failures, so the next call reads the entry points again — after a package registering a detector is installed or removed while the program runs | callers of the library, the tests | — |
+| 101-106 | `detectors` | every detector installed (from the held read), then every one registered | `for_kind`, `detect_found`, `cli detectors_cmd`, the tests | `_from_entry_points` |
+| 107-113 | `load_errors` | the entry points that failed in the held read, and every row refused for its name | `cli detectors_cmd`, the tests | — |
+| 114-118 | `for_kind` | the detectors that speak for a kind, the defining one first | `check_row`, `rows.add_row`, `validate._check_rows` | `detectors` |
+| 119-122 | `who` | a detector's name for a finding: its `name`, else its kind | `check_row`, `cli detectors_cmd` | — |
+| 123-126 | `heading_of` | a detector's table heading: its `heading`, else its kind capitalized | `rows.add_row`, `cohere._attach_rows`, `cli detectors_cmd` | — |
+| 127-150 | `detect_found` | asks every detector about one folder: kind → the row found, by the first detector of the kind to return one, and the kind's defining detector, the first of that kind in the same load; a row whose name is not one path segment is not taken and is kept for `load_errors` | `detect_rows`, `cohere._attach_rows` | `detectors`, `model.is_row_name` |
+| 151-155 | `detect_rows` | the same reading as kind → row alone | callers of the library, the tests | `detect_found` |
+| 156-165 | `check_row` | every check of every detector of a kind on one row, each problem stamped with the detector it came from and held to the two levels | `validate._check_rows` | `for_kind`, `who` |
 

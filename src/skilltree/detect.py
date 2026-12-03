@@ -7,7 +7,8 @@ holds the rows a detector returns, every writer of the node renders one table pe
 detector's check, and a flat projection links every row.
 
 A package registers a detector under the entry-point group `skilltree.detectors`; a running program adds one with
-`register`. Several detectors may speak for one kind: the first says what the kind is (its heading and columns, and
+`register`. The entry points are read once per process and held; `refresh_detectors` drops what is held, so the next
+call reads them again. Several detectors may speak for one kind: the first says what the kind is (its heading and columns, and
 which folders hold one), and every check of each runs on each row. SkillTree ships no detector.
 """
 from __future__ import annotations
@@ -56,7 +57,8 @@ class Detector:
 
 
 _registered: list = []
-_load_errors: list[str] = []
+_held: list | None = None                       # the detectors the entry points gave, read once per process
+_load_errors: list[str] = []                    # the failures of the read `_held` holds
 _refused: dict[tuple[str, str], str] = {}      # (detector, folder) → a row name that was not taken
 
 
@@ -72,24 +74,38 @@ def unregister(detector) -> None:
 
 
 def _from_entry_points() -> list:
-    out: list = []
+    """The detectors the entry points give: read the first time, and answered from what is held after that, so a
+    program that measures many folders reads the entry points once."""
+    global _held
+    if _held is None:
+        out: list = []
+        errors: list[str] = []
+        for ep in sorted(entry_points(group=GROUP), key=lambda e: e.name):
+            try:
+                obj = ep.load()
+                out.append(obj() if isinstance(obj, type) or (callable(obj) and not hasattr(obj, "kind")) else obj)
+            except Exception as exc:                   # a broken plug-in never stops the rest
+                errors.append(f"{ep.name}: {exc}")
+        _held, _load_errors[:] = out, errors
+    return list(_held)
+
+
+def refresh_detectors() -> None:
+    """Drop the detectors held from the entry points, so the next call reads them again — after a package that
+    registers one is installed or removed while the program runs."""
+    global _held
+    _held = None
     _load_errors.clear()
-    for ep in sorted(entry_points(group=GROUP), key=lambda e: e.name):
-        try:
-            obj = ep.load()
-            out.append(obj() if isinstance(obj, type) or (callable(obj) and not hasattr(obj, "kind")) else obj)
-        except Exception as exc:                       # a broken plug-in never stops the rest
-            _load_errors.append(f"{ep.name}: {exc}")
-    return out
 
 
 def detectors() -> list:
-    """Every detector installed (by entry point, in name order) and then every one registered here."""
+    """Every detector installed (by entry point, in name order, read once and held) and then every one registered
+    here."""
     return _from_entry_points() + list(_registered)
 
 
 def load_errors() -> list[str]:
-    """The entry points that failed to load at the last `detectors()` call, each with its reason, and every
+    """The entry points that failed to load in the read `detectors()` holds, each with its reason, and every
     row a detector offered under a name that is not one path segment."""
     return list(_load_errors) + [f"{d}: row name {n!r} for {f} is not one path segment"
                                  for (d, f), n in _refused.items()]

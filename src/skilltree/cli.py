@@ -7,12 +7,24 @@ import tempfile
 import click
 
 from .materialize import materialize, node_skill_md
-from .model import SkillTree, TreeNode
+from .model import ManifestError, SkillTree, TreeNode
 from .validate import validate
 from .skill import Skill
 
 
-@click.group()
+class _Group(click.Group):
+    """The command group: a file read as a tree's manifest that is not one is refused in one line naming it, exit 1,
+    whichever command read it."""
+
+    def invoke(self, ctx: click.Context):
+        try:
+            return super().invoke(ctx)
+        except ManifestError as e:
+            click.echo(f"✗ {e}", err=True)
+            raise SystemExit(1)
+
+
+@click.group(cls=_Group)
 @click.version_option(package_name="agent-skilltree", message="skilltree %(version)s")
 def main() -> None:
     """SkillTree — a nested tree of skill dirs wired by Read-breadcrumbs (validated)."""

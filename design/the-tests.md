@@ -212,51 +212,56 @@ Branch summaries (`model.compose_summary`, `materialize`, `search`).
 | 26-36 | `test_branch_is_retrievable_by_a_descendant_term` | a descendant's term finds its branch, not the sibling |
 | 37-45 | `test_internal_node_description_defaults_to_summary` | a branch with no description gets its summary |
 
-## `tests/test_detect.py` — 371 lines
+## `tests/test_detect.py` — 421 lines
 
 Detectors (`detect.py`, and every path a kind takes: `cohere.discover`, `cohere.emit`, `rows.add_row`, `validate`, `forest.project`).
 
 | lines | what it is | what it proves |
 |---|---|---|
-| 1-13 | docstring and imports | — |
-| 14-33 | `Recipes` | a test kind: a folder holding `recipe.txt` is a recipe, and a row must name who it serves |
-| 34-44 | `StrictRecipes` | a second detector of the same kind that adds a requirement and defines nothing |
-| 45-52 | `Tools` | a second kind: a folder holding `tool.sh` |
-| 53-65 | `plugged` | registers a detector for one test and removes it after |
-| 66-72 | `_tree` | a two-node tree |
-| 73-79 | `_recipe` | a folder holding a recipe |
-| 80-83 | `test_skilltree_ships_no_detector` | with nothing plugged in, no detector exists |
-| 84-107 | `test_a_registered_detector_finds_its_kind_and_its_rows_land_on_the_node` | `discover` finds the kind beside a bare forest and skips a folder that holds none; a tree-making `emit` stores the row relative, writes its table with its columns, passes the gate, and a re-cohere regenerates the table once |
-| 108-125 | `test_a_detector_installed_by_entry_point_is_found` | a package whose metadata names the entry-point group is found by `detectors` |
-| 126-141 | `test_a_row_added_by_hand_is_checked_by_its_detector` | a row that fails its detector's check fails the gate with the finding's fix and its detector's name; fixed, it passes and a flat projection links it |
-| 142-153 | `test_two_detectors_of_one_kind_both_check_each_row` | two detectors of one kind share one table, and each one's check runs on each row |
-| 154-166 | `test_two_kinds_on_one_tree_each_see_only_their_own` | two kinds on one folder each get only their own rows |
-| 167-182 | `test_a_row_whose_detector_is_gone_is_kept_shown_and_reported_once` | rows whose detector is not installed survive a re-cohere, keep their table, pass the gate and are reported once |
-| 183-206 | `test_a_kind_keeps_one_table_and_its_columns_when_its_detector_arrives` | a row added with no detector stands under `Rows: <kind>`; once the detector is installed and the row is added again the node holds one table, under the detector's heading, with the earlier column kept after the detector's; a second table written by hand under the old heading is an error of the gate, and the next write of the node removes it |
-| 207-222 | `test_the_package_names_nothing_built_on_it` | no line of the package's source holds a name of a thing built on it, the one alias line excepted |
-| 223-237 | `test_a_plain_row_must_name_a_file_and_a_detectors_row_may_name_a_folder` | a row of a detector's kind may point at a folder and passes the gate; a plain row whose path is a folder is an error of the gate |
-| 238-246 | `Escaping` | a test detector that names its row with a path out of any folder |
-| 247-275 | `test_a_row_name_that_is_not_one_folder_name_is_refused_everywhere` | a row named with a path is not taken by `discover` and is listed with its detector, is refused by `add_row`, is an error of the gate when a manifest holds it, and is never linked by a flat projection, which links nothing outside its target |
-| 276-284 | `Cookbook` | a second test detector of the kind `recipe`, with a heading and a column of its own, finding what the first does not |
-| 285-305 | `test_a_kind_takes_its_heading_from_its_defining_detector_on_every_path` | with two detectors of one kind, the kind's heading on a node is the defining detector's after `discover` and still after `add_row`, with no former heading recorded, and the tree passes its gate |
-| 306-324 | `RelativePathCheckingDetector` | a test detector whose `check` resolves relative `skill_path` directly against the directory handed to it |
-| 325-336 | `test_detector_check_receives_holder_skill_dir_for_relative_paths` | `validate` hands a detector's `check` the node's skill folder so relative row paths resolve directly |
-| 337-371 | `test_discover_asks_detectors_about_folders_carrying_dotclaude_skills` | `discover` asks detectors about empty `.claude/skills` scaffolds, standalone trees with `skilltree.json`, and uncoordinated detected folders while preserving tree children |
+| 1-14 | docstring and imports | — |
+| 15-34 | `Recipes` | a test kind: a folder holding `recipe.txt` is a recipe, and a row must name who it serves |
+| 35-45 | `StrictRecipes` | a second detector of the same kind that adds a requirement and defines nothing |
+| 46-53 | `Tools` | a second kind: a folder holding `tool.sh` |
+| 54-66 | `plugged` | registers a detector for one test and removes it after |
+| 67-73 | `_tree` | a two-node tree |
+| 74-80 | `_recipe` | a folder holding a recipe |
+| 81-84 | `test_skilltree_ships_no_detector` | with nothing plugged in, no detector exists |
+| 85-108 | `test_a_registered_detector_finds_its_kind_and_its_rows_land_on_the_node` | `discover` finds the kind beside a bare forest and skips a folder that holds none; a tree-making `emit` stores the row relative, writes its table with its columns, passes the gate, and a re-cohere regenerates the table once |
+| 109-124 | `_plugged_package` | writes a package on disk whose metadata registers one detector under the entry-point group, as an installed package would |
+| 125-136 | `test_a_detector_installed_after_the_first_read_is_found_only_after_refresh` | the entry points are read once and held: a package registering a detector, put on the path after the first `detectors()` call, is not found until `refresh_detectors()`, and then is found with its heading (1.2.0) |
+| 137-162 | `test_the_entry_points_are_read_once_across_many_folders_and_rows_and_again_after_refresh` | a counter on the entry-point read counts one read across a `discover` of twenty folders and a `validate` of eight rows, and a second after `refresh_detectors()` (1.2.0) |
+| 163-175 | `test_load_errors_names_the_failures_of_the_held_read` | a plug-in that fails on import is skipped and named by `load_errors()` with its reason, asking again reads nothing new, and `refresh_detectors()` drops the held failures (1.2.0) |
+| 176-191 | `test_a_row_added_by_hand_is_checked_by_its_detector` | a row that fails its detector's check fails the gate with the finding's fix and its detector's name; fixed, it passes and a flat projection links it |
+| 192-203 | `test_two_detectors_of_one_kind_both_check_each_row` | two detectors of one kind share one table, and each one's check runs on each row |
+| 204-216 | `test_two_kinds_on_one_tree_each_see_only_their_own` | two kinds on one folder each get only their own rows |
+| 217-232 | `test_a_row_whose_detector_is_gone_is_kept_shown_and_reported_once` | rows whose detector is not installed survive a re-cohere, keep their table, pass the gate and are reported once |
+| 233-256 | `test_a_kind_keeps_one_table_and_its_columns_when_its_detector_arrives` | a row added with no detector stands under `Rows: <kind>`; once the detector is installed and the row is added again the node holds one table, under the detector's heading, with the earlier column kept after the detector's; a second table written by hand under the old heading is an error of the gate, and the next write of the node removes it |
+| 257-272 | `test_the_package_names_nothing_built_on_it` | no line of the package's source holds a name of a thing built on it, the one alias line excepted |
+| 273-287 | `test_a_plain_row_must_name_a_file_and_a_detectors_row_may_name_a_folder` | a row of a detector's kind may point at a folder and passes the gate; a plain row whose path is a folder is an error of the gate |
+| 288-296 | `Escaping` | a test detector that names its row with a path out of any folder |
+| 297-325 | `test_a_row_name_that_is_not_one_folder_name_is_refused_everywhere` | a row named with a path is not taken by `discover` and is listed with its detector, is refused by `add_row`, is an error of the gate when a manifest holds it, and is never linked by a flat projection, which links nothing outside its target |
+| 326-334 | `Cookbook` | a second test detector of the kind `recipe`, with a heading and a column of its own, finding what the first does not |
+| 335-354 | `test_a_kind_takes_its_heading_from_its_defining_detector_on_every_path` | with two detectors of one kind, the kind's heading on a node is the defining detector's after `discover` and still after `add_row`, with no former heading recorded, and the tree passes its gate |
+| 355-373 | `RelativePathCheckingDetector` | a test detector whose `check` resolves relative `skill_path` directly against the directory handed to it |
+| 374-385 | `test_detector_check_receives_holder_skill_dir_for_relative_paths` | `validate` hands a detector's `check` the node's skill folder so relative row paths resolve directly |
+| 386-421 | `test_discover_asks_detectors_about_folders_carrying_dotclaude_skills` | `discover` asks detectors about empty `.claude/skills` scaffolds, standalone trees with `skilltree.json`, and uncoordinated detected folders while preserving tree children |
 
-## `tests/test_cli.py` — 147 lines
+## `tests/test_cli.py` — 171 lines
 
 The command line (`cli.py`) and stylesheet hygiene (`site/style.css`).
 
 | lines | what it is | what it proves |
 |---|---|---|
-| 1-12 | docstring and imports | — |
-| 13-19 | `_flat` | writes a flat skills folder |
-| 20-56 | `test_cli_first_use_lifecycle_and_relink` | `cohere`, `emit --root-forest`, `tree`, `discover`, `validate`, `search --scope`, `relink` and `unemit` through click's runner |
-| 57-68 | `test_cli_tree_shows_each_node_kind_as_the_manifest_records_it` | `tree` on the README's Python tree prints its `sc` root and `cor` branches, each node's kind as the manifest records it, while a folder with no manifest prints the kinds `discover` reads |
-| 69-100 | `test_cli_build_validate_fold_detectors_and_project` | `build`, `fold`, `detectors`, `project` (`progressive` and `flat`) and `validate` failure exit code |
-| 101-129 | `test_cli_notify_watch_remedy_and_map_refusal` | `notify --remedy`, `watch --once --remedy`, `map` stdout, `map --write` refusal on `.claude/skills` and success on plain folders |
-| 130-136 | `test_cli_demo_runs_and_catches_corruption` | `demo` runs end to end and catches the corrupted breadcrumb |
-| 137-147 | `test_site_stylesheet_has_no_unused_or_missing_page_classes` | `site/style.css` drops unused rules and defines `.checklist` and `.cta-band` |
+| 1-10 | docstring and imports | — |
+| 11-18 | `_flat` | writes a flat skills folder |
+| 19-55 | `test_cli_first_use_lifecycle_and_relink` | `cohere`, `emit --root-forest`, `tree`, `discover`, `validate`, `search --scope`, `relink` and `unemit` through click's runner |
+| 56-67 | `test_cli_tree_shows_each_node_kind_as_the_manifest_records_it` | `tree` on the README's Python tree prints its `sc` root and `cor` branches, each node's kind as the manifest records it, while a folder with no manifest prints the kinds `discover` reads |
+| 68-99 | `test_cli_build_validate_fold_detectors_and_project` | `build`, `fold`, `detectors`, `project` (`progressive` and `flat`) and `validate` failure exit code |
+| 100-128 | `test_cli_notify_watch_remedy_and_map_refusal` | `notify --remedy`, `watch --once --remedy`, `map` stdout, `map --write` refusal on `.claude/skills` and success on plain folders |
+| 129-135 | `test_cli_demo_runs_and_catches_corruption` | `demo` runs end to end and catches the corrupted breadcrumb |
+| 136-147 | `test_site_stylesheet_has_no_unused_or_missing_page_classes` | `site/style.css` drops unused rules and defines `.checklist` and `.cta-band` |
+| 148-160 | `test_cli_a_manifest_with_no_skilltree_key_is_refused_in_a_line_by_tree_cohere_and_validate` | a `skilltree.json` that is JSON but holds no `skilltree` key is refused by `tree`, `cohere` and `validate`, each exiting 1 with a line naming the file and no traceback (1.2.0) |
+| 161-171 | `test_cli_emit_root_forest_on_one_skill_names_no_synthesized_root` | `emit --root-forest` on a folder of one skill roots it at that skill and names no synthesized root, while a folder of two says it made one (1.2.0) |
 
 ## `tests/test_versions.py` — 204 lines
 

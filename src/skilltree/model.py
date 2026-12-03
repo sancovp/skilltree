@@ -24,6 +24,15 @@ _COORD_RE = re.compile(r"^(\d+(?:\.\d+)*)-(.+)$")
 _VERSION_RE = re.compile(r"^(.+)-v(\d+)$")
 
 
+class ManifestError(ValueError):
+    """A file read as a tree's manifest that is not one: it names the file and what is wrong with it, so a command
+    refuses in a line instead of a traceback."""
+
+    def __init__(self, path: str | Path, reason: str):
+        self.path, self.reason = str(path), reason
+        super().__init__(f"{path}: {reason}")
+
+
 @dataclass
 class TreeNode:
     name: str                       # slug; also the tree-path dir name
@@ -300,9 +309,13 @@ class SkillTree:
 
     @staticmethod
     def load(path: str | Path) -> "SkillTree":
-        """Read a manifest; a relative `skill_src` resolves against the manifest's folder."""
+        """Read a manifest; a relative `skill_src` resolves against the manifest's folder. A file that is JSON but
+        holds no `skilltree` key is refused with a `ManifestError` naming it."""
         p = Path(path)
-        tree = SkillTree.from_manifest(json.loads(p.read_text(encoding="utf-8")))
+        data = json.loads(p.read_text(encoding="utf-8"))
+        if not isinstance(data, dict) or "skilltree" not in data:
+            raise ManifestError(p, "not a SkillTree manifest: it holds no `skilltree` key")
+        tree = SkillTree.from_manifest(data)
         base = os.path.abspath(p.parent)
         for n in tree.root.walk():
             if n.skill_src and not os.path.isabs(n.skill_src):

@@ -159,7 +159,7 @@ The command line, `skilltree <command>`:
 
 The library, `import skilltree`: `Skill` (one skill folder, read and written whole), `SkillTree`, `TreeNode`, `parse_identity`, `parse_version`, `version_identity`,
 `logical_name` and `newest` (the model), `materialize` and `validate` (write and
-check), `discover`, `cohere`, `emit`, `place`, `unemit` and `watch` (coherence), `project`, `link_tree` and `build_forest` (surfacing), `Detector`, `Problem`, `detectors`, `register`, `add_row` and `fold` (detectors and rows), `build_map`, `build_index` and `search` (navigation), and `adapters`,
+check), `discover`, `cohere`, `emit`, `place`, `unemit` and `watch` (coherence), `project`, `link_tree` and `build_forest` (surfacing), `Detector`, `Problem`, `detectors`, `refresh_detectors`, `register`, `add_row` and `fold` (detectors and rows), `build_map`, `build_index` and `search` (navigation), and `adapters`,
 `adapter` and `ADAPTERS` (other coding agents), and `position`, `write_maps`, `register_section`, `placements`,
 `missing_placements`, `restore_placements` and `unproject` (the positional map and the places a tree is projected into).
 
@@ -281,7 +281,9 @@ switches between the two forms without touching anything else.
 **The gate.** `validate` refuses a tree a model could not walk: a node with no `SKILL.md`, one without `name` and
 `description` frontmatter (it would never load), a branch missing a breadcrumb for a child, a breadcrumb that leads to
 no file, and two siblings with one name (their folders collide); it warns on an unknown kind and on a breadcrumb to
-something that is not a declared child. With no manifest it refuses outright. An empty list of errors is the only pass.
+something that is not a declared child. With no manifest it refuses outright, and a `skilltree.json` that is JSON but
+holds no `skilltree` key is no manifest: reading it refuses in words naming the file, so `tree`, `cohere`, `validate` and
+every other command exit 1 with that one line and no traceback. An empty list of errors is the only pass.
 
 The files, line by line, and the stages this part moves through: `design/the-tree.md`.
 
@@ -361,7 +363,7 @@ the check a row must pass, each finding saying how serious it is, what is wrong,
 detector about each folder, a node holds the rows a detector returns, kept in the manifest under the detector's
 name, every writer of the node renders one table per detector, `validate` runs each detector's check, and a flat
 projection links every row. Several packages register detectors at once. Two may speak for one kind: the first says what the kind is, and a
-later one adds its own requirements to that kind as further checks, so a layer deepens a kind without redefining it. With no detector installed SkillTree is exactly what its papers describe.
+later one adds its own requirements to that kind as further checks, so a layer deepens a kind without redefining it. The installed detectors are read from the entry points once per process and held, so a program that measures many folders — `discover` once per folder, `validate` once per row — pays for that read once; `refresh_detectors` drops what is held, so the next call reads the entry points again, after a package is installed or removed while the program runs. With no detector installed SkillTree is exactly what its papers describe.
 
 **Rows on a node.** A row is a pointer: a name, what it is for, where its skill lives, and whatever else its detector
 adds. One operation adds a row by hand, naming the detector's kind, upserting by the row's name and rewriting only

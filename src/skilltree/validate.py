@@ -27,7 +27,7 @@ import re
 
 from .detect import check_row, for_kind
 from .skill import Skill
-from .model import (KINDS, PLAIN, SkillTree, TreeNode, is_row_name, kind_heading, kind_headings, newest,
+from .model import (KINDS, PLAIN, ManifestError, SkillTree, TreeNode, is_row_name, kind_heading, kind_headings, newest,
                     node_skills_dir, row_kinds, skill_name, version_identity)
 
 # a breadcrumb is `- <name> (<kind>): Read `<path>`` — match the backticked SKILL.md path;
@@ -151,7 +151,10 @@ def validate(root: str | Path, tree: SkillTree | None = None) -> list[Violation]
         manifest = root / "skilltree.json"
         if not manifest.is_file():
             return [Violation("error", str(root), "no skilltree.json manifest found")]
-        tree = SkillTree.load(manifest)
+        try:
+            tree = SkillTree.load(manifest)
+        except ManifestError as e:
+            return [Violation("error", e.path, e.reason)]
     out: list[Violation] = []
     _walk(tree.root, root, out)          # root node's dir IS the tree root
     return out

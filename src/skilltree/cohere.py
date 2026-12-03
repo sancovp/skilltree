@@ -423,7 +423,8 @@ def emit(root: str | Path, *, root_forest: bool = False,
     root = Path(root)
     manifest = root / "skilltree.json"
     localize = localize or installed(root)     # a tree with places recorded is installed, and stays localized
-    synthesized = False
+    synthesized = False                  # the tree was read from a bare forest and is being tree-ified
+    made_root = False                    # a root was made over the forest's skills
     prior_manifest: str | None = None
     if manifest.exists():
         prior_manifest = manifest.read_text(encoding="utf-8")
@@ -433,6 +434,7 @@ def emit(root: str | Path, *, root_forest: bool = False,
             return {"ok": False, "error": "no skilltree.json; pass root_forest=True to tree-ify a bare forest"}
         tree = discover(root, forest_name=forest_name)
         synthesized = True
+        made_root = not tree.root.skill_src     # a folder of one skill is a tree of one, rooted at that skill
 
     assign_coords(tree.root)
     journal: list[dict] = []      # populated whenever emit moves or creates folders
@@ -497,7 +499,7 @@ def emit(root: str | Path, *, root_forest: bool = False,
             journal.append({"op": "restore_manifest", "path": str(manifest), "content": prior_manifest})
         _write_journal(root, journal)
         wrote_journal = True
-    return {"ok": True, "nodes": n, "synthesized_root": synthesized,
+    return {"ok": True, "nodes": n, "synthesized_root": made_root,
             "root": skill_name(tree.root),
             "moves": sum(1 for e in journal if e["op"] in ("move", "desymlink")),
             "restored": len(restored), "localized": localize,

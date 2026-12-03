@@ -8,7 +8,8 @@ from pathlib import Path
 import pytest
 
 from skilltree import (Detector, Problem, SkillTree, TreeNode, add_row, detectors, is_valid,
-                       materialize, project, register, unregister, validate)
+                       materialize, project, refresh_detectors, register, unregister, validate)
+from skilltree import detect as detect_mod
 from skilltree.cohere import discover, emit
 from skilltree.materialize import node_skill_md
 
@@ -107,22 +108,71 @@ def test_a_registered_detector_finds_its_kind_and_its_rows_land_on_the_node(tmp_
     assert node_skill_md(flat, "0-flat").read_text().count("## Recipes") == 1
 
 
-def test_a_detector_installed_by_entry_point_is_found(tmp_path: Path, monkeypatch):
+def _plugged_package(tmp_path: Path, body: str | None = None) -> Path:
+    """A package on disk registering one detector under the entry-point group, as an installed one would."""
     pkg = tmp_path / "site"
     (pkg / "plugged_kind").mkdir(parents=True)
-    (pkg / "plugged_kind" / "__init__.py").write_text(
+    (pkg / "plugged_kind" / "__init__.py").write_text(body or (
         "from skilltree import Detector\n"
         "class Plugged(Detector):\n"
         "    def __init__(self):\n"
-        "        super().__init__(kind='plugged', heading='Plugged')\n")
+        "        super().__init__(kind='plugged', heading='Plugged')\n"))
     info = pkg / "plugged_kind-1.0.dist-info"
     info.mkdir()
     (info / "METADATA").write_text("Metadata-Version: 2.1\nName: plugged-kind\nVersion: 1.0\n")
     (info / "entry_points.txt").write_text("[skilltree.detectors]\nplugged = plugged_kind:Plugged\n")
-    monkeypatch.syspath_prepend(str(pkg))
+    return pkg
+
+
+def test_a_detector_installed_after_the_first_read_is_found_only_after_refresh(tmp_path: Path, monkeypatch):
+    refresh_detectors()
+    assert detectors() == []                                      # the read is held from here on
+    monkeypatch.syspath_prepend(str(_plugged_package(tmp_path)))  # the package arrives while the program runs
+    assert detectors() == []                                      # answered from what is held
+    refresh_detectors()
     found = detectors()
     assert [d.kind for d in found] == ["plugged"] and found[0].heading == "Plugged"
+    refresh_detectors()                                           # leave no held plug-in for the next test
     sys.modules.pop("plugged_kind", None)
+
+
+def test_the_entry_points_are_read_once_across_many_folders_and_rows_and_again_after_refresh(
+        tmp_path: Path, monkeypatch, plugged):
+    reads: list[str] = []
+    real = detect_mod.entry_points
+    monkeypatch.setattr(detect_mod, "entry_points", lambda **kw: reads.append(kw.get("group")) or real(**kw))
+    refresh_detectors()
+    plugged(Recipes())
+    flat = tmp_path / "flat"                                      # many folders for discover to ask about
+    for n in range(12):
+        (flat / ".claude" / "skills" / f"s{n}").mkdir(parents=True)
+        (flat / ".claude" / "skills" / f"s{n}" / "SKILL.md").write_text(f"---\nname: s{n}\ndescription: s{n}\n---\n")
+    for n in range(8):
+        _recipe(flat, f"dish{n}")
+    live = discover(flat)
+    assert len(live.root.rows["recipe"]) == 8
+    root = _tree(tmp_path)                                        # many rows for validate to check
+    for n in range(8):
+        add_row(_recipe(tmp_path / "pantry", f"r{n}") / "recipe.txt", into="mains", tree_root=root,
+                kind="recipe", what_for="a stew", serves="4")
+    assert is_valid(root)
+    assert reads == ["skilltree.detectors"]                       # one read for all of it
+    refresh_detectors()
+    detectors()
+    assert reads == ["skilltree.detectors", "skilltree.detectors"]
+
+
+def test_load_errors_names_the_failures_of_the_held_read(tmp_path: Path, monkeypatch):
+    monkeypatch.syspath_prepend(str(_plugged_package(tmp_path, body="raise RuntimeError('broken on import')\n")))
+    refresh_detectors()
+    assert detectors() == []                                      # a broken plug-in never stops the rest
+    assert any("plugged" in e and "broken on import" in e for e in detect_mod.load_errors())
+    assert detect_mod.load_errors() == detect_mod.load_errors()   # asking again reads nothing new
+    refresh_detectors()
+    assert not any("broken on import" in e for e in detect_mod.load_errors())
+    sys.modules.pop("plugged_kind", None)
+    monkeypatch.undo()
+    refresh_detectors()
 
 
 def test_a_row_added_by_hand_is_checked_by_its_detector(tmp_path: Path, plugged):

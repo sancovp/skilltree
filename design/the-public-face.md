@@ -2,14 +2,21 @@
 
 REFERENCE DETAIL — READ when its topic is the active task; NOT deprecated, NOT skippable
 
-Details `DESIGN.md` §1 and §9. The versions that change these files are in `the-versions.md`: 0.4.2 (the site's data
-and its version prose from the design), 0.6.0 (a stylesheet holding only the rules its pages use, the plugin skill's
-remedy for a release-kept skills folder), 0.8.0 (the plugin skill naming the adapters), 1.0.0 (the plugin's
-position hook, `hooks/hooks.json`), 1.1.1 (the plugin skill's nested tree built from code).
+Details `DESIGN.md` §1 and §9. The versions that change these files are in `the-versions.md`: 0.4.0 (the plugin skill's
+`relink` row and `emit`'s `--localize`, the build files at 0.4.0), 0.4.1 (both build files at 0.4.1, the release of the
+README's install line naming this package), 0.4.2 (the site's data and its version prose from the design), 0.5.0 (the
+plugin skill's `fold` row, a pointer row of any kind, and its `detectors` row), 0.6.0 (a stylesheet holding only the
+rules its pages use, the plugin skill's remedy for a release-kept skills folder), 0.7.0 (the plugin skill's `place`
+row), 0.8.0 (the plugin skill naming the adapters), 1.0.0 (the plugin's position hook, `hooks/hooks.json`), 1.1.0 (the
+plugin skill's library line: a skill read, made and written through `Skill`), 1.1.1 (the plugin skill's nested tree
+built from code), 1.1.2 (the plugin skill's `tree` row, each node's kind as the manifest records it, and `emit`'s
+`--name`; the plugin published with no root `CLAUDE.md`), 1.2.0 (the plugin skill's `emit` row: a folder of one skill
+rooted at that skill, with no root made).
 
 ## The design of this group
 
-**What is published, and from where.** The folder is mirrored whole into `sancovp/skilltree` by the publisher, which
+**What is published, and from where.** The folder is mirrored into `sancovp/skilltree` by the publisher, all of it but its root
+`CLAUDE.md` (a plugin's root carries none), which
 writes the README from `DESIGN.md` through its `package` template and uploads the package built from that mirror to
 PyPI; nothing in the published repository or on PyPI is edited by hand.
 

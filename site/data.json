@@ -1,7 +1,7 @@
 {
   "project": "skilltree",
   "tagline": "A navigable tree over flat skill dirs.",
-  "updated": "2026-12-02",
+  "updated": "2026-12-03",
   "phases": [
     {
       "id": "0.1.0",
@@ -100,9 +100,23 @@
       "status": "done",
       "blurb": "`tree` showing each node's kind as the tree's manifest records it, FIRST USE's search lines meaning what they say, what a search hit's `version` gives, and the plugin published with no root `CLAUDE.md`",
       "items": []
+    },
+    {
+      "id": "1.2.0",
+      "title": "detectors read once",
+      "status": "in_progress",
+      "blurb": "the installed detectors found once per process and held, with one name that finds them again, so a program measuring many folders pays for the entry points once; a manifest with no `skilltree` key refused in words; emit's message true for a folder of one skill",
+      "items": []
     }
   ],
   "changelog": [
+    {
+      "version": "v1.2.0",
+      "date": "2026-12-03",
+      "changes": [
+        "detectors read once"
+      ]
+    },
     {
       "version": "v1.1.2",
       "date": "2026-12-02",

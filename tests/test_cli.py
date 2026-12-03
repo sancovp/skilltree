@@ -145,3 +145,27 @@ def test_site_stylesheet_has_no_unused_or_missing_page_classes():
         assert dead not in css, f"unused CSS rule still present: {dead}"
     for needed in (".checklist", ".cta-band"):
         assert re.search(rf"{re.escape(needed)}\b", css), f"missing CSS rule for page class: {needed}"
+
+
+def test_cli_a_manifest_with_no_skilltree_key_is_refused_in_a_line_by_tree_cohere_and_validate(tmp_path: Path):
+    proj = _flat(tmp_path / "proj", ("deploy", "rollback"))
+    runner = CliRunner()
+    assert runner.invoke(main, ["emit", str(proj), "--root-forest", "--name", "proj"]).exit_code == 0
+    manifest = proj / "skilltree.json"
+    manifest.write_text('{"tree": {"name": "proj"}}')                 # JSON, but no `skilltree` key
+    for cmd in ("tree", "cohere", "validate"):
+        r = runner.invoke(main, [cmd, str(proj)])
+        assert r.exit_code == 1, (cmd, r.output)
+        assert "Traceback" not in r.output and not isinstance(r.exception, KeyError), (cmd, r.output)
+        assert str(manifest) in r.output and "no `skilltree` key" in r.output, (cmd, r.output)
+
+
+def test_cli_emit_root_forest_on_one_skill_names_no_synthesized_root(tmp_path: Path):
+    proj = _flat(tmp_path / "solo", ("deploy",))
+    r = CliRunner().invoke(main, ["emit", str(proj), "--root-forest", "--name", "solo"])
+    assert r.exit_code == 0, r.output
+    assert "emitted 1 node(s) under 0-deploy" in r.output
+    assert "synthesized root" not in r.output
+    many = _flat(tmp_path / "pair", ("deploy", "rollback"))             # two skills: a root is made, and said
+    r = CliRunner().invoke(main, ["emit", str(many), "--root-forest", "--name", "pair"])
+    assert r.exit_code == 0 and "under 0-pair (synthesized root)" in r.output, r.output
