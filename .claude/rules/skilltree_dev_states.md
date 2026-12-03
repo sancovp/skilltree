@@ -69,6 +69,7 @@ that closes it.
 | `detectors()` reads every installed package's entry points on each call, once per folder `discover` reads and per row `validate` checks (105 of 110 s of ChainCompiler's adoption of the monorepo root); a cache needs a refresh name, a minor version — §4 · a later version | ● | | |
 | `emit --root-forest` on a folder of one skill says `emitted 1 node(s) under 0-x (synthesized root)` while the skill itself is the root, a tree of one (the README's seventh reading, 1.1.2) — §3 · a later version | ● | | |
 | `SkillTree.load` on a `skilltree.json` that is JSON but holds no `skilltree` key raises an uncaught `KeyError`, so `tree`, `cohere` and `validate` exit 1 with a traceback where a refusal naming the file belongs (the review of pull request 2940) — §3 · a later version | ● | | |
+| `design/the-public-face.md` names the versions changing its files only up to 1.1.1, and `design/the-versions.md`'s 1.1.2 "At its end" sentence repeats its clauses and does not parse — the next version | ● | | |
 
 ## OPEN
 
