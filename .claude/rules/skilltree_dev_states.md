@@ -94,6 +94,7 @@ that closes it.
 | `fold` on a mask selects its node by name or address, not by identity as `place` does (the review of pull request 2961) — §4 · §14 · a version after 1.3.0 | ● | | |
 | `mask()`'s docstring still says the folders below keep their nesting, where a folder of several skills adds each as a branch of the root (the review of pull request 2961's merged tip) — §14 · a version after 1.3.0 | ● | | |
 | `mask` refusing a folder below a tree in folders names `skilltree tree <folder>`, which shows that folder's subtree, not the tree that covers it (the review of pull request 2961's merged tip) — §14 · a version after 1.3.0 | ● | | |
+| `mask` roots a folder whose skills are links (an AIOS kept as releases) at its first own skill, `--name` naming nothing: it compares that skill's folder and the skills folder each resolved through its links (`workspace/prototypes/setup-dashboard/`) — §14 · a version after 1.3.0 | ● | | |
 
 ## OPEN
 
