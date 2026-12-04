@@ -26,7 +26,7 @@ Phases: DESIGNED · BUILT · SEEN WORKING · RELEASED (`22-seq-release-skilltree
 | 1.1.1 | a README to start from — 1.1.1 | ● | ● | ● | ● |
 | 1.1.2 | what a re-read of 1.1.1 found — 1.1.2 | ● | ● | ● | ● |
 | 1.2.0 | detectors read once — 1.2.0 | ● | ● | ● | ● |
-| 1.3.0 | the tree in place: the mask, shown by the plugin's mod — 1.3.0 · `design/the-mask.md` | ● | ● | ● | |
+| 1.3.0 | the tree in place: the mask, shown by the plugin's mod — 1.3.0 · `design/the-mask.md` | ● | ● | ● | ● |
 
 ## THE GAPS
 
