@@ -17,7 +17,7 @@ import re
 import sqlite3
 from pathlib import Path
 
-from .model import parse_identity, parse_version
+from .model import MASK_FILE, TREE_FILE, parse_identity, parse_version
 from .position import is_map_dir
 from .skill import Skill
 
@@ -44,6 +44,19 @@ def _corpus(root: Path, exts: "tuple[str, ...] | None"):
             if (p.is_file() and p.suffix.lower() in exts and not is_map_dir(p.parent)
                     and not any(part.startswith(".") for part in p.relative_to(root).parts)):
                 yield p
+
+
+def _mask_corpus(root: Path):
+    """A mask's corpus: each skill it points at, where it lives, with its node's identity and coordinate —
+    `(SKILL.md, identity, coordinate)`."""
+    from .mask import load_mask, pointers
+    from .model import skill_name, version_identity
+    for node, sdir, version in pointers(load_mask(root)):
+        md = sdir / "SKILL.md"
+        if md.is_file():
+            ident = skill_name(node) if version is None or version == max(node.versions) else \
+                version_identity(node, version)
+            yield md, ident, node.coord
 
 
 def _read_skill(md: Path, facet_field: str | None = None) -> tuple[str, str, str, str, str, int]:
@@ -90,8 +103,15 @@ def build_index(root_dir: str | Path, db_path: str = ":memory:",
     con.execute("CREATE VIRTUAL TABLE skills USING fts5(name, description, body, tags, "
                 "coord UNINDEXED, path UNINDEXED, facet_value UNINDEXED, version UNINDEXED)")
     rows = []
-    for md in _corpus(Path(root_dir), exts):
+    root = Path(root_dir)
+    if exts is None and (root / MASK_FILE).is_file() and not (root / TREE_FILE).is_file():
+        corpus = _mask_corpus(root)               # a mask: the skills it points at, each by its node's identity
+    else:
+        corpus = ((md, None, None) for md in _corpus(root, exts))
+    for md, ident, node_coord in corpus:
         coord, name, desc, body, facet_value, version = _read_skill(md, facet_field)
+        if ident is not None:
+            coord, name = node_coord or "", ident
         tags = " ".join(tagger.code_tags(facet_value)) if (tagger and facet_value) else ""
         rows.append((name, desc, body, tags, coord, str(md), facet_value, version))
     con.executemany("INSERT INTO skills(name, description, body, tags, coord, path, facet_value, version) "

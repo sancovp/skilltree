@@ -18,6 +18,9 @@ from pathlib import Path
 import re
 
 KINDS = ("ac", "cor", "sc", "skill")
+TREE_FILE = "skilltree.json"             # a tree written in folders, rooted at the folder that holds it
+MASK_FILE = "skilltree-mask.json"        # a mask: a tree laid over a folder's skills where they are
+MASK_FORM = "mask"                       # the manifest's `form` in a mask's file; a tree in folders carries none
 PLAIN = "frameworks"                     # the kind of a row no detector speaks for; also its manifest field
 PLAIN_HEADING = "Frameworks"             # its table's heading, a stable format since 0.3.0
 _COORD_RE = re.compile(r"^(\d+(?:\.\d+)*)-(.+)$")
@@ -50,6 +53,8 @@ class TreeNode:
     # every version of this node's skill kept on disk, each in its own `<identity>-v<N>` folder; empty for a
     # skill placed once. The newest is the highest number, and it is the one a breadcrumb leads to.
     versions: list[int] = field(default_factory=list)
+    # in a mask, where each version's skill folder lives, by number; `skill_src` is the newest's. Empty elsewhere.
+    version_srcs: dict[int, str] = field(default_factory=dict)
 
     @property
     def frameworks(self) -> list[dict]:
@@ -257,6 +262,11 @@ def assign_coords(root: "TreeNode", base: str = "0") -> "TreeNode":
 @dataclass
 class SkillTree:
     root: TreeNode
+    form: str | None = None           # MASK_FORM for a mask; None for a tree written in folders
+
+    @property
+    def is_mask(self) -> bool:
+        return self.form == MASK_FORM
 
     # ---- manifest (source of truth for validation) ----
     def to_manifest(self) -> dict:
@@ -271,8 +281,10 @@ class SkillTree:
                             "items": [dict(r) for r in v]}
                         for k, v in sorted(n.rows.items()) if k != PLAIN and v}) else {}),
                     **({"versions": sorted(n.versions), "newest": newest(n)} if n.versions else {}),
+                    **({"version_srcs": {str(v): s for v, s in sorted(n.version_srcs.items())}}
+                       if n.version_srcs else {}),
                     "children": [enc(c) for c in n.children]}
-        return {"skilltree": enc(self.root)}
+        return {"skilltree": enc(self.root), **({"form": self.form} if self.form else {})}
 
     @staticmethod
     def from_manifest(data: dict) -> "SkillTree":
@@ -287,20 +299,31 @@ class SkillTree:
                             skill_src=d.get("skill_src"), description=d.get("description"),
                             coord=d.get("coord"), rows=rows, row_meta=meta,
                             versions=sorted(int(v) for v in d.get("versions", [])),
+                            version_srcs={int(v): s for v, s in d.get("version_srcs", {}).items()},
                             children=[dec(c) for c in d.get("children", [])])
-        return SkillTree(dec(data["skilltree"]))
+        return SkillTree(dec(data["skilltree"]), form=data.get("form"))
 
     def save(self, path: str | Path) -> Path:
-        """Write the manifest. Every `skill_src` is stored RELATIVE to the manifest's own
-        folder, so a committed manifest names no machine's path; `load` resolves it back."""
+        """Write the manifest. Every `skill_src` — and, in a mask, every version's path and every row's path — is
+        stored RELATIVE to the manifest's own folder, so a committed manifest names no machine's path; `load`
+        resolves it back."""
         p = Path(path)
         data = self.to_manifest()
         base = os.path.abspath(p.parent)
+        mask = self.is_mask
+
+        def relp(s: str) -> str:
+            return Path(os.path.relpath(os.path.abspath(s), base)).as_posix() if s and os.path.isabs(s) else s
 
         def rel(d: dict) -> None:
-            s = d.get("skill_src")
-            if s and os.path.isabs(s):
-                d["skill_src"] = Path(os.path.relpath(os.path.abspath(s), base)).as_posix()
+            if d.get("skill_src"):
+                d["skill_src"] = relp(d["skill_src"])
+            if mask:
+                if d.get("version_srcs"):
+                    d["version_srcs"] = {v: relp(s) for v, s in d["version_srcs"].items()}
+                for r in d.get("frameworks", []) + [r for v in d.get("rows", {}).values() for r in v["items"]]:
+                    if r.get("skill_path"):
+                        r["skill_path"] = relp(r["skill_path"])
             for c in d.get("children", []):
                 rel(c)
         rel(data["skilltree"])
@@ -309,17 +332,27 @@ class SkillTree:
 
     @staticmethod
     def load(path: str | Path) -> "SkillTree":
-        """Read a manifest; a relative `skill_src` resolves against the manifest's folder. A file that is JSON but
-        holds no `skilltree` key is refused with a `ManifestError` naming it."""
+        """Read a manifest; a relative `skill_src` — and, in a mask, every version's and row's path — resolves
+        against the manifest's folder. A file that is JSON but holds no `skilltree` key is refused with a
+        `ManifestError` naming it."""
         p = Path(path)
         data = json.loads(p.read_text(encoding="utf-8"))
         if not isinstance(data, dict) or "skilltree" not in data:
             raise ManifestError(p, "not a SkillTree manifest: it holds no `skilltree` key")
         tree = SkillTree.from_manifest(data)
         base = os.path.abspath(p.parent)
+
+        def absp(s: str) -> str:
+            return os.path.normpath(os.path.join(base, s)) if s and not os.path.isabs(s) else s
         for n in tree.root.walk():
-            if n.skill_src and not os.path.isabs(n.skill_src):
-                n.skill_src = os.path.normpath(os.path.join(base, n.skill_src))
+            if n.skill_src:
+                n.skill_src = absp(n.skill_src)
+            if tree.is_mask:
+                n.version_srcs = {v: absp(s) for v, s in n.version_srcs.items()}
+                for held in n.rows.values():
+                    for r in held:
+                        if r.get("skill_path"):
+                            r["skill_path"] = absp(r["skill_path"])
         return tree
 
     def nodes(self) -> list[TreeNode]:

@@ -1,0 +1,161 @@
+import type { Register } from 'claude-code'
+
+// SkillTree's mod (DESIGN.md §14, design/the-mask.md, What Claude Code is shown): Claude Code's list of skills shown
+// through the masks over the session — every skill a mask covers taken out and each mask's top layer in its place, the
+// line that says a folder's skills are under no tree added beneath them — and a Skill call for a node's identity
+// answered with the node's page. Every text comes from SkillTree's command line (`skilltree view`, `skilltree enter`);
+// the mod renders nothing of its own. Where the command is not installed, or anything fails, Claude Code's own list and
+// its own Skill call stand.
+
+export type View = {
+  text: string
+  covered: string[]
+  masks: string[]
+  layers: { mask: string; lines: string[]; error?: string }[]
+  unmasked: { folder: string; skills: string[]; line: string }[]
+}
+
+const LISTED = /^- (\S+?): /
+
+// the name a line of Claude Code's list of skills lists, or null for a line that lists none: everything before the first
+// colon and space, so a prefixed name (`skilltree:skilltree`, `lib/deep:helper`) is read whole
+export function listedName(line: string): string | null {
+  const m = line.match(LISTED)
+  return m ? (m[1] ?? null) : null
+}
+
+// a node's identity: `<coord>-<name>`, or `<coord>-<name>-v<N>` for one of its versions
+export function isNodeIdentity(name: string): boolean {
+  return /^\d+(\.\d+)*-\S/.test(name)
+}
+
+// the list rewritten: every covered line out, the masks' top layer where the first of them stood (or at the end of the
+// session's first list, when none of them is listed), and each unmasked folder's line beneath its last listed skill
+export function rewriteListing(text: string, view: View, first: boolean): string {
+  const covered = new Set(view.covered)
+  const layer = view.layers.flatMap(l => l.lines)
+  const out: string[] = []
+  let at = -1
+  for (const line of text.split('\n')) {
+    const name = listedName(line)
+    if (name !== null && covered.has(name)) {
+      if (at === -1) at = out.length
+      continue
+    }
+    out.push(line)
+  }
+  if (layer.length) {
+    if (at !== -1) out.splice(at, 0, ...layer)
+    else if (first) {
+      while (out.length && out[out.length - 1] === '') out.pop()
+      out.push(...layer)
+    }
+  }
+  for (const u of view.unmasked) {
+    const names = new Set(u.skills)
+    let last = -1
+    out.forEach((line, i) => {
+      const name = listedName(line)
+      if (name !== null && names.has(name)) last = i
+    })
+    if (last !== -1) out.splice(last + 1, 0, u.line)
+  }
+  return out.join('\n')
+}
+
+// every folder from a file's folder up to the session's, nearest first: the folders whose skills Claude Code adds when
+// a file in them is touched
+export function foldersBetween(file: string, root: string): string[] {
+  const top = root.replace(/\/+$/, '')
+  if (!file.startsWith(top + '/')) return []
+  const out: string[] = []
+  let d = file.slice(0, file.lastIndexOf('/'))
+  while (d.length > top.length) {
+    out.push(d)
+    d = d.slice(0, d.lastIndexOf('/'))
+  }
+  return out
+}
+
+// the masks the plugin's settings name, one a line or separated by commas
+export function settingsMasks(value: unknown): string[] {
+  return String(value ?? '')
+    .split(/[\n,]/)
+    .map(s => s.trim())
+    .filter(Boolean)
+}
+
+const also = new Set<string>()
+let firstListing = true
+
+// after a file tool runs: each folder from the file's up to the session's that holds skills is one whose skills Claude
+// Code now lists, so the list is checked against it too
+async function entered($: any, e: any, next: any): Promise<any> {
+  const ran: any = await next(e)
+  try {
+    const p = String(e.file_path ?? e.notebook_path ?? '')
+    if (p.startsWith('/')) {
+      const root = String(await $.session.cwd())
+      for (const d of foldersBetween(p, root)) {
+        if (!also.has(d) && (await $.fs.exists(d + '/.claude/skills'))) also.add(d)
+      }
+    }
+  } catch {
+    // the folders entered only widen what the list is checked against; the tool's own result stands
+  }
+  return ran
+}
+
+function args(options: Record<string, unknown>): string[] {
+  const out: string[] = []
+  for (const m of settingsMasks(options['masks'])) out.push('--mask', m)
+  for (const a of also) out.push('--also', a)
+  return out
+}
+
+export const register: Register = (on, options) => {
+  const opts = (options ?? {}) as Record<string, unknown>
+  const remedy = String(opts['remedy'] ?? '').trim()
+
+  on('session.start', async ($, e, next) => {
+    also.clear()
+    firstListing = true
+    return next(e)
+  })
+
+  on('session.compact', async ($, e, next) => {
+    const got = await next(e)
+    firstListing = true // the list is sent whole again after a compaction
+    return got
+  }).catch(($, e, next) => next(e))
+
+  // THE LIST — each line a mask covers out, its top layer in, an unmasked folder's line beneath its skills
+  on('prompt.attachment', async ($, e, next) => {
+    const got = await next(e)
+    if (String(e.type) !== 'skill_listing' || typeof got.text !== 'string') return got
+    const cwd = String(await $.session.cwd())
+    const argv = ['skilltree', 'view', cwd, '--json', ...args(opts), ...(remedy ? ['--remedy', remedy] : [])]
+    const r = await $.process.run(argv, { timeoutMs: 15_000 })
+    if (r.exitCode !== 0) return got
+    const view = JSON.parse(String(r.stdout)) as View
+    const text = rewriteListing(got.text, view, firstListing)
+    firstListing = false
+    return text === got.text ? got : { text }
+  }).catch(($, e, next) => next(e))
+
+  // ENTERING A NODE — a Skill call for a node's identity, which no skill folder holds, answered with its page
+  on('tool.call', { tool: 'Skill' }, async ($, e, next) => {
+    const name = String((e as any).skill ?? '').replace(/^\//, '')
+    if (!isNodeIdentity(name)) return next(e)
+    const cwd = String(await $.session.cwd())
+    const r = await $.process.run(['skilltree', 'enter', name, '--tree', cwd, ...args(opts)], { timeoutMs: 15_000 })
+    if (r.exitCode !== 0 || !String(r.stdout).trim()) return next(e)
+    return { result: { success: true, commandName: name }, context: [String(r.stdout)] } as any
+  }).catch(($, e, next) => next(e))
+
+  // THE FOLDERS ENTERED — a file touched below the session's folder adds that folder's skills, and every one between
+  on('tool.call', { tool: 'Read' }, entered)
+  on('tool.call', { tool: 'Write' }, entered)
+  on('tool.call', { tool: 'Edit' }, entered)
+  on('tool.call', { tool: 'NotebookEdit' }, entered)
+}

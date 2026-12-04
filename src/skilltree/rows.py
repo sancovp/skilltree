@@ -17,7 +17,7 @@ import os
 from pathlib import Path
 
 from .detect import for_kind, heading_of
-from .model import PLAIN, SkillTree, find_node, is_row_name, node_skills_dir, set_kind_meta, skill_name
+from .model import MASK_FILE, PLAIN, SkillTree, find_node, is_row_name, node_skills_dir, set_kind_meta, skill_name
 
 
 def add_row(target: str | Path, *, into: str, tree_root: str | Path, kind: str = PLAIN,
@@ -44,7 +44,8 @@ def add_row(target: str | Path, *, into: str, tree_root: str | Path, kind: str =
 
     tree_root = Path(tree_root)
     manifest = tree_root / "skilltree.json"
-    if not manifest.is_file():
+    in_mask = not manifest.is_file() and (tree_root / MASK_FILE).is_file()
+    if not manifest.is_file() and not in_mask:
         return {"ok": False, "error": f"no skilltree.json manifest at {tree_root}"}
     tdir = Path(target)
     smd = tdir / "SKILL.md"
@@ -54,10 +55,14 @@ def add_row(target: str | Path, *, into: str, tree_root: str | Path, kind: str =
         return {"ok": False, "error": f"target does not exist: {tdir}"}
     points_at = smd if smd.is_file() else tdir
 
-    tree = SkillTree.load(manifest)
+    if in_mask:                            # a mask keeps its rows itself, each path stored relative to the mask
+        from .mask import load_mask
+        tree = load_mask(tree_root)
+    else:
+        tree = SkillTree.load(manifest)
     hit = find_node(tree.root, into)
     if hit is None:
-        return {"ok": False, "error": f"no node named/coord {into!r} in {manifest}"}
+        return {"ok": False, "error": f"no node named/coord {into!r} in {tree_root}"}
     node, path = hit
 
     node_dir = tree_root
@@ -69,8 +74,8 @@ def add_row(target: str | Path, *, into: str, tree_root: str | Path, kind: str =
     row_name = name or front.name or (tdir.parent.name if tdir.is_file() else tdir.name)
     if not is_row_name(row_name):
         return {"ok": False, "error": f"a row's name is one path segment, got {row_name!r}"}
-    skill_path = (Path(os.path.relpath(points_at.resolve(), holder_dir.resolve())).as_posix() if relative
-                  else str(points_at.resolve()))
+    skill_path = (str(points_at.resolve()) if in_mask or not relative
+                  else Path(os.path.relpath(points_at.resolve(), holder_dir.resolve())).as_posix())
     row = {"name": row_name,
            "what_for": what_for or front.description or "",
            "skill_path": skill_path, **extra}
@@ -90,6 +95,11 @@ def add_row(target: str | Path, *, into: str, tree_root: str | Path, kind: str =
     if not updated:
         held.append(row)
 
+    if in_mask:                            # nothing is written into a masked skill: the row is shown when it is entered
+        from .mask import save_mask
+        save_mask(tree, tree_root)
+        return {"ok": True, "node": node.name, "coord": node.coord, "kind": kind, "row": row,
+                "updated": updated, "rows": len(held)}
     tree.save(manifest)
 
     # Surgical in-place rewrite of ONLY this node's SKILL.md (regenerates its generated

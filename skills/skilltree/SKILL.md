@@ -1,47 +1,122 @@
 ---
 name: skilltree
-description: "WHAT: turn a flat .claude/skills folder (or any folder of skills) into a walkable coordinate-addressed tree so the model loads one layer at a time instead of the whole pile - the skilltree CLI (discover, cohere, emit, unemit, place, map, search, fold, adapt, position, detectors, project, unproject, validate, watch). WHEN: when the user mentions skilltree, skill tree, too many skills, skills all load at once, organize/structure my skills, progressive disclosure for skills, tree-ify a flat skills folder, or a skills folder has grown past the point where tool selection degrades (any of)."
+description: "WHAT: lay a walkable coordinate-addressed tree over a folder of skills where they are (a mask), so the model is shown one layer at a time instead of the whole pile, and ship it as folders for agents without the plugin - the skilltree CLI (mask, unmask, view, enter, export, discover, tree, cohere, emit, unemit, place, relink, build, validate, map, search, fold, adapt, detectors, project, unproject, position, notify, watch, demo). WHEN: when the user mentions skilltree, skill tree, too many skills, skills all load at once, organize/structure my skills, progressive disclosure for skills, mask my skills, a flat skills folder to tree-ify, a SkillTree notice naming a folder no tree covers, or a skills folder has grown past the point where tool selection degrades (any of)."
 ---
 
 # skilltree — walk the tree, never load the pile
 
-The problem this solves: the platform auto-loads `.claude/skills` one layer
-deep, so at scale EVERY skill lands in context EVERY turn and tool selection
-degrades. skilltree imposes a coordinate-addressed tree on that flat substrate
-using the three levers the runtime leaves open: **path = coordinate**
-(`0 -> 0.1 -> 0.1.1`), **depth = gate** (a nested `.claude` never auto-loads,
-so deeper nodes stay out of context until entered), **Read = edge** (the Read
-tool injects a directory's layer; a shell `cat` injects nothing).
+Claude Code lists every skill of every skills folder it loads, one line each, whatever relations hold between them, so
+at scale every skill's description is in front of the model every turn and choosing among them degrades. SkillTree
+gives the skills a tree: every skill an address (`0`, `0.1`, `0.1.1`), every branch saying what lies below it, and the
+model shown one layer and walking down.
+
+There are two forms of a tree, and the mask comes first:
+
+- **A mask** — one file, `skilltree-mask.json`, laid over a folder's skills where they are: its nodes point at the
+  skills, and nothing is moved, copied or written into any skill. This plugin's mod shows it: Claude Code's list of
+  skills has every masked skill taken out and the mask's top layer put in its place, and a Skill call for a node's
+  identity answers with that node's skill, its children and where it stands in the tree. Without the plugin, nothing
+  is hidden. Use a mask for the user's own skills, where they are written.
+- **A tree in folders** — every node a folder of its own carrying its skill, linked by breadcrumbs the Read tool
+  follows; the manifest is `skilltree.json`. It is the form a tree is shipped in to a reader with no mod (Codex,
+  Gemini, a Claude Code without this plugin), written from a mask by `skilltree export`.
 
 ## Setup (you do this yourself — the user never touches pip)
 
-Check, and install if missing:
+SkillTree needs Python 3.11 or later. Check for the command, and install it when it is missing:
 
 ```bash
-skilltree --help >/dev/null 2>&1 || pip install agent-skilltree
+skilltree --version 2>/dev/null || pip install agent-skilltree
 ```
+
+Where that Python refuses a system-wide install (its maker manages it, and pip says "externally managed"), install it
+with `pipx install agent-skilltree`, or into a virtual environment whose `bin` is on PATH. The mod and the position hook
+run the `skilltree` command on the session's PATH, and do nothing where it is not found.
+
+## The first run — mask a folder, arrange it, walk it
+
+```bash
+skilltree mask ~/my-project --name my-project   # the starting mask: skilltree-mask.json, nothing else written
+skilltree view ~/my-project                     # what Claude Code is shown: the top layer, and any folder no tree covers
+skilltree tree ~/my-project                     # every node by its address
+skilltree enter 0.2-deploy --tree ~/my-project  # the page a Skill call for that node gets
+skilltree cohere ~/my-project                   # drift: a skill moved or renamed, a skill no node points at
+skilltree unmask ~/my-project                   # remove the mask; the folder is as it was
+```
+
+`<folder>` is the folder that holds a `.claude/skills` (a project), or `~/.claude` (the user's own skills). `mask`
+makes one root over all its skills, a skill chain named by the folder or `--name`, every branch numbered in name
+order: the skills of folders below it are branches too, and a skill whose folder holds folders of skills of its own
+keeps them beneath it. A folder of one skill is a mask of one node. A folder already masked, or one a tree in folders
+covers (a `skilltree.json` in it or above it), is refused. The plugin finds a mask beside a folder's `.claude` or
+inside it.
+
+**The arrangement is the real work.** A starting mask has the tree's form; its meaning — which skill is general and
+which specific, which belongs under which — is yours to arrange, by reading the skills. Arranging moves nodes in the
+mask, never a skill on disk:
+
+```python
+from skilltree import SkillTree, TreeNode
+
+tree = SkillTree.load("my-project/skilltree-mask.json")       # every pointer read back absolute
+root = tree.root
+deploy = next(c for c in root.children if c.name == "deploy")
+rollback = next(c for c in root.children if c.name == "rollback")
+root.children.remove(rollback)
+deploy.children.append(rollback)                               # rollback now lives under deploy
+ops = TreeNode("ops", "sc", description="running the service")  # a grouping: a branch with no skill of its own
+root.children.remove(deploy)
+ops.children.append(deploy)
+root.children.append(ops)
+tree.save("my-project/skilltree-mask.json")                    # paths stored relative to the mask again
+```
+
+`skilltree place <skill folder> --into <node> --tree <folder>` adds a skill from elsewhere under a node as a pointer —
+a new child, or the next version of a child of that name — and copies nothing. Coordinates are given when the mask is
+read, so `tree` and `view` show the new addresses at once.
+
+**Walking it.** With the plugin, the list of skills shows the root and its children, each by its identity
+(`0.2-deploy`), kind and description. Call the Skill tool with a node's identity to enter it: the answer is its skill's
+body, read where it lives, its rows, its children by identity, and its positional map. A node whose skill you know by
+path can also be entered by Reading its `SKILL.md`; the position hook shows the same map. Choose the branch from the
+descriptions and go down one node at a time.
+
+**Keeping it true.** A skill renamed or moved by hand is `missing_node` in `cohere` and refused by `validate`; a skill
+added beside the masked ones is `unmasked_skill`, and `place` puts it under a node. `notify --every <folder>` writes one
+notice naming every folder under it whose skills no tree covers; the mod adds the same line under such a folder's
+skills in the list. The remedy the line gives is `skilltree mask <folder>`, or the line the user's settings name.
 
 ## The commands
 
 | Command | What it does |
 |---|---|
-| `skilltree tree <root>` | show the coordinate tree on disk, each node's kind as the tree's manifest records it |
-| `skilltree cohere <root>` | report drift between reality and the coherent shape (a bare forest, stale breadcrumbs, flat drops) |
-| `skilltree emit <root> [--root-forest] [--name N] [--localize]` | re-cohere in place; `--root-forest` tree-ifies a flat forest under a synthesized root `0-<the folder's name>`, or `--name`'s — a folder of one skill is already a tree of one, rooted at that skill (lossless — every move journaled); breadcrumbs portable unless `--localize` |
-| `skilltree relink <root> [--localize]` | rewrite only the breadcrumb paths: portable (relative to each node's folder — what you commit and ship) or absolute for this machine (`--localize`, after installing a tree) |
-| `skilltree unemit <root>` | reverse the last journaled step (a tree-making emit or a place), byte-for-byte; run again for the step before |
-| `skilltree place <skill> --into <node> --tree <root>` | put a skill folder under a node: a new name is a new child, a name the node already has becomes its next version (the earlier kept as `-v1`, the breadcrumb led to the newest) |
-| `skilltree map <folder> [--write]` | render ANY flat folder as one coordinate-addressed index (progressive disclosure over a pile) |
-| `skilltree search <folder> <query> [--scope <coord>] [--all-versions]` | FTS5/BM25 retrieval; `--scope` restricts to a coordinate subtree; a skill kept in several versions answers with its newest unless `--all-versions` |
-| `skilltree fold <dir> --into <node> --tree <root> [--kind K]` | add a pointer row to a node's table (idempotent); `--kind` names a kind a detector speaks for |
-| `skilltree adapt codex\|gemini <root> [<target>] [--node <coord>]` | walk the tree under another coding agent: writes the node's layer into the `.agents/skills/` folder Codex (the node's own folder, where Codex is started) or Gemini (the target it reads) loads; each skill written says how to descend under that agent |
-| `skilltree position <root> [--node <coord>] [--all]` | write and show the positional map of a node — where it is, the path down to it, every top-level branch and the siblings at each level; `emit` writes every node's map, and the plugin's hook shows the map of each node you Read into |
-| `skilltree unproject <root> <target>` | retire a place a tree was projected into; `project` records every place, so `cohere` reports a link removed by hand and `emit` puts it back |
+| `skilltree mask <folder> [--name N]` | write the starting mask over a folder's skills where they are; a masked folder is refused |
+| `skilltree unmask <folder>` | remove the mask; nothing else was written |
+| `skilltree view <folder> [--json] [--mask M] [--also D] [--remedy R]` | the list's text for a session standing at that folder: every covering mask's top layer, the names they cover, each folder no tree covers with its remedy line (`--json` is what the mod reads) |
+| `skilltree enter <node> --tree <folder> [--mask M] [--also D]` | the page for entering a node: its skill's body, its rows, its children, its map |
+| `skilltree export <folder> <target>` | the mask written as a tree of folders in an empty `<target>`, every skill and every row's target copied, checked by `validate`, whole wherever it is moved |
+| `skilltree discover <root>` · `skilltree tree <root>` | read the tree on disk and print every node by its address and kind; `discover` reads the folders alone, `tree` takes each kind from the manifest or the mask |
+| `skilltree cohere <root>` | report drift; exits 1 on any. On a mask: `missing_node`, `unmasked_skill`, `not_a_mask`. On a tree in folders: a bare forest, stale breadcrumbs, a stray skill, a stale map or placement |
+| `skilltree emit <root> [--root-forest] [--name N] [--localize]` | a tree in folders only: re-cohere in place; `--root-forest` moves a flat folder's skills into a tree of folders, every move journaled |
+| `skilltree unemit <root>` | a tree in folders only: undo the last journaled step (an emit or a place), byte for byte |
+| `skilltree place <skill> --into <node> --tree <root> [--name N] [--kind K] [--description D]` | put a skill under a node: a new name a new child, a name the node has its next version; in a mask a pointer, in folders a copy |
+| `skilltree relink <root> [--localize]` | a tree in folders only: rewrite the breadcrumb paths, portable or absolute for this machine |
+| `skilltree build <manifest> <root> [--localize]` | write a tree in folders from its `skilltree.json`, then check it |
+| `skilltree validate <root>` | the gate: every node loads, every breadcrumb or pointer leads somewhere, every row passes its detectors |
+| `skilltree map <folder> [--write]` | render any folder as one addressed index |
+| `skilltree search <folder> <query> [--scope C] [--ext E] [--limit N] [--all-versions]` | ranked search; on a mask or a tree, over its skills, each hit by its coordinate; `--scope` keeps one branch |
+| `skilltree fold <target> --into <node> --tree <root> [--kind K] [--what-for T] [--name N] [--absolute]` | add a pointer row to a node's table; in a mask the row is kept in the mask and shown when the node is entered |
+| `skilltree adapt codex\|gemini <root> [<target>] [--node N]` | write a node's layer into the `.agents/skills/` folder Codex or Gemini reads, each skill saying how to descend under that agent; Gemini needs `<target>`, the folder it reads its skills from, and Codex's defaults to the node's own folder |
 | `skilltree detectors` | list the detectors installed: each kind SkillTree has been taught beyond a skill |
-| `skilltree project <root> <target> [--policy flat\|progressive]` | deploy a tree into a skills dir as symlinks |
-| `skilltree validate <root>` | gate: every breadcrumb must resolve |
-| `skilltree notify <root> [--rules-dir D] [--remedy TEXT]` | one decoherence check writing the managed notice rule (`--remedy` for a read-only release skills folder) |
-| `skilltree watch <root> [--rules-dir D] [--remedy TEXT]` | the decoherence cron — a drifted tree announces itself |
+| `skilltree project <root> <target> [--policy progressive\|flat] [--link absolute\|relative] [--node N]` | a tree in folders only: surface it into a skills folder as links, the place recorded |
+| `skilltree unproject <root> <target>` | retire a place a tree was projected into |
+| `skilltree position [<root>] [--node N] [--all] [--hook]` | show a node's positional map; in folders it is also written beside the node; `--hook` is the plugin's hook |
+| `skilltree notify [<root>] [--every F] [--rules-dir D] [--remedy TEXT]` | write the health of a tree, or of every folder under `--every`, into one notice file; exits 1 on an error |
+| `skilltree watch [<root>] [--every F] [--interval S] [--once] [--rules-dir D] [--remedy TEXT]` | the same on a timer |
+| `skilltree demo` | build a small tree, walk it, check it, break it, and show the check catching the break |
+
+`emit`, `unemit`, `relink`, `project`, `unproject` and `build` refuse a mask in one line, since a mask is shown by the
+plugin where it is; ship a mask as folders with `export`.
 
 ## The library
 
@@ -55,9 +130,9 @@ When code must read, make or write a skill, use `from skilltree import Skill` �
 | change it | set `.name`, `.description`, `.version` or `.content`, or `.set(field, value)` (None removes the field): only that field's lines change |
 | write it | `.write(folder)` writes the folder's `SKILL.md`, making the folder when it is missing, every other field kept byte for byte; `.text()` returns the same text |
 | know whether it loads | `.problems()` — a list of what keeps the skill from loading in Claude Code (`no \`name\` in its frontmatter`, `no \`description\` in its frontmatter`), empty when it loads; `skilltree validate` refuses a tree holding such a node |
+| a mask | `mask(folder, name=None)` · `unmask(folder)` · `view(folder)` · `enter(node, tree=folder)` · `export(folder, target)` · `masks_over(folder)` · `covered(folder)`; a mask's tree is `SkillTree.load(<folder>/skilltree-mask.json)`, arranged and `.save`d to the same file |
 
-To build a nested tree from code, describe it and write it whole — writing coordinate-named skill folders yourself
-makes no tree (`validate` finds no `skilltree.json`, and `emit --root-forest` roots them flat, numbered by name):
+To write a tree in folders from code, describe it and write it whole:
 
 ```python
 from skilltree import SkillTree, TreeNode, materialize, validate
@@ -68,40 +143,16 @@ assert validate("out/") == []             # every branch can be walked
 ```
 
 A node's kind says what its skill holds: `skill` a plain skill, `sc` a skill chain, `cor` a chain of reasoning, `ac` an
-attention chain. `coords=True` gives each node its address, its coordinate (`0`, `0.1`), and names its skill folder
-`<coordinate>-<name>` (`0-root`, `0.1-debug`), which is what `skilltree tree out/` prints. To add a skill under a node
-of a tree that exists, use `skilltree place <skill folder> --into <node> --tree out/`, `<node>` the node's coordinate
-(`0.1`) or its name (`debug`), never its folder's name.
+attention chain. With coordinates, a node's identity is `<coordinate>-<name>` (`0-root`, `0.1-debug`): the name it is
+listed under and called by. To name a node to `place`, `fold` or `--node`, give its coordinate (`0.1`) or its name.
 
-## The one law that makes descent work
+## The one law of descent
 
-Breadcrumbs instruct you to **use the Read tool** on a child's SKILL.md — that
-injects the child's layer. A shell `cat` of the same file injects NOTHING (the
-bytes arrive, the skill does not load). Never descend with `cat`.
-
-## The lowest-cost first run (on the user's own skills)
-
-```bash
-skilltree cohere ~/.claude                      # see the drift before changing anything
-skilltree emit ~/.claude --root-forest          # tree-ify (reversible: unemit)
-skilltree tree ~/.claude                        # every skill by its address
-skilltree search ~/.claude "roll back" --scope 0.2   # search inside one branch
-skilltree unemit ~/.claude                      # undo, byte for byte
-```
-
-`<root>` is the folder whose skills become the tree: a project folder holding `.claude/skills`, or `~/.claude` itself,
-which holds `skills/`. `emit --root-forest` moves each skill folder whole into a node folder of its own beside the
-root's `.claude` (`deploy/.claude/skills/0.2-deploy/`), and writes the manifest `skilltree.json`, the journal
-`.emit-journal.json`, and beside every node its map skill `<coord>-<name>-where-you-are`; the children of a node are
-numbered in name order, so read a branch's coordinate from `tree` before passing it to `--scope`; `unemit` removes all of it
-and puts every file back byte for byte. `cohere` and `validate` exit 1 when they find anything, 0 when the tree is
-clean.
-
-For an installation whose skills folder is a read-only release, pass `--remedy` to `notify` / `watch` and run `emit` on the new release while it is writable, then promote it.
+In a mask, enter a node by calling the Skill tool with its identity. In a tree in folders, a branch's skill ends with
+breadcrumbs telling you to **use the Read tool** on a child's `SKILL.md`, which loads the child's layer; a shell `cat`
+of the same file loads nothing. Never descend with `cat`.
 
 ## Going deeper
 
-The full mechanics (verified runtime table, file geometry, invariants, source
-`path:line` map) are in this repo: `README.md`, `papers/skilltree-paper.md`,
-and `papers/flat-vs-tree.md`. Read them from the plugin checkout when the user
-asks how it works under the hood.
+The design and the papers are in the plugin's folder: `DESIGN.md` (`§14` and `design/the-mask.md` for the mask),
+`papers/skilltree-paper.md` and `papers/flat-vs-tree.md`. Read them when the user asks how it works.

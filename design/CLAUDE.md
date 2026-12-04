@@ -13,4 +13,6 @@ The pages of SkillTree's design, each linked from the section of `../DESIGN.md` 
 | `the-public-face.md` | the site, its script and the figure script line by line; the papers, the plugin skill and the build files |
 | `adapters.md` | walking a tree under Codex and Gemini — `adapters/__init__.py`, `codex.py`, `gemini.py` line by line |
 | `position.md` | the positional map, its plug-in point and the position hook — `position.py` line by line |
-| `the-versions.md` | every version from 0.1.0 to 1.2.0, each a design of its own |
+| `the-mask.md` | the mask: a tree laid over a folder's skills where they are, what the plugin's mod shows and answers, the announcement of a folder no tree covers, every command on a mask, what a detector and a map section are handed for a mask, and the files of the final state — `mask.py` and the mod `hooks/register.ts` line by line |
+| `terms.md` | SkillTree's term registry: each term it owns, defined once by its defining sentence |
+| `the-versions.md` | every version from 0.1.0 to 1.3.0, each a design of its own |

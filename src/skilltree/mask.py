@@ -1,0 +1,430 @@
+"""mask.py — the mask: a tree laid over a folder's skills where they are.
+
+A mask is a file of its own, `skilltree-mask.json`, beside a folder's `.claude`: the manifest of a tree with
+`"form": "mask"` beside its `skilltree` key, every node a pointer to a skill where it lives. Nothing is moved, copied,
+linked or written into any skill. The plugin's mod shows a mask to Claude Code — the list of skills masked, a Skill
+call for a node answered — and takes every text it shows from this module, through the command line (`view`, `enter`).
+`export` writes a mask as a tree of folders, the form a reader with no mod walks.
+"""
+from __future__ import annotations
+
+import copy
+import os
+import re
+import shutil
+from pathlib import Path
+
+from .model import (MASK_FILE, MASK_FORM, TREE_FILE, ManifestError, SkillTree, TreeNode, assign_coords,
+                    compose_summary, logical_name, newest, node_skills_dir, parse_full, parse_version, rows_tables,
+                    skill_name, version_identity)
+from .skill import Skill
+
+DEFAULT_REMEDY = "skilltree mask {folder}"
+
+
+def remedy_line(folder: str | Path, remedy: str | None = None) -> str:
+    """The line that tells how to bring a folder's skills under a tree: the installation's own, or `skilltree mask`."""
+    return (remedy or DEFAULT_REMEDY).replace("{folder}", str(folder))
+
+
+# ── the mask on disk ──────────────────────────────────────────────────────────
+def mask_path(folder: str | Path) -> Path:
+    """A folder's mask file, or the file itself when `folder` names one."""
+    p = Path(folder)
+    return p if p.name == MASK_FILE or p.is_file() else p / MASK_FILE
+
+
+def is_masked(folder: str | Path) -> bool:
+    """True when the folder holds a mask and no tree in folders."""
+    p = Path(folder)
+    return (p / MASK_FILE).is_file() and not (p / TREE_FILE).is_file()
+
+
+def load_mask(folder: str | Path) -> SkillTree:
+    """Read a mask, every pointer made absolute and every node given its coordinate. A file that is no mask — JSON
+    with no `skilltree` key, or a manifest without `"form": "mask"` — is refused with a `ManifestError` naming it."""
+    p = mask_path(folder)
+    tree = SkillTree.load(p)
+    if not tree.is_mask:
+        raise ManifestError(p, f'not a mask: it holds no `"form": "{MASK_FORM}"`')
+    assign_coords(tree.root)
+    return tree
+
+
+def save_mask(tree: SkillTree, folder: str | Path) -> Path:
+    """Write a mask, every node given its coordinate and every path stored relative to the mask's folder."""
+    tree.form = MASK_FORM
+    assign_coords(tree.root)
+    return tree.save(mask_path(folder))
+
+
+def pointers(tree: SkillTree) -> list[tuple[TreeNode, Path, int | None]]:
+    """Every skill a mask points at: (node, skill folder, version — None for a node placed once)."""
+    out: list[tuple[TreeNode, Path, int | None]] = []
+    for n in tree.root.walk():
+        if n.version_srcs:
+            out += [(n, Path(s), v) for v, s in sorted(n.version_srcs.items())]
+        elif n.skill_src:
+            out.append((n, Path(n.skill_src), None))
+    return out
+
+
+def stands_for(node: TreeNode, mask_folder: str | Path) -> Path:
+    """The folder a node stands for: the folder holding its skill folder's `.claude` — the folder a node of a tree in
+    folders is written as — or its skill folder when that sits in no `.claude/skills`, or, for a grouping node, the
+    mask's folder."""
+    if not node.skill_src:
+        return Path(mask_folder).resolve()
+    sdir = Path(node.skill_src).resolve()
+    if sdir.parent.name == "skills" and sdir.parent.parent.name == ".claude":
+        return sdir.parent.parent.parent
+    return sdir
+
+
+def node_path(tree: SkillTree, selector: str) -> tuple[list[TreeNode], int | None] | None:
+    """The nodes from the root down to the node an identity (`<coord>-<name>`, or `<coord>-<name>-v<N>` for one
+    version), a coordinate or a name selects, and the version selected (None for the newest)."""
+    base, version = parse_version(selector)
+
+    def walk(n: TreeNode, trail: list[TreeNode]):
+        trail = trail + [n]
+        if selector in (skill_name(n), n.coord, n.name):
+            return trail, None
+        if version is not None and version in n.version_srcs and base == f"{n.coord}-{n.name}":
+            return trail, version
+        for c in n.children:
+            hit = walk(c, trail)
+            if hit:
+                return hit
+        return None
+    return walk(tree.root, [])
+
+
+# ── making, arranging and removing a mask ─────────────────────────────────────
+def mask(folder: str | Path, *, name: str | None = None) -> dict:
+    """Write the starting mask over a folder's skills, `<folder>/skilltree-mask.json`: the folder read as `discover`
+    reads it — its `.claude/skills` and the folders below it that hold skills of their own, their nesting kept —
+    every other skill a branch of one root numbered in name order, every node pointing at its skill where it is. A
+    folder of one skill is a mask of one node. A folder already masked is refused."""
+    from .cohere import discover
+    folder = Path(os.path.abspath(folder))         # every pointer absolute, so the mask stores it relative to itself
+    target = folder / MASK_FILE
+    beside = [target, folder / ".claude" / MASK_FILE] + ([folder.parent / MASK_FILE] if folder.name == ".claude" else [])
+    if any(p.exists() for p in beside):            # a mask in the folder, in its `.claude`, or beside a `.claude`
+        return {"ok": False, "error": f"{folder} is already masked — `skilltree view {folder}` shows its mask"}
+    if _under_folder_tree(folder):                 # a tree in folders covers it: its `skilltree.json` is read, never a mask
+        return {"ok": False, "error": f"{folder} is under a tree in folders (a `{TREE_FILE}` in it or above it) — "
+                                      f"`skilltree tree {folder}` shows that tree"}
+    tree = discover(folder, forest_name=name)
+    if not any(n.skill_src for n in tree.root.walk()):
+        return {"ok": False, "error": f"{folder} holds no skill to mask"}
+    made = False
+    first = tree.root
+    if first.skill_src and first.children and Path(first.skill_src).resolve().parent == node_skills_dir(folder).resolve():
+        # the folder's own skills sit beside folders of skills below it: one root made over all of them, named by the
+        # folder or `--name`, standing for the folder and so holding the rows found beside its `.claude`
+        tree = SkillTree(TreeNode(name or folder.name, "sc", children=first.children, rows=first.rows,
+                                  row_meta=first.row_meta))
+        first.children, first.rows, first.row_meta = [], {}, {}
+        tree.root.children.insert(0, first)
+        made = True
+    if not tree.root.skill_src:                    # a grouping root: shown from its name, kind and its children
+        tree.root.description = None
+    for n in tree.root.walk():
+        if n.versions and n.skill_src:
+            src = Path(n.skill_src)
+            base = parse_version(src.name)[0]
+            n.version_srcs = {v: str(src.parent / f"{base}-v{v}") for v in n.versions
+                              if (src.parent / f"{base}-v{v}" / "SKILL.md").is_file()}
+    # a skill `discover` leaves beside a node's own (a second skill in a folder that also nests one) is a branch of
+    # the root, so every skill of the folder is pointed at
+    from .cohere import _skill_folders_under
+    pointed = {p.resolve() for _, p, _ in pointers(tree)}
+    rest = sorted((s for _, skills in _skill_folders_under(folder) for s in skills if s.resolve() not in pointed),
+                  key=lambda s: s.name)
+    for s in rest:
+        front = Skill.read(s, errors="replace")
+        desc = re.sub(r"^\[[\d.]+\]\s*", "", front.description or "") or None
+        tree.root.children.append(TreeNode(parse_full(s.name)[1], "skill", skill_src=str(s), description=desc))
+    if made:                                       # the root made here numbers every branch in name order
+        tree.root.children.sort(key=lambda n: n.name)
+    save_mask(tree, folder)
+    return {"ok": True, "path": str(target), "nodes": len(tree.nodes()), "root": skill_name(tree.root),
+            "skills": len(pointers(tree))}
+
+
+def unmask(folder: str | Path) -> dict:
+    """Remove a folder's mask; nothing else was written, so nothing else is removed."""
+    target = Path(folder) / MASK_FILE
+    if not target.is_file():
+        return {"ok": False, "error": f"{folder} holds no mask"}
+    target.unlink()
+    return {"ok": True, "path": str(target)}
+
+
+def place_pointer(skill_dir: str | Path, *, into: str, tree_root: str | Path, name: str | None = None,
+                  kind: str = "skill", description: str | None = None) -> dict:
+    """`place` in a mask: record a pointer to `skill_dir` under the node `into` — a new child, or the next version of
+    the child of that name — and copy nothing."""
+    src = Path(skill_dir).resolve()
+    if not (src / "SKILL.md").is_file():
+        return {"ok": False, "error": f"{src} holds no SKILL.md"}
+    tree = load_mask(tree_root)
+    hit = node_path(tree, into)
+    if hit is None:
+        return {"ok": False, "error": f"no node {into!r} in the mask at {tree_root}"}
+    parent = hit[0][-1]
+    front = Skill.read(src)
+    nm = name or logical_name(front.name or src.name)
+    desc = description or re.sub(r"^\[[\d.]+\]\s*", "", front.description or "") or None
+    child = next((c for c in parent.children if c.name == nm), None)
+    version = None
+    if child is None:
+        child = TreeNode(nm, kind, skill_src=str(src), description=desc)
+        parent.children.append(child)
+    else:
+        if not child.versions:                     # the skill pointed at so far becomes version 1
+            child.versions = [1]
+            child.version_srcs = {1: child.skill_src} if child.skill_src else {}
+        version = max(child.versions) + 1
+        child.versions.append(version)
+        child.version_srcs[version] = str(src)
+        child.skill_src = str(src)
+        if desc:
+            child.description = desc
+    save_mask(tree, tree_root)
+    return {"ok": True, "node": skill_name(child), "parent": skill_name(parent), "version": version,
+            "path": str(src), "journal": None}
+
+
+# ── where the masks come from ─────────────────────────────────────────────────
+def masks_over(folder: str | Path, *, extra=(), also=()) -> list[Path]:
+    """The masks over a session standing at `folder`: a `skilltree-mask.json` in that folder or an ancestor, or inside
+    one's `.claude`, in each folder whose skills Claude Code adds (`also`, and the user's own `.claude`) or an ancestor
+    of it, then the masks the plugin's settings name (`extra`), each once, nearest first."""
+    starts = [Path(folder)] + [Path(a) for a in also] + [Path.home() / ".claude"]
+    out: list[Path] = []
+    seen: set[Path] = set()
+
+    def add(p: Path) -> None:
+        r = p.resolve()
+        if r not in seen and p.is_file():
+            seen.add(r)
+            out.append(p)
+    for s in starts:
+        s = s.expanduser()
+        for d in [s, *s.parents] if s.exists() else []:
+            add(d / MASK_FILE)
+            add(d / ".claude" / MASK_FILE)
+    for e in extra:
+        if str(e).strip():
+            add(mask_path(Path(str(e).strip()).expanduser()))
+    return out
+
+
+def covered(folder: str | Path, *, extra=(), also=()) -> set[Path]:
+    """The skill folders the masks over a folder point at."""
+    out: set[Path] = set()
+    for mp in masks_over(folder, extra=extra, also=also):
+        try:
+            out |= {p.resolve() for _, p, _ in pointers(load_mask(mp))}
+        except (ManifestError, ValueError, KeyError, TypeError):
+            continue
+    return out
+
+
+def listed_names(skill_dir: str | Path, session: str | Path) -> list[str]:
+    """The names Claude Code may list a skill under: its frontmatter `name`, with the prefix Claude Code adds to a
+    plugin's skill (`<plugin>:`) or to a skill of a folder below the session's (`<folder>:`)."""
+    sdir = Path(skill_dir)
+    try:
+        name = Skill.read(sdir, errors="replace").name or sdir.name
+    except OSError:
+        name = sdir.name
+    names = [name]
+    holder = sdir.parent.parent
+    manifest = holder / ".claude-plugin" / "plugin.json"
+    if manifest.is_file():
+        import json
+        try:
+            names.append(f"{json.loads(manifest.read_text(encoding='utf-8')).get('name', holder.name)}:{name}")
+        except (OSError, ValueError):
+            pass
+    elif holder.name == ".claude":
+        owner, here = holder.parent.resolve(), Path(session).resolve()
+        if owner != here and here in owner.parents:
+            rel = owner.relative_to(here).as_posix()
+            names += [f"{rel}:{name}", f"{owner.name}:{name}"]
+    return list(dict.fromkeys(names))
+
+
+def _skills_in(folder: Path) -> list[Path]:
+    """The skill folders a folder's skills folder holds, its positional maps excepted."""
+    from .position import is_map_dir
+    sk = node_skills_dir(folder)
+    if not sk.is_dir():
+        return []
+    return sorted(d for d in sk.iterdir() if d.is_dir() and (d / "SKILL.md").is_file() and not is_map_dir(d))
+
+
+def _under_folder_tree(folder: Path) -> bool:
+    """True when a tree in folders covers the folder: a `skilltree.json` in it or an ancestor."""
+    return any((d / TREE_FILE).is_file() for d in [folder, *folder.parents])
+
+
+# ── what the mod shows ────────────────────────────────────────────────────────
+def _description(node: TreeNode) -> str:
+    return node.description or compose_summary(node, full=False)
+
+
+def list_line(node: TreeNode) -> str:
+    """One line of Claude Code's list of skills for a node: `- <identity>: (<kind>) <description>`."""
+    return f"- {skill_name(node)}: ({node.kind}) {_description(node)}"
+
+
+def view(folder: str | Path, *, extra=(), also=(), remedy: str | None = None) -> dict:
+    """The list's text for a session standing at `folder`: every covering mask's top layer (its root and its
+    children, each by its identity, kind and description), the names the masks cover as Claude Code lists them, and,
+    for each folder whose skills the list carries and no tree covers, the line that says so with the remedy."""
+    session = Path(folder).resolve()
+    masks = masks_over(session, extra=extra, also=also)
+    layers: list[dict] = []
+    names: set[str] = set()
+    pointed: set[Path] = set()
+    for mp in masks:
+        try:
+            tree = load_mask(mp)
+        except (ManifestError, ValueError, KeyError, TypeError) as exc:
+            layers.append({"mask": str(mp), "error": str(exc), "lines": []})
+            continue
+        lines = [list_line(tree.root)] + [list_line(c) for c in tree.root.children]
+        layers.append({"mask": str(mp), "lines": lines})
+        for _, sdir, _ in pointers(tree):
+            pointed.add(sdir.resolve())
+            names.update(listed_names(sdir, session))
+    # the folders whose skills feed the list: the session's and those above it, each folder entered, the user's own
+    home = Path.home().resolve()
+    feeds = [home / ".claude" if f == home else f
+             for f in [session, *session.parents] + [Path(a).resolve() for a in also] + [home / ".claude"]]
+    unmasked: list[dict] = []
+    seen: set[Path] = set()
+    for f in feeds:
+        sk = node_skills_dir(f).resolve()
+        if sk in seen:
+            continue
+        seen.add(sk)
+        skills = _skills_in(f)
+        if not skills or _under_folder_tree(f) or any(s.resolve() in pointed for s in skills):
+            continue
+        where = f.parent if f.name == ".claude" else f
+        unmasked.append({"folder": str(f), "skills": sorted({n for s in skills for n in listed_names(s, session)}),
+                         "line": f"  ⚠ SkillTree: the {len(skills)} skill(s) of {where} are not under a tree — "
+                                 f"{remedy_line(f, remedy)}"})
+    text = "\n".join(line for layer in layers for line in layer["lines"])
+    return {"text": text, "covered": sorted(names), "masks": [str(m) for m in masks], "layers": layers,
+            "unmasked": unmasked}
+
+
+def enter(node: str, *, tree: str | Path, extra=(), also=()) -> str | None:
+    """The page for entering a node: its own skill — its body, read where it lives — then its rows, one table per
+    kind, then its children, each by its identity, kind and description, then its positional map. `tree` is the
+    mask's folder, or a session's folder whose masks are found by walking up. None when no mask holds the node."""
+    from .position import render
+    t = Path(tree)
+    masks = [t / MASK_FILE] if (t / MASK_FILE).is_file() else masks_over(t, extra=extra, also=also)
+    for mp in masks:
+        try:
+            mt = load_mask(mp)
+        except (ManifestError, ValueError, KeyError, TypeError):
+            continue
+        hit = node_path(mt, node)
+        if hit is None:
+            continue
+        path, version = hit
+        here = path[-1]
+        ident = version_identity(here, version) if version is not None else skill_name(here)
+        src = Path(here.version_srcs[version]) if version is not None else (
+            Path(here.skill_src) if here.skill_src else None)
+        out = [f"# {ident} ({here.kind})", ""]
+        if src is not None and (src / "SKILL.md").is_file():
+            out.append(Skill.read(src, errors="replace").content.strip())
+            out += ["", f"_(its skill, read where it lives: `{(src / 'SKILL.md').resolve()}`)_"]
+        else:
+            out.append(_description(here))
+        tables = rows_tables(here)
+        if tables:
+            out += ["", tables]
+        if here.children:
+            out += ["", f"## Its children ({len(here.children)}) — enter one by calling the Skill tool with its identity"]
+            out += [f"- {skill_name(c)} ({c.kind}): {_description(c)}" for c in here.children]
+        out += ["", "## Where you are in the tree", "", render(mp.parent, mt, path, localize=True).rstrip()]
+        return "\n".join(out) + "\n"
+    return None
+
+
+# ── the folder form, written from a mask ──────────────────────────────────────
+def export(folder: str | Path, target: str | Path) -> dict:
+    """Write a mask as a tree of folders in `target`: every skill copied whole, every row's target copied into its
+    node's folder and the row pointed at the copy, every breadcrumb and positional map written, the result checked by
+    `validate` — the form a reader with no mod walks, whole wherever it is moved. `target` must not hold anything."""
+    from .cohere import _rewrite_version_md
+    from .materialize import materialize
+    from .position import write_maps
+    from .validate import validate
+    target = Path(target)
+    if target.exists() and any(target.iterdir()):
+        return {"ok": False, "error": f"{target} is not empty — export writes into an empty or new folder"}
+    mt = load_mask(folder)
+    tree = SkillTree(copy.deepcopy(mt.root))           # the folder form: no `form`, no version pointers
+
+    def dirs(n: TreeNode, d: Path):
+        yield n, d
+        for c in n.children:
+            yield from dirs(c, d / c.name)
+    plan = list(dirs(tree.root, target))
+    masked = mask_path(folder).resolve().parent
+    copies: list[tuple[Path, Path]] = []                # each row's target, and where the export holds its copy
+    for n, d in plan:                                   # each row's target travels: copied into the node's folder there,
+        holder = node_skills_dir(d) / skill_name(n)     # where its node stood, the row pointing at the copy
+        home = stands_for(n, masked)
+        taken = {c.name for c in n.children} | {".claude"}
+        for held in n.rows.values():
+            for r in held:
+                if not r.get("skill_path") or not os.path.isabs(r["skill_path"]):
+                    continue
+                src = Path(r["skill_path"])
+                try:
+                    rel = src.resolve().relative_to(home)
+                except ValueError:                      # a target outside its node's folder: under its own name
+                    rel = Path(src.name)
+                head = rel.parts[0]
+                while head in taken:                    # never onto a child's folder or the node's `.claude`
+                    head += "-row"
+                rel = Path(head, *rel.parts[1:])
+                copies.append((src, d / rel))
+                r["skill_path"] = Path(os.path.relpath(d / rel, holder)).as_posix()
+    srcs = {id(n): (Path(n.skill_src) if n.skill_src else None, dict(n.version_srcs)) for n, _ in plan}
+    for n, _ in plan:
+        n.version_srcs = {}
+    materialize(tree, target, coords=True)
+    for n, d in plan:
+        src, versions = srcs[id(n)]
+        if src is not None and src.is_dir():           # the rest of the skill's folder, beside its SKILL.md
+            shutil.copytree(src, node_skills_dir(d) / skill_name(n), dirs_exist_ok=True,
+                            ignore=lambda where, names, top=src: ["SKILL.md"] if Path(where) == top else [])
+        for v, vsrc in versions.items():
+            if v != newest(n) and Path(vsrc).is_dir():
+                dst = node_skills_dir(d) / version_identity(n, v)
+                shutil.copytree(vsrc, dst, dirs_exist_ok=True)
+                _rewrite_version_md(dst / "SKILL.md", n, v)
+    for src, dst in copies:
+        if src.is_dir():
+            shutil.copytree(src, dst, dirs_exist_ok=True)
+        elif src.is_file():
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst)
+    write_maps(target)
+    issues = validate(target)
+    errors = [str(v.message) for v in issues if v.severity == "error"]
+    return {"ok": not errors, "target": str(target), "nodes": len(plan),
+            "violations": [f"{v.severity}: [{v.where}] {v.message}" for v in issues]}

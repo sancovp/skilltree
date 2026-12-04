@@ -28,10 +28,19 @@ from pathlib import Path
 from .skill import Skill                                     # every SKILL.md is read and written through the type
 from .detect import detect_found, heading_of
 from .position import MAP_MARK, installed, is_map_dir, map_identity, stale_maps, write_map
-from .model import (PLAIN_HEADING, PORTABLE_NOTE, SkillTree, TreeNode, assign_coords, compose_summary,
-                    base_identity, crumb_path, find_node, is_row_name, kind_headings, logical_name, newest, node_skills_dir,
-                    parse_full, parse_identity, parse_version, rows_tables, set_kind_meta, skill_name,
-                    version_identity)
+from .model import (MASK_FILE, TREE_FILE, ManifestError, PLAIN_HEADING, PORTABLE_NOTE, SkillTree, TreeNode,
+                    assign_coords, compose_summary, base_identity, crumb_path, find_node, is_row_name, kind_headings,
+                    logical_name, newest, node_skills_dir, parse_full, parse_identity, parse_version, rows_tables,
+                    set_kind_meta, skill_name, version_identity)
+
+
+def refuse_mask(root: str | Path) -> str | None:
+    """The one line a command that writes folders gives a mask, or None when `root` holds none."""
+    root = Path(root)
+    if (root / MASK_FILE).is_file() and not (root / TREE_FILE).is_file():
+        return (f"{root} holds a mask: a mask is shown by the plugin where its skills are and shipped as folders by "
+                f"`skilltree export {root} <target>`, never written as folders in place")
+    return None
 
 # dirs that are never tree nodes
 _SKIP = {".claude", "kb", "__pycache__", ".git", "node_modules", ".aios.src"}
@@ -170,7 +179,7 @@ def discover(root: str | Path, *, forest_name: str | None = None) -> SkillTree:
 # ── cohere: reality vs the engineered shape → drift findings ─────────────────
 @dataclass
 class Finding:
-    kind: str           # bare_forest | uncoordinated | coord_drift | stale_breadcrumb | stale_version | stray_skill | missing_node | extra_node | missing_placement
+    kind: str           # bare_forest | uncoordinated | coord_drift | stale_breadcrumb | stale_version | stray_skill | missing_node | extra_node | missing_placement | unmasked_skill | not_a_mask
     coord: str | None
     name: str
     detail: str
@@ -188,20 +197,91 @@ def _node_dir(root: Path, path: list[str]) -> Path:
     return d
 
 
+_WALK_SKIP = {".git", "node_modules", "__pycache__", ".venv", "venv"}
+
+
+def _skill_folders_under(root: Path, *, stop_at_trees: bool = True):
+    """Every folder under `root` whose skills folder holds a skill, with those skills (its positional maps excepted):
+    `(folder, [skill folders])`. Hidden folders and build output are not entered; with `stop_at_trees`, neither is a
+    folder below `root` that holds a tree or a mask of its own."""
+    from .mask import _skills_in
+    for here, dirs, _ in os.walk(root):
+        hp = Path(here)
+        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in _WALK_SKIP
+                         and not (stop_at_trees and ((hp / d / TREE_FILE).is_file() or (hp / d / MASK_FILE).is_file())))
+        skills = _skills_in(hp)
+        if skills:
+            yield hp, skills
+
+
+def _cohere_mask(root: Path) -> list[Finding]:
+    """A mask's drift: a pointer whose skill moved, was renamed or is gone (`missing_node`), a skill in the masked
+    folder no node points at (`unmasked_skill`), and a mask that is not in the mask form's shape (`not_a_mask`)."""
+    from .mask import load_mask, pointers
+    try:
+        tree = load_mask(root)
+    except (ManifestError, ValueError, KeyError, TypeError) as exc:
+        return [Finding("not_a_mask", None, MASK_FILE, f"{root / MASK_FILE} is not in the mask form's shape ({exc})")]
+    findings: list[Finding] = []
+    pointed: set[Path] = set()
+    for node, sdir, version in pointers(tree):
+        pointed.add(sdir.resolve())
+        if not (sdir / "SKILL.md").is_file():
+            which = f"version {version} of its skill" if version is not None and version != newest(node) else "its skill"
+            findings.append(Finding("missing_node", node.coord, node.name,
+                f"{which} is not where the mask points ({sdir}): moved, renamed or gone"))
+    for _, skills in _skill_folders_under(root):
+        for s in skills:
+            if s.resolve() not in pointed:
+                findings.append(Finding("unmasked_skill", None, s.name,
+                    f"a skill in the masked folder no node points at ({s}) — "
+                    f"`skilltree place {s} --into <node> --tree {root}` puts it under a node"))
+    return findings
+
+
+def unmasked_folders(every: str | Path, *, extra=()) -> list[tuple[Path, int]]:
+    """Every folder under `every` whose skills folder holds a skill and no tree covers: no `skilltree.json` in it or
+    above it, and none of its skills pointed at by a mask — one found under `every`, above it, or named in `extra`."""
+    from .mask import load_mask, masks_over, pointers
+    every = Path(every)
+    found: list[Path] = []
+    for here, dirs, files in os.walk(every):
+        dirs[:] = [d for d in dirs if not d.startswith(".") and d not in _WALK_SKIP]
+        if MASK_FILE in files:
+            found.append(Path(here) / MASK_FILE)
+    pointed: set[Path] = set()
+    for mp in found + masks_over(every, extra=extra):
+        try:
+            pointed |= {p.resolve() for _, p, _ in pointers(load_mask(mp))}
+        except (ManifestError, ValueError, KeyError, TypeError):
+            continue
+    out: list[tuple[Path, int]] = []
+    for folder, skills in _skill_folders_under(every, stop_at_trees=False):
+        if any((d / TREE_FILE).is_file() for d in [folder, *folder.parents]):
+            continue
+        if any(s.resolve() in pointed for s in skills):
+            continue
+        out.append((folder, len(skills)))
+    return out
+
+
 def cohere(root: str | Path) -> list[Finding]:
     """Decoherence report: how the on-disk tree has drifted from its engineered
-    shape. With a `skilltree.json` it diffs reality against that canon; without one
-    a dir whose skills have no single root is a bare forest (the no-bare-forest law)."""
+    shape. With a `skilltree.json` it diffs reality against that canon; with a mask it reports the mask's drift; with
+    neither, a dir whose skills have no single root is a bare forest (the no-bare-forest law)."""
     root = Path(root)
     findings: list[Finding] = []
     manifest = root / "skilltree.json"
 
+    if not manifest.exists() and (root / MASK_FILE).exists():
+        return _cohere_mask(root)
     if not manifest.exists():
         live = discover(root)
         kids = live.root.children
         if live.root.description and "synthesized root" in live.root.description:
             findings.append(Finding("bare_forest", None, live.root.name,
-                f"no skilltree.json; {len(kids)} top skills with no root — run `emit --root-forest` to tree-ify"))
+                f"no tree; {len(kids)} top skills with no root — run `skilltree mask {root}` to lay a tree over them "
+                "where they are"))
         if any(c.coord is None for c in live.nodes()):
             findings.append(Finding("uncoordinated", None, live.root.name,
                 "nodes have no coordinates (never materialized with coords)"))
@@ -364,6 +444,8 @@ def relink(root: str | Path, *, localize: bool = False) -> dict:
     to each node's folder — the shipped form) or LOCALIZED (absolute for this machine — the
     install-time step). Coords, names, bodies and row tables are untouched."""
     root = Path(root)
+    if (refused := refuse_mask(root)):
+        return {"ok": False, "error": refused}
     manifest = root / "skilltree.json"
     if not manifest.is_file():
         return {"ok": False, "error": f"no skilltree.json manifest at {root}"}
@@ -421,6 +503,8 @@ def emit(root: str | Path, *, root_forest: bool = False,
     Breadcrumbs are written PORTABLE (relative to each node's folder) unless `localize=True`,
     which writes them absolute for the place the tree is installed — the install-time step."""
     root = Path(root)
+    if (refused := refuse_mask(root)):
+        return {"ok": False, "error": refused}
     manifest = root / "skilltree.json"
     localize = localize or installed(root)     # a tree with places recorded is installed, and stays localized
     synthesized = False                  # the tree was read from a bare forest and is being tree-ified
@@ -589,6 +673,9 @@ def place(skill_dir: str | Path, *, into: str, tree_root: str | Path, name: str 
     root = Path(tree_root)
     manifest = root / "skilltree.json"
     src = Path(skill_dir)
+    if not manifest.is_file() and (root / MASK_FILE).is_file():     # in a mask, a pointer is recorded and nothing copied
+        from .mask import place_pointer
+        return place_pointer(src, into=into, tree_root=root, name=name, kind=kind, description=description)
     if not manifest.is_file():
         return {"ok": False, "error": f"no skilltree.json manifest at {root}"}
     if not (src / "SKILL.md").is_file():
@@ -665,6 +752,8 @@ def unemit(root: str | Path) -> dict:
     manifest, prune the empty nesting. The journal of the step before it then becomes the one the next
     `unemit` undoes. A clean, lossless undo — nothing was destroyed, only moved-with-a-receipt."""
     root = Path(root)
+    if (refused := refuse_mask(root)):
+        return {"ok": False, "error": refused}
     jpath = root / JOURNAL
     if not jpath.exists():
         return {"ok": False, "error": f"no {JOURNAL} — nothing to reverse"}
@@ -722,7 +811,7 @@ _SEVERITY = {
     "bare_forest": "ERROR", "missing_node": "ERROR", "coord_drift": "ERROR",
     "stale_breadcrumb": "WARN", "stale_version": "WARN", "stray_skill": "WARN", "uncoordinated": "WARN",
     "extra_node": "WARN", "missing_placement": "ERROR", "placement_conflict": "ERROR",
-    "stale_placement": "WARN", "stale_map": "WARN",
+    "stale_placement": "WARN", "stale_map": "WARN", "unmasked_skill": "WARN", "not_a_mask": "ERROR",
 }
 _BADGE = {"ERROR": "🔴", "WARN": "🟡"}
 NOTIFY_RULE = "00-system-notifications.md"      # sorts first → seen first in the rule block
@@ -748,28 +837,37 @@ def render_notifications(findings: list[Finding], *, root: str | Path,
         sev = _SEVERITY.get(f.kind, "WARN")
         lines.append(f"- {_BADGE[sev]} **{sev}** — {f}")
     fix_line = remedy if remedy else (
-        "**Run the `skilltree` skill** (the recohere flow). In short: `skilltree emit <root>` "
-        "re-coheres the tree in place (add `--root-forest` to tree-ify a bare forest). This notice "
-        "clears itself on the next check."
+        "**Run the `skilltree` skill**. In short: `skilltree mask <folder>` lays a tree over a folder's skills where "
+        "they are, nothing moved — run it on each folder named above that no tree covers; a tree written in folders "
+        "is re-cohered in place by `skilltree emit <root>`. This notice clears itself on the next check."
     )
     lines += [
         "", f"## To fix these ({len(errs)} error(s), {len(warns)} warning(s))",
         "",
-        f"The SkillTree under `{root}` has **decohered**: its breadcrumbs / coordinates "
-        "no longer match the tree's real shape (a bare forest, or stale wiring).",
+        f"The SkillTree under `{root}` has **decohered**: its skills have no single root, or its tree no longer "
+        "matches its skills (a bare forest, or stale wiring).",
         "",
         fix_line,
     ]
     return "\n".join(lines) + "\n"
 
 
-def write_notifications(root: str | Path, *, rules_dir: str | Path,
-                        only_if_changed: bool = True, remedy: str | None = None) -> dict:
-    """Run `cohere(root)`, render the verdict, and write the `system_notifications`
-    rule into `rules_dir` (e.g. `~/.claude/rules`). Idempotent: only rewrites when
-    the content changed (so a nominal tree doesn't churn the file every check)."""
-    findings = cohere(root)
-    content = render_notifications(findings, root=Path(root), remedy=remedy)
+def every_findings(every: str | Path, *, extra=()) -> list[Finding]:
+    """A `bare_forest` finding for each folder under `every` whose skills no tree covers, naming the folder and how
+    many skills it holds."""
+    return [Finding("bare_forest", None, str(folder),
+                    f"{n} skill(s) in {node_skills_dir(folder)} that no tree covers")
+            for folder, n in unmasked_folders(every, extra=extra)]
+
+
+def write_notifications(root: str | Path | None, *, rules_dir: str | Path,
+                        only_if_changed: bool = True, remedy: str | None = None,
+                        every: str | Path | None = None) -> dict:
+    """Run `cohere(root)` — and, with `every`, report each folder under it whose skills no tree covers — render the
+    verdict, and write the `system_notifications` rule into `rules_dir` (e.g. `~/.claude/rules`). Idempotent: only
+    rewrites when the content changed (so a nominal tree doesn't churn the file every check)."""
+    findings = (cohere(root) if root is not None else []) + (every_findings(every) if every is not None else [])
+    content = render_notifications(findings, root=Path(root if root is not None else every), remedy=remedy)
     rules_dir = Path(rules_dir)
     rules_dir.mkdir(parents=True, exist_ok=True)
     target = rules_dir / NOTIFY_RULE
@@ -781,17 +879,18 @@ def write_notifications(root: str | Path, *, rules_dir: str | Path,
             "nominal": not findings, "changed": changed, "path": str(target)}
 
 
-def watch(root: str | Path, *, rules_dir: str | Path, interval: float = 300,
-          iterations: int | None = None, sleep=None, remedy: str | None = None) -> dict:
-    """The decoherence loop: every `interval` seconds, re-check the tree and refresh
-    the notification rule. `iterations` bounds it (None = forever, for the real cron;
+def watch(root: str | Path | None, *, rules_dir: str | Path, interval: float = 300,
+          iterations: int | None = None, sleep=None, remedy: str | None = None,
+          every: str | Path | None = None) -> dict:
+    """The decoherence loop: every `interval` seconds, re-check the tree (and, with `every`, every folder under it)
+    and refresh the notification rule. `iterations` bounds it (None = forever, for the real cron;
     1 = a single check, for tests). READ-ONLY on the tree — only the rule is written."""
     import time
     _sleep = sleep or time.sleep
     n = 0
     last: dict = {}
     while iterations is None or n < iterations:
-        last = write_notifications(root, rules_dir=rules_dir, remedy=remedy)
+        last = write_notifications(root, rules_dir=rules_dir, remedy=remedy, every=every)
         n += 1
         if iterations is not None and n >= iterations:
             break

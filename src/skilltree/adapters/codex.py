@@ -13,10 +13,20 @@ from ..model import TreeNode, find_node, skill_name
 NAME = "codex"
 
 
+def _folder(tree_root: Path, tree, node: TreeNode, path: list[str]) -> Path:
+    """The folder Codex is started in to stand at a node: the node's own folder in the tree, or, in a mask, the
+    folder the node stands for."""
+    if tree.is_mask:
+        from ..mask import stands_for
+        return stands_for(node, tree_root)
+    return _node_dir(tree_root, path)
+
+
 def _line(tree_root: Path):
     def descend(child: TreeNode) -> str:
-        hit = find_node(load(tree_root)[1], child.coord or child.name)
-        where = _node_dir(tree_root, hit[1]) if hit else tree_root / child.name
+        tree, top, _ = load(tree_root)
+        hit = find_node(top, child.coord or child.name)
+        where = _folder(tree_root, tree, hit[0], hit[1]) if hit else tree_root / child.name
         return (f"- {skill_name(child)} ({child.kind}): run `skilltree adapt codex {tree_root} {where} "
                 f"--node {child.coord or child.name}`, then start Codex again in `{where}`")
     return descend
@@ -26,8 +36,8 @@ def write(tree_root: str | Path, target: str | Path | None = None, node: str | N
     """Write the layer of `node` (the root when None) into `<target>/.agents/skills/`; the target defaults to the
     node's own folder in the tree, the folder Codex is started in to stand at that node."""
     root = Path(tree_root).resolve()
-    _, here, path = load(root, node)
-    target = Path(target) if target else _node_dir(root, path)
+    tree, here, path = load(root, node)
+    target = Path(target) if target else _folder(root, tree, here, path)
     rep = write_layer(target, layer(root, node, _line(root)))
     return {**rep, "agent": NAME, "node": skill_name(here), "start_in": str(target)}
 

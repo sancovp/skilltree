@@ -1,8 +1,22 @@
 {
   "name": "skilltree",
-  "version": "1.2.0",
-  "description": "skilltree — coordinate-addressed progressive disclosure for agent skills: turn a flat .claude/skills folder into a walkable tree (path = coordinate, depth = gate, Read = edge) so the model loads one layer and walks instead of loading the pile. Ships the skilltree skill; Claude pip-installs the CLI (agent-skilltree) itself on first use.",
+  "version": "1.3.0",
+  "description": "skilltree — coordinate-addressed progressive disclosure for agent skills: lay a tree over a folder's skills where they are (a mask) and Claude Code is shown its top layer and walks it node by node, nothing moved; or ship the tree as folders. Ships the skilltree skill, the position hook and the mod that shows a mask; Claude pip-installs the CLI (agent-skilltree) itself on first use.",
   "author": {
     "name": "Isaac Wostrel-Rubin"
+  },
+  "userConfig": {
+    "masks": {
+      "type": "string",
+      "title": "Masks beyond the ones found by walking up",
+      "description": "The masks the plugin shows beyond those it finds in the session's folder and its ancestors: each a skilltree-mask.json or the folder that holds one, one a line or separated by commas. Name a mask here when it points at skills outside its own folder.",
+      "default": ""
+    },
+    "remedy": {
+      "type": "string",
+      "title": "The line that brings a folder's skills under a tree",
+      "description": "What the plugin says under a folder's skills that no tree covers. Empty means `skilltree mask <folder>`; {folder} stands for the folder.",
+      "default": ""
+    }
   }
 }

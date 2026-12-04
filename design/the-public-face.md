@@ -11,7 +11,9 @@ row), 0.8.0 (the plugin skill naming the adapters), 1.0.0 (the plugin's position
 plugin skill's library line: a skill read, made and written through `Skill`), 1.1.1 (the plugin skill's nested tree
 built from code), 1.1.2 (the plugin skill's `tree` row, each node's kind as the manifest records it, and `emit`'s
 `--name`; the plugin published with no root `CLAUDE.md`), 1.2.0 (the plugin skill's `emit` row: a folder of one skill
-rooted at that skill, with no root made).
+rooted at that skill, with no root made), 1.3.0 (the plugin's mod `hooks/register.ts` and its settings in
+`.claude-plugin/plugin.json`; the plugin skill teaching the mask first, every command in its table and its description,
+and its setup line naming Python 3.11 and a Python that refuses a system-wide install).
 
 ## The design of this group
 
@@ -21,19 +23,25 @@ writes the README from `DESIGN.md` through its `package` template and uploads th
 PyPI; nothing in the published repository or on PyPI is edited by hand.
 
 **The plugin.** `.claude-plugin/plugin.json` names the plugin `skilltree`, its version (always the package's), its
-description and its author. Its one skill, `skills/skilltree/SKILL.md`, is program text: its frontmatter says what it
-is and when it fires; its body says what SkillTree solves, how to install the package with no step for the person
-(`skilltree --help` or `pip install agent-skilltree`), every command, the library (code reads, makes and writes a skill
+description, its author, and its settings (`userConfig`): `masks`, the masks the mod shows beyond those it finds by
+walking up from the session, and `remedy`, the line it puts under a folder's skills no tree covers. Its one skill,
+`skills/skilltree/SKILL.md`, is program text: its frontmatter says what it is, every command, and when it fires; its
+body says what SkillTree solves and its two forms, the mask first; how to install the package with no step for the
+person (`skilltree --version`, else `pip install agent-skilltree`, and `pipx` or a virtual environment where a Python
+refuses a system-wide install, Python 3.11 or later); the first run on a mask — make it, see what Claude Code is shown,
+arrange it with the library or `place`, walk it by Skill calls, keep it true with `cohere` and the notice; every
+command in one table; the library (code reads, makes and writes a skill
 through `Skill`, never by hand: a table of which call reads a skill from its folder or its text, makes one, reads each
 field — a list or mapping by its lines — changes one, writes it, and names what keeps it from loading; and how a nested
 tree is built from code — `SkillTree` and `TreeNode` described, `materialize(tree, folder, coords=True)` writing it with
 its addresses, breadcrumbs and `skilltree.json`, `validate` checking it, each kind of node named, and why coordinate-named
 folders written by hand make no tree), the law of
-descent (Read, never `cat`), the lowest-cost first run (cohere, emit, tree, a scoped search, unemit; what the root is;
-what `emit` writes and `unemit` removes; the checks' exit codes), and where the deeper material is. Its one hook, registered in `hooks/hooks.json` (the folder's
-`hooks/CLAUDE.md` says what it holds), is the position hook: after every Read it runs `skilltree position --hook`, which
-rewrites the positional map of a node just entered and shows it to the agent (`DESIGN.md` §13); where the `skilltree`
-command is not installed it does nothing and never fails.
+descent (in a mask a Skill call by a node's address; in folders the Read tool, never `cat`), and where the deeper
+material is. `hooks/hooks.json` (the folder's `hooks/CLAUDE.md` says what it holds) registers two things: the position
+hook, which after every Read runs `skilltree position --hook` and shows the agent the positional map of the node just
+entered (`DESIGN.md` §13); and the mod, `hooks/register.ts`, which shows Claude Code's list of skills through the masks
+over the session and answers a Skill call for a node (`DESIGN.md` §14; its lines are in `the-mask.md`). Where the
+`skilltree` command is not installed, both do nothing and never fail.
 
 **The papers**, kept as program text by the owner's ruling and fixed as written: `papers/flat-vs-tree.md` argues that a
 skill library's relations are already there and a flat folder throws them away, that the cost of the flat loading

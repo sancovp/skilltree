@@ -48,6 +48,7 @@ from .cohere import (
     render_notifications, write_notifications, watch, NOTIFY_RULE,
 )
 from .validate import Violation, is_valid, validate
+from .mask import covered, enter, export, mask, masks_over, unmask, view
 from . import adapters
 from .adapters import ADAPTERS, adapter
 
@@ -71,5 +72,6 @@ __all__ = [
     "discover", "cohere", "emit", "place", "unemit", "Finding",
     "render_notifications", "write_notifications", "watch", "NOTIFY_RULE",
     "adapters", "adapter", "ADAPTERS",
+    "mask", "unmask", "covered", "view", "enter", "export", "masks_over",
     "__version__",
 ]

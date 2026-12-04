@@ -1,5 +1,6 @@
 {
-  "description": "SkillTree's position hook: after the agent Reads a node's SKILL.md, the node's positional map is rewritten and shown to it.",
+  "description": "SkillTree's hooks: the position hook — after the agent Reads a node's SKILL.md, the node's positional map is shown to it — and the mod, which shows Claude Code's list of skills through the masks over the session and answers a Skill call for a node.",
+  "modules": ["./register.ts"],
   "hooks": {
     "PostToolUse": [
       {

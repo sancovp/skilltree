@@ -13,7 +13,7 @@ import re
 import shutil
 from pathlib import Path
 
-from ..model import SkillTree, TreeNode, assign_coords, find_node, node_skills_dir, skill_name
+from ..model import MASK_FILE, SkillTree, TreeNode, assign_coords, compose_summary, find_node, node_skills_dir, skill_name
 from ..skill import Skill
 
 SKILLS_DIR = Path(".agents") / "skills"           # the portable folder every adapter writes
@@ -31,12 +31,17 @@ def _node_dir(root: Path, path: list[str]) -> Path:
 
 
 def load(tree_root: str | Path, node: str | None = None) -> tuple[SkillTree, TreeNode, list[str]]:
-    """The tree at `tree_root`, the node named or addressed by `node` (the root when None), and its path of names."""
+    """The tree at `tree_root` — its `skilltree.json`, else its mask — the node named or addressed by `node` (the root
+    when None), and its path of names."""
     root = Path(tree_root)
     manifest = root / "skilltree.json"
-    if not manifest.is_file():
+    if not manifest.is_file() and (root / MASK_FILE).is_file():
+        from ..mask import load_mask
+        tree = load_mask(root)
+    elif not manifest.is_file():
         raise ValueError(f"no skilltree.json manifest at {root}")
-    tree = SkillTree.load(manifest)
+    else:
+        tree = SkillTree.load(manifest)
     assign_coords(tree.root)
     hit = find_node(tree.root, node) if node else (tree.root, [tree.root.name])
     if hit is None:
@@ -55,11 +60,23 @@ def layer(tree_root: str | Path, node: str | None, descend_line) -> list[tuple[s
     tree, here, path = load(root, node)
     out: list[tuple[str, str]] = []
     for member, member_path in [(here, path)] + [(c, path + [c.name]) for c in here.children]:
-        md = node_skills_dir(_node_dir(root, member_path)) / skill_name(member) / "SKILL.md"
-        if not md.is_file():
+        if tree.is_mask:                            # a mask's node: its skill read where it lives; a grouping, a stub
+            md = Path(member.skill_src) / "SKILL.md" if member.skill_src else None
+        else:
+            md = node_skills_dir(_node_dir(root, member_path)) / skill_name(member) / "SKILL.md"
+        if md is None:
+            skill = Skill.new(skill_name(member), member.description or compose_summary(member),
+                              f"SkillTree {member.kind} node `{member.name}`, a grouping in a mask.")
+        elif not md.is_file():
             raise ValueError(f"the tree has no SKILL.md for {skill_name(member)} at {md}")
-        skill = Skill.read(md.parent)               # read whole: every field the node's skill carries travels with it
+        else:
+            skill = Skill.read(md.parent)           # read whole: every field the node's skill carries travels with it
         body = _DESCEND.sub("", skill.content).rstrip()
+        if tree.is_mask:
+            from ..model import rows_tables
+            tables = rows_tables(member)            # a mask's rows live in the mask, shown with the node
+            if tables:
+                body += f"\n\n{tables}"
         if member.children:
             lines = "\n".join(descend_line(c) for c in member.children)
             body += f"\n\n## Descend — the next layer ({len(member.children)})\n{lines}"

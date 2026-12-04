@@ -56,7 +56,7 @@ def cohere_cmd(root: Path) -> None:
     from .cohere import cohere
     findings = cohere(root)
     if not findings:
-        click.echo("✓ coherent — the tree shape and the breadcrumbs agree")
+        click.echo("✓ coherent — the tree on disk matches its recorded shape")
         return
     click.echo(f"⚠ {len(findings)} decoherence finding(s):")
     for f in findings:
@@ -119,17 +119,31 @@ def unemit_cmd(root: Path) -> None:
 _DEFAULT_RULES = Path.home() / ".claude" / "rules"
 
 
+def _refuse_mask(root: Path) -> None:
+    """Refuse, in one line, a command that writes folders when `root` holds a mask."""
+    from .cohere import refuse_mask
+    if (refused := refuse_mask(root)):
+        click.echo(f"✗ {refused}")
+        raise SystemExit(1)
+
+
 @main.command(name="notify")
-@click.argument("root", type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.argument("root", required=False, type=click.Path(exists=True, file_okay=False, path_type=Path))
 @click.option("--rules-dir", type=click.Path(path_type=Path), default=None,
               help="where to write the managed rule (default ~/.claude/rules)")
 @click.option("--remedy", default=None,
-              help="custom remedy line printed under findings (e.g. for a read-only release skills folder)")
-def notify_cmd(root: Path, rules_dir: Path | None, remedy: str | None) -> None:
+              help="the line printed under findings: the procedure this installation runs to bring a folder's skills "
+                   "under a tree (default: `skilltree mask <folder>`)")
+@click.option("--every", type=click.Path(exists=True, file_okay=False, path_type=Path), default=None,
+              help="also report every folder under this one whose skills no tree covers")
+def notify_cmd(root: Path | None, rules_dir: Path | None, remedy: str | None, every: Path | None) -> None:
     """One decoherence check → (re)write the self-managed `system_notifications`
     rule. READ-ONLY on the tree; only the rule file changes. Exit 1 on any drift."""
     from .cohere import write_notifications
-    rep = write_notifications(root, rules_dir=rules_dir or _DEFAULT_RULES, remedy=remedy)
+    if root is None and every is None:
+        click.echo("✗ ROOT or --every is needed")
+        raise SystemExit(1)
+    rep = write_notifications(root, rules_dir=rules_dir or _DEFAULT_RULES, remedy=remedy, every=every)
     state = "nominal" if rep["nominal"] else f"{rep['errors']} error(s), {rep['warnings']} warning(s)"
     wrote = "rewrote" if rep["changed"] else "unchanged"
     click.echo(f"[SKILLTREE] {state} — {wrote} {rep['path']}")
@@ -137,21 +151,28 @@ def notify_cmd(root: Path, rules_dir: Path | None, remedy: str | None) -> None:
 
 
 @main.command(name="watch")
-@click.argument("root", type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.argument("root", required=False, type=click.Path(exists=True, file_okay=False, path_type=Path))
 @click.option("--rules-dir", type=click.Path(path_type=Path), default=None,
               help="where to write the managed rule (default ~/.claude/rules)")
 @click.option("--interval", default=300, type=float, help="seconds between checks (default 300)")
 @click.option("--once", is_flag=True, help="run a single check and exit (for testing)")
 @click.option("--remedy", default=None,
-              help="custom remedy line printed under findings (e.g. for a read-only release skills folder)")
-def watch_cmd(root: Path, rules_dir: Path | None, interval: float, once: bool, remedy: str | None) -> None:
+              help="the line printed under findings: the procedure this installation runs to bring a folder's skills "
+                   "under a tree (default: `skilltree mask <folder>`)")
+@click.option("--every", type=click.Path(exists=True, file_okay=False, path_type=Path), default=None,
+              help="also report every folder under this one whose skills no tree covers")
+def watch_cmd(root: Path | None, rules_dir: Path | None, interval: float, once: bool, remedy: str | None,
+              every: Path | None) -> None:
     """The decoherence cron: every --interval seconds, re-check the tree and refresh
     the `system_notifications` rule. Start as a background process. READ-ONLY on the
     tree (it only writes the rule); the FIX is agent-initiated via the skilltree skill."""
     from .cohere import watch
+    if root is None and every is None:
+        click.echo("✗ ROOT or --every is needed")
+        raise SystemExit(1)
     rd = rules_dir or _DEFAULT_RULES
-    click.echo(f"[SKILLTREE] watching {root} every {interval:.0f}s → {rd}")
-    watch(root, rules_dir=rd, interval=interval, iterations=1 if once else None, remedy=remedy)
+    click.echo(f"[SKILLTREE] watching {root or every} every {interval:.0f}s → {rd}")
+    watch(root, rules_dir=rd, interval=interval, iterations=1 if once else None, remedy=remedy, every=every)
 
 
 @main.command(name="tree")
@@ -159,9 +180,17 @@ def watch_cmd(root: Path, rules_dir: Path | None, interval: float, once: bool, r
 def tree_cmd(root: Path) -> None:
     """Show the coordinate tree on disk — every node with its `<coord>-<name>` address — read from the live
     filesystem as `discover` reads it, each node's kind taken from the manifest's node at the same coordinate where
-    the root holds a `skilltree.json`, since the folders alone cannot say a node's kind."""
+    the root holds a `skilltree.json`, since the folders alone cannot say a node's kind. A mask shows its own tree."""
     from .cohere import discover
+    from .mask import is_masked, load_mask
     from .model import SkillTree, assign_coords, skill_name
+    if is_masked(root):
+        def show_mask(node, depth: int = 0) -> None:
+            click.echo("  " * depth + f"{skill_name(node)} ({node.kind})")
+            for c in node.children:
+                show_mask(c, depth + 1)
+        show_mask(load_mask(root).root)
+        return
     root_node = discover(root).root
     kinds: dict[str, str] = {}
     if (root / "skilltree.json").is_file():
@@ -207,9 +236,10 @@ def search_cmd(folder: Path, query: str, scope_coord: str | None, ext: str | Non
     """FTS5/BM25 search over ANY folder: its skills when it holds any SKILL.md, else its text files
     (or the --ext files). `--scope` restricts to a coordinate subtree when names carry coordinates.
     A skill kept in several versions is answered by its newest unless --all-versions."""
+    from .mask import is_masked
     from .search import search_folder, DEFAULT_EXTS
     exts = (tuple(e if e.startswith(".") else "." + e for e in ext.split(",")) if ext
-            else None if any(folder.rglob("SKILL.md")) else DEFAULT_EXTS)
+            else None if is_masked(folder) or any(folder.rglob("SKILL.md")) else DEFAULT_EXTS)
     hits = search_folder(folder, query, scope_coord=scope_coord, exts=exts, limit=limit,
                          newest_only=not all_versions)
     where = f" in {scope_coord}" if scope_coord else ""
@@ -232,6 +262,10 @@ def search_cmd(folder: Path, query: str, scope_coord: str | None, ext: str | Non
 def build_cmd(manifest: Path, root: Path, localize: bool) -> None:
     """Materialize a SkillTree from a JSON MANIFEST into ROOT, then validate."""
     tree = SkillTree.load(manifest)
+    if tree.is_mask:
+        click.echo(f"✗ {manifest} is a mask: a mask is shown by the plugin where its skills are and shipped as folders "
+                   f"by `skilltree export <folder> <target>`, never built")
+        raise SystemExit(1)
     materialize(tree, root, localize=localize)
     issues = validate(root)
     errors = [v for v in issues if v.severity == "error"]
@@ -246,13 +280,13 @@ def build_cmd(manifest: Path, root: Path, localize: bool) -> None:
 @main.command(name="validate")
 @click.argument("root", type=click.Path(exists=True, file_okay=False, path_type=Path))
 def validate_cmd(root: Path) -> None:
-    """Validate a materialized SkillTree at ROOT."""
+    """Validate the tree at ROOT: a tree in folders, or a mask."""
     issues = validate(root)
     for v in issues:
         click.echo(f"  {'✗' if v.severity == 'error' else '⚠'} [{v.where}] {v.message}")
     if any(v.severity == "error" for v in issues):
         raise SystemExit("✗ INVALID")
-    click.echo("✓ valid — every breadcrumb resolves.")
+    click.echo("✓ valid — every node loads, and every breadcrumb or pointer leads to its skill.")
 
 
 @main.command(name="fold")
@@ -306,7 +340,10 @@ def place_cmd(skill: Path, into: str, tree_root: Path, name: str | None, kind: s
         raise SystemExit(1)
     what = f"version {rep['version']} of" if rep.get("version") else "new node"
     click.echo(f"✓ placed {what} {rep['node']} under {rep['parent']}")
-    click.echo(f"  journal: {rep['journal']}  (reverse with `skilltree unemit`)")
+    if rep.get("journal"):
+        click.echo(f"  journal: {rep['journal']}  (reverse with `skilltree unemit`)")
+    else:
+        click.echo(f"  recorded in the mask as a pointer to {rep['path']}; nothing copied")
 
 
 @main.command(name="adapt")
@@ -350,6 +387,16 @@ def position_cmd(root: Path | None, node: str | None, every: bool, hook: bool) -
     if root is None:
         click.echo("✗ ROOT is needed unless --hook is given")
         raise SystemExit(1)
+    from .mask import is_masked, load_mask, node_path
+    if is_masked(root):                    # a mask's map is rendered, and nothing is written
+        from .position import render
+        tree = load_mask(root)
+        hit = node_path(tree, node) if node else ([tree.root], None)
+        if hit is None:
+            click.echo(f"✗ no node {node!r} in the mask at {root}")
+            raise SystemExit(1)
+        click.echo(render(root, tree, hit[0], localize=True))
+        return
     try:
         if every:
             made = write_maps(root)
@@ -369,6 +416,7 @@ def unproject_cmd(tree_root: Path, target: Path) -> None:
     """Retire every placement of TREE_ROOT into TARGET: its links removed (never a real folder) and its ledger
     entries dropped, so `cohere` no longer asks for it back."""
     from .forest import unproject
+    _refuse_mask(tree_root)
     removed = unproject(tree_root, target)
     click.echo(f"✓ retired {len(removed)} link(s) from {target}")
 
@@ -401,10 +449,96 @@ def project_cmd(tree_root: Path, target: Path, policy: str, link: str, node: str
     disclosure, or a node's rows flat, each found as a top-level skill. Projecting is an install:
     TREE_ROOT's breadcrumbs are localized (absolute) for this machine first."""
     from .forest import project
+    _refuse_mask(tree_root)
     links = project(tree_root, target, policy=policy, link=link, node=node)
     click.echo(f"✓ projected {len(links)} link(s) ({policy}, {link}) into {target}")
     for p in links:
         click.echo(f"  - {p.name} -> {p.readlink()}")
+
+
+@main.command(name="mask")
+@click.argument("folder", type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.option("--name", default=None, help="the name the mask's root takes over two or more skills (default: the folder's)")
+def mask_cmd(folder: Path, name: str | None) -> None:
+    """Lay the starting mask over FOLDER's skills where they are: FOLDER/skilltree-mask.json, every node a pointer to
+    its skill. Nothing is moved, copied or written into any skill; `skilltree unmask` takes it away."""
+    from .mask import mask
+    rep = mask(folder, name=name)
+    if not rep.get("ok"):
+        click.echo(f"✗ {rep['error']}")
+        raise SystemExit(1)
+    click.echo(f"✓ masked {rep['skills']} skill(s) under {rep['root']} ({rep['nodes']} node(s)) — {rep['path']}")
+    click.echo(f"  arrange it with `skilltree place <skill> --into <node> --tree {folder}`; "
+               f"`skilltree view {folder}` shows what Claude Code is shown")
+
+
+@main.command(name="unmask")
+@click.argument("folder", type=click.Path(exists=True, file_okay=False, path_type=Path))
+def unmask_cmd(folder: Path) -> None:
+    """Remove FOLDER's mask; nothing else was written, so nothing else changes."""
+    from .mask import unmask
+    rep = unmask(folder)
+    if not rep.get("ok"):
+        click.echo(f"✗ {rep['error']}")
+        raise SystemExit(1)
+    click.echo(f"✓ unmasked — removed {rep['path']}")
+
+
+@main.command(name="view")
+@click.argument("folder", type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.option("--json", "as_json", is_flag=True, help="the whole answer as JSON, as the plugin's mod reads it")
+@click.option("--mask", "extra", multiple=True, help="a mask beyond those found by walking up (a file or its folder)")
+@click.option("--also", multiple=True, help="a folder whose skills Claude Code added after the session's start")
+@click.option("--remedy", default=None, help="the line that brings an unmasked folder under a tree (default: `skilltree mask <folder>`)")
+def view_cmd(folder: Path, as_json: bool, extra: tuple[str, ...], also: tuple[str, ...], remedy: str | None) -> None:
+    """The list of skills for a session standing at FOLDER: every covering mask's top layer, the names the masks
+    cover, and a line for each folder of listed skills no tree covers."""
+    import json as _json
+    from .mask import view
+    rep = view(folder, extra=extra, also=also, remedy=remedy)
+    if as_json:
+        click.echo(_json.dumps(rep, indent=2))
+        return
+    click.echo(rep["text"] or "(no mask over this folder)")
+    if rep["covered"]:
+        click.echo(f"\n(in place of: {', '.join(rep['covered'])})")
+    for u in rep["unmasked"]:
+        click.echo(u["line"])
+
+
+@main.command(name="enter")
+@click.argument("node")
+@click.option("--tree", "tree", required=True, type=click.Path(exists=True, file_okay=False, path_type=Path),
+              help="the mask's folder, or a session's folder whose masks are found by walking up")
+@click.option("--mask", "extra", multiple=True, help="a mask beyond those found by walking up (a file or its folder)")
+@click.option("--also", multiple=True, help="a folder whose skills Claude Code added after the session's start")
+def enter_cmd(node: str, tree: Path, extra: tuple[str, ...], also: tuple[str, ...]) -> None:
+    """The page for entering NODE of a mask: its skill's body, read where it lives, its rows, its children and its
+    positional map — what the plugin's mod answers a Skill call for the node with."""
+    from .mask import enter
+    page = enter(node, tree=tree, extra=extra, also=also)
+    if page is None:
+        click.echo(f"✗ no mask over {tree} holds a node {node!r}")
+        raise SystemExit(1)
+    click.echo(page, nl=False)
+
+
+@main.command(name="export")
+@click.argument("folder", type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.argument("target", type=click.Path(file_okay=False, path_type=Path))
+def export_cmd(folder: Path, target: Path) -> None:
+    """Write FOLDER's mask as a tree of folders in TARGET — every skill copied, every breadcrumb and map written —
+    then validate it: the form a reader with no mod (Codex, Gemini, Claude Code without the plugin) walks."""
+    from .mask import export
+    rep = export(folder, target)
+    if rep.get("error"):
+        click.echo(f"✗ {rep['error']}")
+        raise SystemExit(1)
+    for v in rep["violations"]:
+        click.echo(f"  {v}")
+    if not rep["ok"]:
+        raise SystemExit(f"✗ exported {rep['nodes']} node(s) to {rep['target']}, INVALID")
+    click.echo(f"✓ exported {rep['nodes']} node(s) to {rep['target']} — valid as a tree of folders")
 
 
 @main.command()

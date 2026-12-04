@@ -18,8 +18,8 @@ import sys
 from importlib.metadata import entry_points
 from pathlib import Path
 
-from .model import (SkillTree, TreeNode, assign_coords, base_identity, compose_summary, crumb_path, node_skills_dir,
-                    skill_name)
+from .model import (MASK_FILE, TREE_FILE, SkillTree, TreeNode, assign_coords, base_identity, compose_summary,
+                    crumb_path, node_skills_dir, skill_name)
 from .skill import Skill
 
 MAP_SUFFIX = "where-you-are"
@@ -104,30 +104,41 @@ def _path_to(root_node: TreeNode, selector: str | None) -> list[TreeNode] | None
 
 
 def _line(n: TreeNode, here: TreeNode | None, root: Path, trail: list[TreeNode], at: Path, localize: bool,
-          brief: bool = False) -> str:
-    md = node_skills_dir(_node_dir(root, trail)) / skill_name(n) / "SKILL.md"
+          brief: bool = False, mask: bool = False) -> str:
     mark = " ← you are here" if n is here else ""
     what = "" if brief else f": {_desc(n)}"
+    if mask:                               # a mask's node is entered by its identity, or by a Read where its skill lives
+        how = f"Skill `{skill_name(n)}`"
+        if n.skill_src:
+            how += f" · Read `{(Path(n.skill_src) / 'SKILL.md').resolve()}`"
+        return f"- {skill_name(n)} ({n.kind}){what} — {how}{mark}"
+    md = node_skills_dir(_node_dir(root, trail)) / skill_name(n) / "SKILL.md"
     return f"- {skill_name(n)} ({n.kind}){what} — Read `{crumb_path(md, at, localize=localize)}`{mark}"
 
 
 def render(tree_root: str | Path, tree: SkillTree, path: list[TreeNode], *, localize: bool = False) -> str:
     """The map body for the node at the end of `path`: where it is, the path down, the top-level branches, the
     siblings at each level of the path, what lies below, then each installed section. Paths are relative to the
-    node's folder, or absolute with `localize` — the form of a tree read through a link."""
+    node's folder, or absolute with `localize` — the form of a tree read through a link. In a mask each node is
+    named by its identity, the Skill call that enters it, and the absolute path of its skill where it lives; each
+    section is handed the mask's folder as the tree's root."""
     root = Path(tree_root)
     node = path[-1]
     at = _node_dir(root, path)
-    where = ("Every path below is absolute." if localize else
+    mask = tree.is_mask
+    localize = localize or mask
+    where = ("Every node below is entered by calling the Skill tool with its identity, or by a Read of its skill "
+             "where it lives; every path is absolute." if mask else
+             "Every path below is absolute." if localize else
              "Every path below is relative to this node's folder, the folder that holds this file's `.claude/`.")
     out = [f"You are at **{skill_name(node)}** ({node.kind}), address `{node.coord or '-'}`: {_desc(node)}",
            "", where, "", "## The path down to here"]
-    out += [_line(n, node, root, path[:i + 1], at, localize) for i, n in enumerate(path)]
+    out += [_line(n, node, root, path[:i + 1], at, localize, mask=mask) for i, n in enumerate(path)]
     out += ["", "## The top-level branches"]
     top = path[1] if len(path) > 1 else None
     brief = len(path[0].children) > FULL_BRANCHES
     for c in path[0].children:
-        line = _line(c, node, root, [path[0], c], at, localize, brief=brief and c is not top)
+        line = _line(c, node, root, [path[0], c], at, localize, brief=brief and c is not top, mask=mask)
         out.append(line + (" ← your branch" if c is top and c is not node else ""))
     if not path[0].children:
         out.append("- (the tree has no branches)")
@@ -140,7 +151,8 @@ def render(tree_root: str | Path, tree: SkillTree, path: list[TreeNode], *, loca
     if len(path) == 1:
         out.append("- (you are at the root)")
     out += ["", "## Below you"]
-    out += ([_line(c, None, root, path + [c], at, localize) for c in node.children] or ["- (a leaf — nothing below)"])
+    out += ([_line(c, None, root, path + [c], at, localize, mask=mask) for c in node.children]
+            or ["- (a leaf — nothing below)"])
     for section in sections():
         try:
             got = section(root, node, list(path))
@@ -162,8 +174,12 @@ def map_text(tree_root: str | Path, tree: SkillTree, path: list[TreeNode], *, lo
 
 
 def _load(tree_root: Path) -> SkillTree:
-    manifest = tree_root / "skilltree.json"
+    """The tree at `tree_root`: its `skilltree.json`, else its mask."""
+    manifest = tree_root / TREE_FILE
     if not manifest.is_file():
+        if (tree_root / MASK_FILE).is_file():
+            from .mask import load_mask
+            return load_mask(tree_root)
         raise ValueError(f"no skilltree.json manifest at {tree_root}")
     tree = SkillTree.load(manifest)
     assign_coords(tree.root)
@@ -172,9 +188,12 @@ def _load(tree_root: Path) -> SkillTree:
 
 def write_map(tree_root: str | Path, node: str | None = None, *, tree: SkillTree | None = None,
               localize: bool = False) -> Path:
-    """Write the map of one node (the root when None) into its own skills folder; returns the map's SKILL.md."""
+    """Write the map of one node (the root when None) into its own skills folder; returns the map's SKILL.md. A mask's
+    map is rendered when a node is entered and never written, so a mask is refused."""
     root = Path(tree_root)
     tree = tree or _load(root)
+    if tree.is_mask:
+        raise ValueError(f"{root} holds a mask: its map is rendered when a node is entered, never written")
     path = _path_to(tree.root, node)
     if path is None:
         raise ValueError(f"no node {node!r} in the tree at {root}")
@@ -244,14 +263,28 @@ def installed(tree_root: str | Path) -> bool:
     return bool(placements(tree_root))
 
 
-def tree_of(path: str | Path) -> tuple[Path, str] | None:
-    """For a node's `SKILL.md`, the tree root above it and the node's identity; None for any other file."""
+def tree_of(path: str | Path, cwd: str | Path | None = None) -> tuple[Path, str] | None:
+    """For a node's `SKILL.md`, the tree root above it and the node's identity — or, for a skill a mask points at
+    where it lives, the mask's folder and that node's identity, the masks found by walking up from the file and from
+    the session's folder `cwd`; None for any other file."""
     p = Path(path).resolve()
-    if p.name != "SKILL.md" or p.parent.parent.name != "skills" or is_map_dir(p.parent):
+    if p.name != "SKILL.md" or is_map_dir(p.parent):
         return None
-    for d in [p.parent, *p.parents]:
-        if (d / "skilltree.json").is_file():
-            return d, p.parent.name
+    if p.parent.parent.name == "skills":
+        for d in [p.parent, *p.parents]:
+            if (d / TREE_FILE).is_file():
+                return d, p.parent.name
+    from .mask import load_mask, masks_over, pointers
+    for mp in masks_over(p.parent, also=[cwd] if cwd else ()):
+        try:
+            tree = load_mask(mp)
+        except (ValueError, KeyError, TypeError):
+            continue
+        for node, sdir, version in pointers(tree):
+            if sdir.resolve() == p.parent:
+                ident = skill_name(node) if version in (None, max(node.versions or [0])) else \
+                    f"{node.coord}-{node.name}-v{version}"
+                return mp.parent, ident
     return None
 
 
@@ -264,11 +297,21 @@ def hook(stdin=None, stdout=None) -> int:
         event = json.load(stdin)
         if event.get("tool_name") != "Read":
             return 0
-        found = tree_of((event.get("tool_input") or {}).get("file_path", ""))
+        found = tree_of((event.get("tool_input") or {}).get("file_path", ""), event.get("cwd"))
         if not found:
             return 0
         root, ident = found
         tree = _load(root)
+        if tree.is_mask:                         # a mask's map is rendered, never written
+            from .mask import node_path
+            hit = node_path(tree, ident)
+            if hit is None:
+                return 0
+            body = render(root, tree, hit[0], localize=True)
+            json.dump({"hookSpecificOutput": {"hookEventName": "PostToolUse",
+                                              "additionalContext": f"[SkillTree positional map — the mask at "
+                                                                   f"{root.resolve()}]\n{body}"}}, stdout)
+            return 0
         path = _path_to(tree.root, ident)
         if path is None:
             return 0

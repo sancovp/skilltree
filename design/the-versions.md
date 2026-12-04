@@ -306,3 +306,59 @@ changes.
 found only after `refresh_detectors()`; a `skilltree.json` with no `skilltree` key refused by `tree`, `cohere` and
 `validate`, each a line naming the file and exit 1, no traceback; `emit --root-forest` on a folder of one skill printing
 no synthesized root; the suite and the release flow's checks.
+
+## 1.3.0 — the tree in place
+
+**At its end:** a tree can be laid over a folder's skills where they are — a [mask](terms.md) — and Claude Code shows
+it, with no skill moved, copied, linked or written into (`DESIGN.md` §14, `the-mask.md`). A mask is a file of its own
+in the folder, `skilltree-mask.json`, `"form": "mask"` beside its `skilltree` key, each node a pointer to its skill where
+it lives; `skilltree mask <folder>` writes the starting mask — one root over the folder's skills, its own and those of
+the folders below it, named by the folder or `--name` — which its author or an agent arranges with `place` and the
+library, and `unmask` removes it. SkillTree's plugin carries a mod: Claude Code's list of skills is rewritten so every skill a mask
+covers is taken out and the mask's top layer stands in its place, the masks found walking up from the session, inside
+each folder's `.claude` as well as beside it; a Skill call for a node's identity is answered with
+the node's skill, its rows, its children and its positional map; every skill no mask covers is shown as Claude Code shows it, and
+without the plugin nothing a mask covers is hidden. A folder of skills no tree covers is a bare forest: `notify` and
+`watch` report every one under a folder with `--every`, the remedy line `skilltree mask <folder>` or the installation's
+own, and the mod adds the same line under such a folder's skills where Claude Code lists them. Every command works on a
+mask (`the-mask.md`, the table), and the folder form stays as the form a tree is shipped in to a reader with no mod,
+written from a mask by `export`, every skill and every row's target copied into it, so it is whole wherever it is
+moved. A tree of 1.2.0 — a `skilltree.json` — is read and written as before, and that name
+means a tree written in folders and nothing else (`DESIGN.md` §2). A program built on SkillTree reaches a mask through the
+doors it already uses and is handed what it is handed for a tree in folders: a detector's check gets a row, its path
+made absolute, and the folder its node stands for; a map section gets the mask's folder as the tree's root; so nothing
+built on SkillTree changes for masks to exist (`the-mask.md`, what a layer built on SkillTree is handed).
+
+**What changes:** a new module `mask.py`; `model.py` (the mask's file `skilltree-mask.json` and the manifest's `form`
+key, and a node's `version_srcs`, a pointer per version); `cohere.py` (a mask's drift,
+`unmasked_skill`, `--every`, the remedy line `skilltree mask`); `validate.py`, `search.py`, `position.py` and
+`adapters/__init__.py`, each reading a mask's nodes from their pointers, `validate.py` handing each row to its
+detectors' checks with the folder its node stands for and `position.py` handing each map section the mask's folder; `cli.py` (`mask`, `unmask`, `view`, `enter`,
+`export`, `--every` on `notify` and `watch`, and one line refusing a mask on `emit`, `unemit`, `relink`, `project`,
+`unproject` and `build`); `__init__.py` exporting `mask`, `unmask`, `covered`, `view`, `enter`, `export` and
+`masks_over`; the plugin: the mod's module `hooks/register.ts` beside the position hook in `hooks/hooks.json`, and its
+settings in `.claude-plugin/plugin.json`; the plugin's skill, which teaches masking first and the folder form as the
+export; `tests/test_mask.py` and the mod's tests; the design's README sections — WHAT IT IS, THE PROBLEM IT SOLVES,
+FIRST USE (a mask in place of `emit --root-forest`), ITS INTERFACE, HOW IT WORKS and ITS VERSIONS — and the group page
+of every changed file, `the-mask.md` gaining each new file line by line; both build files at 1.3.0, `CHANGELOG.md` and
+the site's data. The library gains seven names and loses none; the manifest gains two keys, `form` and a node's `version_srcs`, both
+read only in a mask, and the mask is a new file, `skilltree-mask.json`, which no reader of a 1.2.0 tree opens; five
+commands are added, one flag is added to two, and six refuse a mask; no format on disk a tree of 1.2.0 uses changes.
+
+**Proof:** first, before any other part is built — the base primitive (rule `00-the-work-loop`, step 0a) — the mod's
+two acts in a fresh Claude Code session with the plugin installed: the list of skills replaced by text built from a
+mask over a scratch folder, and a Skill call for a node's identity, which no skill folder holds, answered by the mod;
+both are known only from Claude Code's mod types until this proof, and a failure of either rewrites this stage before
+anything else is built. Then the plugin installed in a clean configuration running both its mod and its position hook;
+`mask`, `view` and `enter` on a scratch folder of flat skills, the folder byte for byte what it was before but the one
+file `mask` adds, `skilltree-mask.json` (a snapshot of every file and link, before and after), and no command on a mask
+writing a `skilltree.json` anywhere; a detector registered in the test, its check run by `validate` on a masked node's
+row, handed the row's absolute path and the folder that holds the node's skill folder's `.claude`, and finding the
+row's file; a map section registered in the test, handed the mask's folder as the tree's root; a skill renamed by hand reported by `cohere` and refused by `validate`; a
+skill added beside the masked ones reported as `unmasked_skill`; `notify --every` over a folder of three projects, one
+masked, naming the other two; the mod's line under an unmasked folder's skills; a folder whose own skills sit beside a
+folder of skills masked under one root named by the folder, and by `--name` when given; a mask made over a project's
+`.claude` found from the project with no setting naming it, and a project and its `.claude` masked once between them;
+`export` written and passing `validate` as a folder tree, and, moved away with the masked folder gone, still valid,
+every row's target copied into it; a tree of 1.2.0 read, emitted and unchanged; the suite; and a fresh agent, given only the
+plugin's skill and 1.3.0 installed, masking a scratch folder of skills, arranging it, and walking it from the list.

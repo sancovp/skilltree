@@ -74,7 +74,7 @@ Discover, cohere and emit (`cohere.py`).
 | 220-244 | `test_emit_on_uncoordinated_tree_moves_without_strays_and_reverses` | giving an uncoordinated tree its coordinates moves folders in place leaving no strays, and `unemit` restores it |
 | 245-266 | `test_emit_and_cohere_on_dotclaude_root_use_skills_dir_not_nested_dotclaude` | rooting a `.claude` folder places the root skill in `.claude/skills/`, never `.claude/.claude/skills/`, and round-trips |
 
-## `tests/test_notifications.py` — 73 lines
+## `tests/test_notifications.py` — 74 lines
 
 The notice (`cohere.write_notifications`, `cohere.watch`).
 
@@ -83,10 +83,10 @@ The notice (`cohere.write_notifications`, `cohere.watch`).
 | 1-13 | docstring and imports | — |
 | 14-21 | `_flat` | writes a flat skills folder |
 | 22-32 | `test_nominal_tree_writes_systems_nominal` | a coherent tree's notice says nominal and that SkillTree manages it |
-| 33-43 | `test_decohered_tree_writes_error_and_fix_instruction` | a bare forest's notice carries the error and how to fix it, naming the real `--root-forest` flag |
-| 44-51 | `test_write_is_idempotent_when_unchanged` | an unchanged verdict does not rewrite the file |
-| 52-61 | `test_watch_one_iteration_writes_the_rule` | one bounded tick writes the notice without sleeping |
-| 62-73 | `test_custom_remedy_replaces_default_fix_line` | a custom `remedy` replaces the default in-place emit line |
+| 33-44 | `test_decohered_tree_writes_error_and_fix_instruction` | a bare forest's notice carries the error and how to fix it, its remedy `skilltree mask <the folder>`, a mask laid where the skills are |
+| 45-52 | `test_write_is_idempotent_when_unchanged` | an unchanged verdict does not rewrite the file |
+| 53-62 | `test_watch_one_iteration_writes_the_rule` | one bounded tick writes the notice without sleeping |
+| 63-74 | `test_custom_remedy_replaces_default_fix_line` | a custom `remedy` replaces the default in-place emit line |
 
 ## `tests/test_portable.py` — 109 lines
 
@@ -403,3 +403,71 @@ body kept, an emitted tree left byte for byte, the names and descriptions read b
 | 127-133 | `test_the_map_reads_a_skills_description` | `read_description` reads a quoted description, and with none falls to the first line |
 | 134-144 | `test_an_adapter_layer_carries_the_leaf_as_written` | a layer's leaf is the leaf's `SKILL.md` as written, and the root's frontmatter and descend lines are the adapter's (`adapters.layer`) |
 | 145-160 | `test_a_map_and_a_forest_root_are_written_with_their_frontmatter` | a positional map's frontmatter, the `position` command printing its body, and a forest root's frontmatter and breadcrumbs (`position.map_text`, `cli position_cmd`, `forest.build_forest`) |
+
+## `tests/test_mask.py` — 584 lines
+
+The mask (`mask.py`, and every module that reads one: `cohere.py`, `validate.py`, `search.py`, `position.py`, `rows.py`,
+the adapters and the command line), each test on a real folder whose snapshot of every file and link, taken before and
+after, is the oracle: nothing but the one file `mask` adds is ever written into a masked folder, and no command on a
+mask writes a `skilltree.json`. The user's own folder is pointed into the test's, so its `~/.claude` is never read.
+
+| lines | what it is | what it proves |
+|---|---|---|
+| 1-29 | docstring and imports | — |
+| 30-73 | `home`, `_skill`, `_flat`, `_snapshot`, `_tree_files` | the user's folder inside the test's; one skill written; a flat folder of skills, one with an extra file; every file, folder and link with its digest or target; every `skilltree.json` under a folder |
+| 74-90 | `test_mask_writes_one_file_and_leaves_every_skill_where_it_is` | `mask` adds `skilltree-mask.json` and nothing else, every path in it relative to it, the form `mask` beside its `skilltree` key |
+| 91-100 | `test_a_mask_reads_back_absolute_with_its_coordinates` | a grouping root with no pointer and no description; every child coordinated and pointing at its skill, absolute |
+| 101-113 | `test_a_mask_keeps_the_folders_nesting_and_points_at_every_skill` | the folder's own skills beside a folder of skills below it: one root made over all of them, a skill chain named by the folder, every branch in name order, the mask coherent and valid |
+| 114-123 | `test_name_names_the_root_made_over_own_skills_beside_folders_of_skills` | in that case `--name` names the root, and the root is a skill chain |
+| 124-138 | `test_a_folder_named_from_the_working_folder_is_masked_relative_to_the_mask` | a mask made, read, arranged and saved by paths from the working folder keeps every pointer relative to the mask, coherent and valid |
+| 139-146 | `test_a_folder_of_one_skill_is_a_mask_of_one_node` | a lone skill is the mask's root |
+| 147-156 | `test_mask_refuses_a_masked_folder_and_a_folder_of_no_skill` | both refused, the first naming `skilltree view` |
+| 157-167 | `test_mask_refuses_a_folder_a_tree_in_folders_covers` | a folder holding a `skilltree.json`, and a folder below it, are refused naming the file and `skilltree tree`, and nothing is written anywhere |
+| 168-176 | `test_unmask_leaves_the_folder_as_it_was_before_the_mask` | the snapshot after `unmask` equals the one before `mask` |
+| 177-185 | `test_a_file_that_is_no_mask_is_refused_in_words` | a manifest without the mask form is refused by `load_mask` and is `not_a_mask` in `cohere` |
+| 186-199 | `test_view_shows_the_top_layer_and_names_every_covered_skill` | `view`'s lines are the root and its children; the names covered and the mask found |
+| 200-208 | `test_view_names_a_skill_of_a_folder_below_the_session_with_its_folder_prefix` | a skill of a folder below the session is covered under its name and its folder's prefix |
+| 209-223 | `test_view_announces_a_folder_no_tree_covers_with_the_remedy_line` | an unmasked folder's line names the folder and `skilltree mask <folder>`, or the installation's line; the user's own skills are announced as its `.claude`, never its home |
+| 224-232 | `test_a_folder_the_masks_cover_is_not_announced` | neither a masked folder nor a tree in folders is announced |
+| 233-244 | `test_masks_over_finds_a_mask_above_the_session_and_one_the_settings_name` | a mask above the session is found, and one the settings name by its folder or its file, each once |
+| 245-262 | `test_a_mask_inside_a_projects_claude_is_found_with_no_setting_naming_it` | a mask made over a project's `.claude` is found from the project and below it, shown and entered with no setting; a project and its `.claude` are masked once between them, either way round |
+| 263-279 | `test_enter_answers_a_node_with_its_skill_its_children_and_its_map` | the root's page lists its children; a node's page carries its body and its skill's absolute path and its map; a node no mask holds answers None; a folder below the mask finds it |
+| 280-289 | `test_entering_and_viewing_write_nothing` | the snapshot is unchanged after `view` and every `enter` |
+| 290-302 | `test_the_position_hook_shows_a_masked_skills_map_and_writes_nothing` | a Read of a masked skill hands back its node's map from the mask, and nothing is written |
+| 303-344 | `Recipes`, `recipes`, `_kitchen` | a detector that records what its check is handed and resolves a row's path against the folder it is handed; a project with a skill of its own, a folder below it holding a skill and a recipe beside its `.claude` |
+| 345-368 | `test_a_detectors_check_gets_the_rows_absolute_path_and_the_folder_its_node_stands_for` | the row is stored relative to the mask; `validate` hands the check the row's absolute path and the folder holding the node's `.claude`; the row is shown when entered and never written; a row whose file is gone is refused |
+| 369-385 | `test_a_map_section_gets_the_masks_folder_as_the_trees_root` | a section plugged in is handed the mask's folder and shows in the entered page |
+| 386-398 | `test_a_skill_renamed_by_hand_is_reported_by_cohere_and_refused_by_validate` | a renamed skill is `missing_node` and its new name `unmasked_skill`; `validate` refuses the node |
+| 399-407 | `test_a_skill_added_beside_the_masked_ones_is_an_unmasked_skill` | the one finding, naming the `place` command |
+| 408-428 | `test_notify_every_names_each_folder_no_tree_covers` | over three projects, one masked, the notice names the other two with the remedy, or the installation's line, and is nominal once all three are masked |
+| 429-450 | `_run` and `test_the_command_line_masks_views_enters_and_unmasks` | `mask`, `view` (and `--json`), `enter`, `tree`, `cohere`, `validate` and `unmask` on the command line, the folder as it was at the end |
+| 451-467 | `test_the_commands_that_write_folders_refuse_a_mask_in_one_line` | `emit`, `unemit`, `relink`, `project`, `unproject` and `build` each exit 1 in one line naming the mask and `export`, writing nothing |
+| 468-493 | `test_place_records_a_pointer_and_its_next_version_and_copies_nothing` | `place` records a new child pointer, then a second skill of the same name as version 2, each version entered by its identity; nothing copied |
+| 494-508 | `test_fold_keeps_the_row_in_the_mask_and_writes_no_skill` | the row is kept in the mask, absolute when read, shown when entered, and no skill written |
+| 509-518 | `test_search_ranks_the_skills_a_mask_points_at_by_their_coordinates` | hits carry the node's identity; `--scope` keeps one branch |
+| 519-532 | `test_adapt_writes_a_masked_nodes_layer_read_where_each_skill_lives` | the Codex layer of a mask's root carries each skill's body, and nothing is written into the masked folder |
+| 533-548 | `test_export_writes_the_folder_form_and_it_passes_validate` | the export holds a `skilltree.json` and no mask, is valid and coherent, leaves the mask untouched, refuses a target that holds anything |
+| 549-571 | `test_a_rows_target_travels_with_the_export_and_the_tree_works_moved_away` | a row's target is copied where its node stood, beside the node's `.claude`, and the row points at the copy by a relative path; the export moved away and the masked folder removed, it is still valid and coherent and every row's file is found |
+| 572-584 | `test_a_tree_of_1_2_0_is_read_emitted_and_unchanged` | a tree in folders is read with no form, emitted byte for byte unchanged, gains no mask and no `form`, and is no mask to `view` or `enter` |
+
+## `tests/mod/register.test.mjs` — 186 lines
+
+The plugin's mod (`hooks/register.ts`), driven by a stand-in engine under `node --test`: the hooks it registers, and a `$`
+that answers the session's folder, the process call and a folder's existence, recording each command. The view and the
+page are the real command's output over a scratch folder, recorded.
+
+| lines | what it is | what it proves |
+|---|---|---|
+| 1-63 | docstring, imports and the recorded data | — |
+| 64-90 | `engine`, `asMade`, `reachedClaudeCode` | the stand-in engine; an attachment and a Skill call as Claude Code would answer them |
+| 91-99 | the list is rewritten | every covered line out, the top layer in their place, the unmasked line under its folder's skill, every other line as it was; one `skilltree view … --json` run |
+| 100-106 | an attachment that is not the list | left as it is, and no command runs |
+| 107-113 | where the command fails | the list stands as Claude Code made it |
+| 114-119 | every hook that runs the command answers with Claude Code its own if it throws | the list's hook and the Skill hook each registered with a `catch` |
+| 120-127 | the settings' masks and remedy line | each mask the settings name reaches the command as `--mask`, the remedy as `--remedy` |
+| 128-138 | a folder entered below the session | after a Read below the session, the folder between that holds skills reaches the next view as `--also`, and the tool's own result stands |
+| 139-146 | a Skill call for a node's identity | answered with the page `skilltree enter` printed |
+| 147-153 | a Skill call for any other skill | reaches Claude Code untouched, and no command runs |
+| 154-160 | a node no mask holds | reaches Claude Code untouched |
+| 161-174 | the pure parts | identities, the folders between, the settings list, a later list given no top layer again, and a first list given it at its end |
+| 175-186 | a name listed with a prefix | a plugin's skill and a nested folder's prefixed skill are read whole, a nested folder's plain listing by its name, and each taken out when a mask covers it |

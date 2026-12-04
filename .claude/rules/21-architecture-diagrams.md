@@ -22,6 +22,7 @@ flowchart TB
     CLI["cli.py — the `skilltree` command line · §7"]:::surface
     SKILL["skills/skilltree — the plugin's skill, an agent's door · §9"]:::surface
     API["__init__.py — the library's names · §2"]:::surface
+    MOD["hooks/register.ts — the plugin's mod: the skill list masked, a Skill call for a node answered, an unmasked folder announced · §14"]:::surface
   end
 
   subgraph OPS["OPERATIONS"]
@@ -31,6 +32,7 @@ flowchart TB
     NAV["mapper.py · search.py — map and search · §5"]:::ops
     ADAPT["adapters/ — a node's layer written for Codex and Gemini · §12"]:::ops
     POS["position.py — the positional map, its sections, the position hook · §13"]:::ops
+    MASK["mask.py — mask · unmask · view · enter · export · the masks over a folder · §14"]:::ops
   end
 
   subgraph CORE["THE TREE"]
@@ -47,7 +49,7 @@ flowchart TB
   subgraph DEPS["OUTSIDE — their internals are not ours"]
     CLICK["click · SEAM: the command group"]:::dep
     FTS["SQLite FTS5 · SEAM: build_index / search"]:::dep
-    CC["Claude Code · SEAM: the Read tool loads a folder's layer · a PostToolUse hook after each Read"]:::dep
+    CC["Claude Code · SEAM: the Read tool loads a folder's layer · a PostToolUse hook after each Read · the mod interface: the skill list's attachment and the Skill tool's call"]:::dep
     AGENTS["Codex · Gemini · SEAM: each loads the skills of an .agents/skills folder"]:::dep
     UP["whatever is built on SkillTree, never named here · SEAM: the library's names, the command line, a Read of a node, a detector, a map section · §10"]:::dep
   end
@@ -84,6 +86,17 @@ flowchart TB
   POS --> MODEL
   POS -->|"the one frontmatter writer"| MAT
   CC -.->|"runs the position hook"| POS
+  CC -.->|"runs the mod on the skill list and the Skill tool"| MOD
+  MOD -->|"every text it shows: skilltree view · skilltree enter"| CLI
+  CLI --> MASK
+  API --> MASK
+  MASK --> MODEL
+  MASK -->|"the starting tree"| COH
+  MASK -->|"the map, rendered"| POS
+  MASK -->|"export"| MAT
+  COH -->|"a mask's drift · every unmasked folder"| MASK
+  NAV -->|"a mask's corpus"| MASK
+  POS -->|"the mask over a file read"| MASK
   UP --> API
 ```
 

@@ -27,8 +27,8 @@ import re
 
 from .detect import check_row, for_kind
 from .skill import Skill
-from .model import (KINDS, PLAIN, ManifestError, SkillTree, TreeNode, is_row_name, kind_heading, kind_headings, newest,
-                    node_skills_dir, row_kinds, skill_name, version_identity)
+from .model import (KINDS, MASK_FILE, PLAIN, ManifestError, SkillTree, TreeNode, is_row_name, kind_heading,
+                    kind_headings, newest, node_skills_dir, row_kinds, skill_name, version_identity)
 
 # a breadcrumb is `- <name> (<kind>): Read `<path>`` — match the backticked SKILL.md path;
 # the path is relative to the node's folder (portable) or absolute (localized)
@@ -145,18 +145,71 @@ def _check_rows(node: TreeNode, kind: str, skill_md: Path, node_dir: Path, out: 
             out.append(Violation(p.level, node.name, f"row {row['name']!r} ({kind}): {p}"))
 
 
+def _walk_mask(node: TreeNode, mask_dir: Path, out: list[Violation]) -> None:
+    """A mask's node: its pointer reaches a skill that loads, no two of its children share a name, and every row
+    resolves and passes its detectors' checks — each handed the row, its path absolute, and the folder the node
+    stands for."""
+    from .mask import stands_for
+    if node.kind not in KINDS:
+        out.append(Violation("warning", node.name, f"unknown kind {node.kind!r}"))
+    if node.skill_src:
+        md = Path(node.skill_src) / "SKILL.md"
+        if not md.is_file():
+            out.append(Violation("error", node.name, f"the mask points at no skill: {md} does not exist"))
+        elif not _has_frontmatter(md):
+            out.append(Violation("error", node.name, "the skill the mask points at lacks name/description frontmatter "
+                                                     "(won't load)"))
+    for v, src in sorted(node.version_srcs.items()):
+        if v != newest(node) and not _has_frontmatter(Path(src) / "SKILL.md"):
+            out.append(Violation("warning", node.name, f"version {v} is recorded in the mask but no loadable skill "
+                                                       f"is where it points ({src})"))
+    child_names = [c.name for c in node.children]
+    for d in {n for n in child_names if child_names.count(n) > 1}:
+        out.append(Violation("error", node.name, f"duplicate child name {d!r}"))
+    folder = stands_for(node, mask_dir)
+    for kind in row_kinds(node):
+        checked: list[tuple[dict, Path]] = []
+        for r in node.rows[kind]:
+            if not is_row_name(r.get("name")):
+                out.append(Violation("error", node.name, f"row {r.get('name')!r} ({kind}): a row's name is one path "
+                                                         "segment"))
+                continue
+            target = Path(r.get("skill_path", ""))
+            if not target.is_absolute():
+                target = mask_dir / target
+            if not (target.is_file() if kind == PLAIN else target.exists()):
+                out.append(Violation("error", node.name, f"row {r['name']!r} ({kind}): target does not resolve "
+                                                         f"({target})"))
+            checked.append((r, target))
+        if kind == PLAIN:
+            continue
+        if not for_kind(kind):
+            out.append(Violation("warning", node.name, f"rows of kind {kind!r}: no detector for it is installed — "
+                                                       "kept and shown, not checked"))
+            continue
+        for r, target in checked:
+            for p in check_row(kind, {**r, "skill_path": str(target.resolve())}, folder):
+                out.append(Violation(p.level, node.name, f"row {r['name']!r} ({kind}): {p}"))
+    for child in node.children:
+        _walk_mask(child, mask_dir, out)
+
+
 def validate(root: str | Path, tree: SkillTree | None = None) -> list[Violation]:
     root = Path(root)
     if tree is None:
         manifest = root / "skilltree.json"
-        if not manifest.is_file():
+        mask = root / MASK_FILE
+        if not manifest.is_file() and not mask.is_file():
             return [Violation("error", str(root), "no skilltree.json manifest found")]
         try:
-            tree = SkillTree.load(manifest)
+            tree = SkillTree.load(manifest if manifest.is_file() else mask)
         except ManifestError as e:
             return [Violation("error", e.path, e.reason)]
     out: list[Violation] = []
-    _walk(tree.root, root, out)          # root node's dir IS the tree root
+    if tree.is_mask:
+        _walk_mask(tree.root, root, out)
+    else:
+        _walk(tree.root, root, out)          # root node's dir IS the tree root
     return out
 
 
