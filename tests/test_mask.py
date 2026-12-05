@@ -582,3 +582,74 @@ def test_a_tree_of_1_2_0_is_read_emitted_and_unchanged(tmp_path):
     assert "form" not in json.loads((out / TREE_FILE).read_text())
     assert validate(out) == [] and cohere(out) == []
     assert view(out)["unmasked"] == [] and enter("0.1-debug", tree=out) is None
+
+
+def test_enter_on_a_version_names_that_version_as_where_you_are(tmp_path):
+    proj = _flat(tmp_path / "proj")
+    mask(proj, name="proj")
+    place_pointer(_skill(tmp_path / "lib", "deploy", "ship it"), into="0.1-alpha", tree_root=proj)
+    place_pointer(_skill(tmp_path / "lib2", "deploy", "ship it, checked"), into="0.1-alpha", tree_root=proj)
+    v1, v2 = ((tmp_path / lib / ".claude" / "skills" / "deploy" / "SKILL.md").resolve() for lib in ("lib", "lib2"))
+    for want, other, md, desc in (("0.1.1-deploy-v1", "0.1.1-deploy-v2", v1, "ship it"),
+                                  ("0.1.1-deploy-v2", "0.1.1-deploy-v1", v2, "ship it, checked")):
+        page = enter(want, tree=proj)
+        assert f"You are at **{want}** (skill), address `0.1.1`: {desc}\n" in page   # that version's own words
+        [here] = [ln for ln in page.splitlines() if ln.endswith("← you are here")]    # the map's line for this node
+        assert here.startswith(f"- {want} (skill): {desc} — Skill `{want}` · Read `{md}`"), here
+        assert f"- under 0.1-alpha: {want}, beside it (none)" in page              # and its level's line
+        assert other not in page.split("## Where you are in the tree")[1]          # the map never names the other
+
+
+def test_fold_on_a_mask_selects_its_node_by_identity_as_place_does(tmp_path):
+    from skilltree import fold
+    proj = _flat(tmp_path / "proj")
+    mask(proj, name="proj")
+    fw = tmp_path / "fw"
+    fw.mkdir()
+    (fw / "SKILL.md").write_text("---\nname: fw\ndescription: a framework\n---\nbody\n")
+    rep = fold(fw, into="0.1-alpha", tree_root=proj)
+    assert rep["ok"] and rep["node"] == "alpha", rep
+    assert [r["name"] for r in load_mask(proj).root.children[0].rows["frameworks"]] == ["fw"]
+
+
+def test_masks_own_words_say_each_skill_below_is_a_branch_of_the_root():
+    assert "nesting kept" not in mask.__doc__
+    assert "each of their skills a branch of the root" in " ".join(mask.__doc__.split())
+
+
+def test_mask_under_a_tree_in_folders_names_that_tree_and_the_command_that_shows_it(tmp_path):
+    outer = tmp_path / "outer"
+    materialize(SkillTree(TreeNode("outer", "sc")), outer, coords=True)
+    inner = _flat(outer / "inner")
+    rep = mask(inner)
+    assert not rep["ok"] and str(outer / TREE_FILE) in rep["error"] and f"skilltree tree {outer}" in rep["error"]
+
+
+def test_a_folder_whose_own_skills_are_links_is_rooted_over_all_its_skills(tmp_path):
+    store = tmp_path / "store"                                     # the skills kept elsewhere, as releases
+    proj = tmp_path / "proj"
+    (proj / ".claude" / "skills").mkdir(parents=True)
+    for n in ("alpha", "beta"):
+        (proj / ".claude" / "skills" / n).symlink_to(_skill(store, n), target_is_directory=True)
+    _skill(proj / "sub", "gamma")                                  # a folder of skills below
+    rep = mask(proj, name="proj")
+    root = load_mask(proj).root
+    assert rep["ok"] and root.name == "proj" and root.kind == "sc" and root.skill_src is None
+    assert sorted(c.name for c in root.children) == ["alpha", "beta", "gamma"]
+
+
+def test_a_mask_holding_a_row_path_that_is_not_text_is_written_without_a_traceback(tmp_path):
+    import json
+    from click.testing import CliRunner
+    from skilltree.cli import main
+    proj = _flat(tmp_path / "proj")
+    mask(proj, name="proj")
+    mf = proj / "skilltree-mask.json"
+    data = json.loads(mf.read_text())
+    data["skilltree"]["frameworks"] = [{"name": "odd", "what_for": "", "skill_path": 5}]
+    mf.write_text(json.dumps(data))
+    runner = CliRunner()
+    r = runner.invoke(main, ["place", str(_skill(tmp_path / "lib", "extra")), "--into", "0", "--tree", str(proj)])
+    assert r.exit_code == 0 and r.exception is None, r.output                  # the mask written, no TypeError
+    r = runner.invoke(main, ["validate", str(proj)])
+    assert r.exit_code == 1 and "'odd'" in r.output and "holds no `skill_path`" in r.output, r.output

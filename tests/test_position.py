@@ -309,3 +309,18 @@ def test_a_wide_tree_names_its_far_branches_briefly(tmp_path):
     text = _map(root, "b007", "0.8-b007")
     top = text.split("## The top-level branches")[1].split("##")[0]
     assert "branch number 7 described" in top and "branch number 8 described" not in top
+
+
+def test_the_map_sections_are_read_once_across_every_map_and_again_after_refresh(tmp_path: Path, monkeypatch):
+    from skilltree import position as pos
+    from skilltree.position import refresh_sections
+    reads: list[str] = []
+    real = pos.entry_points
+    monkeypatch.setattr(pos, "entry_points", lambda **kw: reads.append(kw.get("group")) or real(**kw))
+    refresh_sections()
+    root = _tree(tmp_path)                                         # emit writes every node's map
+    write_maps(root)
+    assert reads == ["skilltree.map_sections"]                     # one read for every map
+    refresh_sections()
+    write_map(root, "0.1")
+    assert reads == ["skilltree.map_sections", "skilltree.map_sections"]

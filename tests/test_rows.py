@@ -216,3 +216,17 @@ def test_the_rows_module_answers_to_its_earlier_name():
     import importlib
     assert importlib.import_module("skilltree." + "to" + "me") is rows
     assert getattr(skilltree, "to" + "me").fold is rows.fold
+
+
+def test_fold_writes_the_manifest_only_once_the_nodes_page_is_written(tmp_path: Path):
+    import json
+    root = _volume_tree(tmp_path)
+    assert fold(_framework(tmp_path, "alpha"), into="patterns", tree_root=root)["ok"]
+    manifest = root / "skilltree.json"
+    data = json.loads(manifest.read_text())
+    data["skilltree"]["children"][0]["frameworks"].append({"name": "old", "what_for": ""})   # no path: no page draws it
+    manifest.write_text(json.dumps(data))
+    before = manifest.read_bytes()
+    rep = fold(_framework(tmp_path, "beta"), into="patterns", tree_root=root)
+    assert not rep["ok"] and "'old'" in rep["error"] and "skill_path" in rep["error"]
+    assert manifest.read_bytes() == before                         # the page failed, so the manifest is as it was

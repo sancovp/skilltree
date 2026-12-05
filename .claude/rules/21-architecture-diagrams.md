@@ -28,7 +28,7 @@ flowchart TB
   subgraph OPS["OPERATIONS"]
     COH["cohere.py — discover · cohere · emit · unemit · relink · the notice · §3"]:::ops
     FOREST["forest.py — project · link_tree · build_forest · the ledger of placements · §4"]:::ops
-    DET["detect.py · rows.py — the detectors plugged in, and the rows each adds to a node · §4"]:::ops
+    DET["detect.py · rows.py · claude_plugin.py — the detectors plugged in, the Claude Code plugin detector SkillTree ships, and the rows each adds to a node · §4"]:::ops
     NAV["mapper.py · search.py — map and search · §5"]:::ops
     ADAPT["adapters/ — a node's layer written for Codex and Gemini · §12"]:::ops
     POS["position.py — the positional map, its sections, the position hook · §13"]:::ops
@@ -49,13 +49,14 @@ flowchart TB
   subgraph DEPS["OUTSIDE — their internals are not ours"]
     CLICK["click · SEAM: the command group"]:::dep
     FTS["SQLite FTS5 · SEAM: build_index / search"]:::dep
-    CC["Claude Code · SEAM: the Read tool loads a folder's layer · a PostToolUse hook after each Read · the mod interface: the skill list's attachment and the Skill tool's call"]:::dep
+    CC["Claude Code · SEAM: the Read tool loads a folder's layer · a PostToolUse hook after each Read · the mod interface: the skill list's attachment and the Skill tool's call · claude plugin validate --json: a plugin's parts and its errors and warnings"]:::dep
     AGENTS["Codex · Gemini · SEAM: each loads the skills of an .agents/skills folder"]:::dep
     UP["whatever is built on SkillTree, never named here · SEAM: the library's names, the command line, a Read of a node, a detector, a map section · §10"]:::dep
   end
 
   CLI --> COH & FOREST & NAV & MAT & VAL
   CLI --> CLICK
+  CLI -->|"skilltree plugin · skilltree detectors"| DET
   SKILL --> CLI
   API --> COH & FOREST & NAV & MAT & VAL
   COH --> MODEL
@@ -63,6 +64,8 @@ flowchart TB
   API --> DET
   DET --> MODEL
   UP -.->|"registers its detectors"| DET
+  DET -.->|"reads a plugin's parts through its validator"| CC
+  UP -->|"reads plugins through the plugin detector"| DET
   UP -.->|"registers its map sections"| POS
   COH -->|"the one frontmatter writer"| MAT
   FOREST --> MODEL

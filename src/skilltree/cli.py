@@ -266,7 +266,10 @@ def build_cmd(manifest: Path, root: Path, localize: bool) -> None:
         click.echo(f"✗ {manifest} is a mask: a mask is shown by the plugin where its skills are and shipped as folders "
                    f"by `skilltree export <folder> <target>`, never built")
         raise SystemExit(1)
-    materialize(tree, root, localize=localize)
+    try:
+        materialize(tree, root, localize=localize)
+    except ValueError as exc:                   # a row no table can draw: refused in a line, the root untouched
+        raise ManifestError(manifest, str(exc)) from None
     issues = validate(root)
     errors = [v for v in issues if v.severity == "error"]
     click.echo(f"built {len(tree.nodes())} nodes at {root}")
@@ -425,15 +428,43 @@ def unproject_cmd(tree_root: Path, target: Path) -> None:
 def detectors_cmd() -> None:
     """List the detectors installed: each kind, its table's heading and columns, and who speaks for it."""
     from .detect import detectors, heading_of, load_errors, who
-    found = detectors()
-    if not found:
-        click.echo("(no detector installed — SkillTree knows skills only)")
-    for d in found:
+    for d in detectors():
         cols = ", ".join(d.columns) or "—"
         click.echo(f"{d.kind}: ## {heading_of(d)} · columns: {cols} · by {who(d)}")
+    if not detectors():                    # a source checkout not installed registers none, SkillTree's own included
+        click.echo("(no detector installed — SkillTree's own is registered when its package is installed: "
+                   "`pip install agent-skilltree`, or `pip install -e .` in a source checkout)")
     for err in load_errors():
         click.echo(f"✗ could not load {err}")
     if load_errors():
+        raise SystemExit(1)
+
+
+@main.command(name="plugin")
+@click.argument("folder", type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.option("--json", "as_json", is_flag=True, help="the row and the findings as JSON")
+def plugin_cmd(folder: Path, as_json: bool) -> None:
+    """Read the Claude Code plugin in FOLDER through Claude Code's own validator: its name, version and parts by kind,
+    and every error and warning the validator gives. Exit 1 on an error, or when FOLDER holds no plugin."""
+    import json as _json
+    from dataclasses import asdict
+    from .claude_plugin import part_name, read_plugin
+    rep = read_plugin(folder)
+    if as_json:
+        click.echo(_json.dumps({"ok": rep["ok"], "row": rep["row"],
+                                "findings": [asdict(p) for p in rep["findings"]]}, indent=2))
+    else:
+        row = rep["row"]
+        if row is not None:
+            click.echo(f"{row['name']} {row['version'] or '(no version)'} — {row.get('holds', 'its parts unread')}")
+            for kind, items in (row.get("parts") or {}).items():
+                if isinstance(items, dict):        # a kind given as a mapping is named by its keys
+                    items = list(items)
+                if isinstance(items, list) and items:
+                    click.echo(f"  {kind}: {', '.join(part_name(i) for i in items)}")
+        for p in rep["findings"]:
+            click.echo(f"  {'✗' if p.level == 'error' else '⚠'} {p}")
+    if not rep["ok"]:
         raise SystemExit(1)
 
 

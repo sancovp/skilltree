@@ -83,7 +83,7 @@ def test_cli_build_validate_fold_detectors_and_project(tmp_path: Path):
     assert r.exit_code == 0 and "added row 'my-fw'" in r.output
 
     r = runner.invoke(main, ["detectors"])
-    assert r.exit_code == 0 and "no detector installed" in r.output
+    assert r.exit_code == 0 and "claude-code-plugin: ## Claude Code plugins" in r.output   # the one SkillTree ships
 
     out_prog = tmp_path / "surf-prog"
     r = runner.invoke(main, ["project", str(built), str(out_prog), "--policy", "progressive"])
@@ -169,3 +169,110 @@ def test_cli_emit_root_forest_on_one_skill_names_no_synthesized_root(tmp_path: P
     many = _flat(tmp_path / "pair", ("deploy", "rollback"))             # two skills: a root is made, and said
     r = CliRunner().invoke(main, ["emit", str(many), "--root-forest", "--name", "pair"])
     assert r.exit_code == 0 and "under 0-pair (synthesized root)" in r.output, r.output
+
+
+def test_cli_a_manifest_not_json_or_not_a_tree_is_refused_in_a_line_by_tree_cohere_and_validate(tmp_path: Path):
+    proj = _flat(tmp_path / "proj", ("deploy", "rollback"))
+    runner = CliRunner()
+    assert runner.invoke(main, ["emit", str(proj), "--root-forest", "--name", "proj"]).exit_code == 0
+    manifest = proj / "skilltree.json"
+    for text, said in (("{not json", "it is not JSON"),                      # not JSON at all
+                       ('{"skilltree": 5}', "its `skilltree` value is not a mapping"),
+                       ('{"skilltree": {"children": [3]}}', "a node is not in a tree's shape")):
+        manifest.write_text(text)
+        for cmd in ("tree", "cohere", "validate"):
+            r = runner.invoke(main, [cmd, str(proj)])
+            assert r.exit_code == 1 and "Traceback" not in r.output, (text, cmd, r.output)
+            assert str(manifest) in r.output and said in r.output, (text, cmd, r.output)
+
+
+def test_cli_emit_refuses_a_row_with_no_skill_path_naming_it_and_its_node(tmp_path: Path):
+    proj = _flat(tmp_path / "proj", ("deploy", "rollback"))
+    runner = CliRunner()
+    assert runner.invoke(main, ["emit", str(proj), "--root-forest", "--name", "proj"]).exit_code == 0
+    manifest = proj / "skilltree.json"
+    data = __import__("json").loads(manifest.read_text())
+    data["skilltree"]["frameworks"] = [{"name": "old", "what_for": "", "chapter_path": "chapters/old.md"}]
+    manifest.write_text(__import__("json").dumps(data))           # a row of an older shape, by hand
+    before = manifest.read_bytes()
+    r = runner.invoke(main, ["emit", str(proj)])
+    assert r.exit_code == 1, r.output
+    assert "Traceback" not in r.output and "'old'" in r.output and "'0-proj'" in r.output and "skill_path" in r.output
+    assert manifest.read_bytes() == before                         # refused before anything is written
+
+
+def test_cli_build_and_export_refuse_a_row_with_no_skill_path_in_a_line_removing_nothing(tmp_path: Path):
+    import json
+    proj = _flat(tmp_path / "proj", ("deploy", "rollback"))
+    runner = CliRunner()
+    assert runner.invoke(main, ["emit", str(proj), "--root-forest", "--name", "proj"]).exit_code == 0
+    manifest = tmp_path / "old.json"
+    data = json.loads((proj / "skilltree.json").read_text())
+    data["skilltree"]["frameworks"] = [{"name": "old", "what_for": "", "chapter_path": "chapters/old.md"}]
+    manifest.write_text(json.dumps(data))                          # a row of an older shape, by hand
+    built = tmp_path / "built"
+    assert runner.invoke(main, ["build", str(proj / "skilltree.json"), str(built)]).exit_code == 0
+    before = sorted(str(p.relative_to(built)) for p in built.rglob("*"))
+    r = runner.invoke(main, ["build", str(manifest), str(built)])
+    assert r.exit_code == 1 and "Traceback" not in r.output, r.output
+    assert str(manifest) in r.output and "'old'" in r.output and "skill_path" in r.output
+    assert sorted(str(p.relative_to(built)) for p in built.rglob("*")) == before   # the tree there not removed
+    masked = _flat(tmp_path / "masked", ("alpha",))
+    assert runner.invoke(main, ["mask", str(masked)]).exit_code == 0
+    md = json.loads((masked / "skilltree-mask.json").read_text())
+    md["skilltree"]["frameworks"] = [{"name": "old", "what_for": ""}]
+    (masked / "skilltree-mask.json").write_text(json.dumps(md))
+    r = runner.invoke(main, ["export", str(masked), str(tmp_path / "out")])
+    assert r.exit_code == 1 and "Traceback" not in r.output and "'old'" in r.output and "skill_path" in r.output, r.output
+
+
+def test_cli_detectors_says_when_none_is_installed(monkeypatch):
+    import skilltree.detect as detect
+    monkeypatch.setattr(detect, "detectors", lambda: [])             # a source checkout not installed
+    r = CliRunner().invoke(main, ["detectors"])
+    assert r.exit_code == 0 and "no detector installed" in r.output and "pip install" in r.output, r.output
+
+
+def test_cli_a_path_that_is_not_text_is_refused_in_a_line_by_load_and_validate(tmp_path: Path):
+    import json
+    runner = CliRunner()
+    odd = tmp_path / "odd"
+    odd.mkdir()
+    (odd / "skilltree.json").write_text(json.dumps({"skilltree": {"name": "x", "kind": "sc", "skill_src": 123}}))
+    r = runner.invoke(main, ["tree", str(odd)])
+    assert r.exit_code == 1 and "Traceback" not in r.output and "skilltree.json" in r.output, r.output
+    proj = _flat(tmp_path / "proj", ("deploy", "rollback"))
+    assert runner.invoke(main, ["emit", str(proj), "--root-forest", "--name", "proj"]).exit_code == 0
+    fw = tmp_path / "old"
+    fw.mkdir()
+    (fw / "SKILL.md").write_text("---\nname: old\ndescription: an older framework\n---\nbody\n")
+    assert runner.invoke(main, ["fold", str(fw), "--into", "0", "--tree", str(proj)]).exit_code == 0
+    data = json.loads((proj / "skilltree.json").read_text())
+    data["skilltree"]["frameworks"][0]["skill_path"] = None         # its table written, its path then nulled
+    (proj / "skilltree.json").write_text(json.dumps(data))
+    r = runner.invoke(main, ["validate", str(proj)])
+    assert r.exit_code == 1 and "Traceback" not in r.output and not isinstance(r.exception, TypeError), r.output
+    assert "'old'" in r.output and "holds no `skill_path`" in r.output, r.output
+
+
+def test_cli_a_row_name_that_is_not_text_is_written_as_text_and_refused_by_validate(tmp_path: Path):
+    import json
+    runner = CliRunner()
+    proj = _flat(tmp_path / "proj", ("deploy", "rollback"))
+    assert runner.invoke(main, ["emit", str(proj), "--root-forest", "--name", "proj"]).exit_code == 0
+    fw = tmp_path / "old"
+    fw.mkdir()
+    (fw / "SKILL.md").write_text("---\nname: old\ndescription: an older framework\n---\nbody\n")
+    assert runner.invoke(main, ["fold", str(fw), "--into", "0", "--tree", str(proj)]).exit_code == 0
+    for i, odd in enumerate((123, None)):                            # a name that is a number, and no name at all
+        data = json.loads((proj / "skilltree.json").read_text())
+        row = data["skilltree"]["frameworks"][0]
+        row.pop("name", None) if odd is None else row.update(name=odd)
+        (proj / "skilltree.json").write_text(json.dumps(data))
+        r = runner.invoke(main, ["emit", str(proj)])
+        assert r.exception is None or isinstance(r.exception, SystemExit), r.output   # written, never a traceback
+        r = runner.invoke(main, ["build", str(proj / "skilltree.json"), str(tmp_path / f"built{i}")])
+        assert r.exit_code == 1 and (r.exception is None or isinstance(r.exception, SystemExit)), r.output
+        assert "Traceback" not in r.output, r.output
+        r = runner.invoke(main, ["validate", str(proj)])
+        assert r.exit_code == 1 and "a row's name is one path segment" in r.output, r.output

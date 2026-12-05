@@ -28,7 +28,7 @@ import re
 from .detect import check_row, for_kind
 from .skill import Skill
 from .model import (KINDS, MASK_FILE, PLAIN, ManifestError, SkillTree, TreeNode, is_row_name, kind_heading,
-                    kind_headings, newest, node_skills_dir, row_kinds, skill_name, version_identity)
+                    kind_headings, newest, node_skills_dir, row_kinds, row_path, skill_name, version_identity)
 
 # a breadcrumb is `- <name> (<kind>): Read `<path>`` — match the backticked SKILL.md path;
 # the path is relative to the node's folder (portable) or absolute (localized)
@@ -125,7 +125,11 @@ def _check_rows(node: TreeNode, kind: str, skill_md: Path, node_dir: Path, out: 
         if row["name"] not in in_table:
             out.append(Violation("error", node.name,
                 f"row {row['name']!r} ({kind}) declared in the manifest but missing from the ## {heading} table"))
-        target = Path(row.get("skill_path", ""))
+        if not row_path(row):
+            out.append(Violation("error", node.name, f"row {row['name']!r} ({kind}): holds no `skill_path` as text — "
+                                                     "give it the path it points at, or remove it from the manifest"))
+            continue
+        target = Path(row_path(row))
         if not target.is_absolute():          # relative rows resolve against the holder dir
             target = skill_md.parent / target
         if not (target.is_file() if kind == PLAIN else target.exists()):   # a plain row names a skill's file
@@ -174,7 +178,11 @@ def _walk_mask(node: TreeNode, mask_dir: Path, out: list[Violation]) -> None:
                 out.append(Violation("error", node.name, f"row {r.get('name')!r} ({kind}): a row's name is one path "
                                                          "segment"))
                 continue
-            target = Path(r.get("skill_path", ""))
+            if not row_path(r):
+                out.append(Violation("error", node.name, f"row {r['name']!r} ({kind}): holds no `skill_path` as text — "
+                                                         "give it the path it points at, or remove it from the mask"))
+                continue
+            target = Path(row_path(r))
             if not target.is_absolute():
                 target = mask_dir / target
             if not (target.is_file() if kind == PLAIN else target.exists()):

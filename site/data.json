@@ -1,7 +1,7 @@
 {
   "project": "skilltree",
   "tagline": "A navigable tree over flat skill dirs.",
-  "updated": "2026-12-03",
+  "updated": "2026-12-05",
   "phases": [
     {
       "id": "0.1.0",
@@ -114,9 +114,23 @@
       "status": "done",
       "blurb": "a tree laid over a folder's skills where they are, nothing moved, and the plugin's mod showing Claude Code its top layer and opening each node as the model enters it; every folder of skills no tree covers announced; the folder form kept as what a mask is exported to",
       "items": []
+    },
+    {
+      "id": "1.4.0",
+      "title": "the Claude Code plugin detector",
+      "status": "in_progress",
+      "blurb": "SkillTree recognizes a plugin in a folder and reads its parts through Claude Code's own validator, for every program built on it; and every fault the reviews of 1.3.0 found, fixed",
+      "items": []
     }
   ],
   "changelog": [
+    {
+      "version": "v1.4.0",
+      "date": "2026-12-05",
+      "changes": [
+        "the Claude Code plugin detector"
+      ]
+    },
     {
       "version": "v1.3.0",
       "date": "2026-12-03",

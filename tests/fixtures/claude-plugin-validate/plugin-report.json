@@ -1,0 +1,313 @@
+{
+  "success": true,
+  "strict": false,
+  "target": "<folder>/.claude-plugin/plugin.json",
+  "manifest": {
+    "file": "<folder>/.claude-plugin/plugin.json",
+    "type": "plugin",
+    "errors": [],
+    "warnings": [],
+    "notes": [],
+    "gatingHooks": [],
+    "wasm": [],
+    "modules": []
+  },
+  "contents": [
+    {
+      "file": "<folder>/CLAUDE.md",
+      "type": "plugin",
+      "errors": [],
+      "warnings": [
+        {
+          "path": "root",
+          "message": "CLAUDE.md at the plugin root is not loaded as project context. To ship context with your plugin, use a skill (skills/<name>/SKILL.md) instead.",
+          "code": null
+        }
+      ],
+      "notes": [],
+      "gatingHooks": [],
+      "wasm": [],
+      "modules": []
+    },
+    {
+      "file": "<folder>/hooks/hooks.json",
+      "type": "hooks",
+      "errors": [],
+      "warnings": [],
+      "notes": [
+        "./register.ts hooks: session.start, session.compact, prompt.attachment, tool.call{tool=Skill}, tool.call{tool=Read}, tool.call{tool=Write}, tool.call{tool=Edit}, tool.call{tool=NotebookEdit}",
+        "./register.ts gating hook with .catch: session.compact",
+        "./register.ts gating hook with .catch: tool.call{tool=Skill}",
+        "./register.ts gating hook without .catch: tool.call{tool=Read}",
+        "./register.ts gating hook without .catch: tool.call{tool=Write}",
+        "./register.ts gating hook without .catch: tool.call{tool=Edit}",
+        "./register.ts gating hook without .catch: tool.call{tool=NotebookEdit}",
+        "./register.ts calls: $.fs.exists, $.process.run, $.session.cwd"
+      ],
+      "gatingHooks": [
+        {
+          "module": "./register.ts",
+          "pattern": "session.compact",
+          "hook": "session.compact",
+          "hasCatch": true
+        },
+        {
+          "module": "./register.ts",
+          "pattern": "tool.call",
+          "hook": "tool.call{tool=Skill}",
+          "hasCatch": true
+        },
+        {
+          "module": "./register.ts",
+          "pattern": "tool.call",
+          "hook": "tool.call{tool=Read}",
+          "hasCatch": false
+        },
+        {
+          "module": "./register.ts",
+          "pattern": "tool.call",
+          "hook": "tool.call{tool=Write}",
+          "hasCatch": false
+        },
+        {
+          "module": "./register.ts",
+          "pattern": "tool.call",
+          "hook": "tool.call{tool=Edit}",
+          "hasCatch": false
+        },
+        {
+          "module": "./register.ts",
+          "pattern": "tool.call",
+          "hook": "tool.call{tool=NotebookEdit}",
+          "hasCatch": false
+        }
+      ],
+      "wasm": [],
+      "modules": [
+        {
+          "module": "./register.ts",
+          "uses": {
+            "events": [
+              "session.start",
+              "session.compact",
+              "prompt.attachment",
+              "tool.call"
+            ],
+            "calls": [
+              "fs.exists",
+              "process.run",
+              "session.cwd"
+            ],
+            "env": {
+              "reads": [],
+              "writes": []
+            },
+            "state": {
+              "reads": [],
+              "writes": []
+            },
+            "hosts": {
+              "named": [],
+              "unread": []
+            },
+            "registers": {
+              "command": [],
+              "tool": [],
+              "agent": [],
+              "unread": []
+            }
+          },
+          "hooks": [
+            {
+              "pattern": "session.start",
+              "matcher": {
+                "has": {}
+              },
+              "defaultKeys": [],
+              "isGate": false,
+              "hasCatch": false
+            },
+            {
+              "pattern": "session.compact",
+              "matcher": {
+                "has": {}
+              },
+              "defaultKeys": [],
+              "isGate": true,
+              "hasCatch": true
+            },
+            {
+              "pattern": "prompt.attachment",
+              "matcher": {
+                "has": {}
+              },
+              "defaultKeys": [],
+              "isGate": false,
+              "hasCatch": true
+            },
+            {
+              "pattern": "tool.call",
+              "matcher": {
+                "has": {
+                  "tool": {
+                    "is": "Skill"
+                  }
+                }
+              },
+              "defaultKeys": [],
+              "isGate": true,
+              "hasCatch": true
+            },
+            {
+              "pattern": "tool.call",
+              "matcher": {
+                "has": {
+                  "tool": {
+                    "is": "Read"
+                  }
+                }
+              },
+              "defaultKeys": [],
+              "isGate": true,
+              "hasCatch": false
+            },
+            {
+              "pattern": "tool.call",
+              "matcher": {
+                "has": {
+                  "tool": {
+                    "is": "Write"
+                  }
+                }
+              },
+              "defaultKeys": [],
+              "isGate": true,
+              "hasCatch": false
+            },
+            {
+              "pattern": "tool.call",
+              "matcher": {
+                "has": {
+                  "tool": {
+                    "is": "Edit"
+                  }
+                }
+              },
+              "defaultKeys": [],
+              "isGate": true,
+              "hasCatch": false
+            },
+            {
+              "pattern": "tool.call",
+              "matcher": {
+                "has": {
+                  "tool": {
+                    "is": "NotebookEdit"
+                  }
+                }
+              },
+              "defaultKeys": [],
+              "isGate": true,
+              "hasCatch": false
+            }
+          ],
+          "nextTo": [],
+          "telemetry": [],
+          "clients": [],
+          "breaksPromptCache": false,
+          "nouns": {
+            "adds": [],
+            "addsUnlessThere": [],
+            "withholds": [],
+            "replaces": []
+          },
+          "shaders": []
+        }
+      ]
+    }
+  ],
+  "provides": {
+    "modules": [
+      {
+        "path": "hooks/register.ts"
+      }
+    ],
+    "hooks": [
+      {
+        "event": "PostToolUse",
+        "matcher": "Read",
+        "type": "command",
+        "command": "command -v skilltree >/dev/null 2>&1 && skilltree position --hook || true"
+      }
+    ],
+    "mcpServers": [],
+    "lspServers": [],
+    "monitors": [],
+    "skills": [
+      "skilltree:skilltree"
+    ],
+    "commands": [],
+    "agents": [],
+    "outputStyles": [],
+    "themes": [],
+    "workflows": [],
+    "bin": []
+  },
+  "hosts": {
+    "named": [],
+    "unread": [
+      {
+        "kind": "modules",
+        "name": "hooks/register.ts",
+        "reason": "process"
+      },
+      {
+        "kind": "hooks",
+        "name": "PostToolUse",
+        "reason": "process"
+      },
+      {
+        "kind": "skills",
+        "name": "skilltree:skilltree",
+        "reason": "process"
+      }
+    ],
+    "declared": {
+      "plugin": false,
+      "servers": []
+    }
+  },
+  "runs": {
+    "mcpServerEnv": [],
+    "mcpHeadersHelpers": [],
+    "mcpBundlesNotListed": [],
+    "lspServerEnv": [],
+    "skillHooks": [],
+    "inlineShell": [],
+    "subagentStatusLine": [],
+    "optionDefaults": []
+  },
+  "advice": [],
+  "directory": {
+    "profile": null,
+    "findings": [
+      {
+        "code": "ICON_MISSING",
+        "title": "No icon",
+        "severity": "warning",
+        "blocking": false,
+        "hold": false,
+        "file": ".claude-plugin/plugin.json",
+        "field": "icon",
+        "message": "No icon found in the plugin. The validator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.",
+        "fix": "Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon."
+      }
+    ],
+    "undecided": [],
+    "incomplete": true,
+    "failure": null,
+    "notes": [
+      "hooks/hooks.json names a hooks module (a code file listed under `modules`). The plugin directory has rules of its own for such code, and these checks apply none of them, so passing here does not mean the directory accepts the plugin. The developer portal's own validation applies those rules."
+    ]
+  }
+}

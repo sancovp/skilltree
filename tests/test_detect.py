@@ -80,8 +80,8 @@ def _recipe(at: Path, name: str, text: str = "a stew") -> Path:
     return d
 
 
-def test_skilltree_ships_no_detector():
-    assert detectors() == []
+def test_skilltree_ships_only_its_own_detector():
+    assert [d.kind for d in detectors()] == ["claude-code-plugin"]                # the Claude Code plugin's
 
 
 def test_a_registered_detector_finds_its_kind_and_its_rows_land_on_the_node(tmp_path: Path, plugged):
@@ -126,12 +126,12 @@ def _plugged_package(tmp_path: Path, body: str | None = None) -> Path:
 
 def test_a_detector_installed_after_the_first_read_is_found_only_after_refresh(tmp_path: Path, monkeypatch):
     refresh_detectors()
-    assert detectors() == []                                      # the read is held from here on
+    assert [d.kind for d in detectors()] == ["claude-code-plugin"]   # the read is held from here on
     monkeypatch.syspath_prepend(str(_plugged_package(tmp_path)))  # the package arrives while the program runs
-    assert detectors() == []                                      # answered from what is held
+    assert [d.kind for d in detectors()] == ["claude-code-plugin"]   # answered from what is held
     refresh_detectors()
     found = detectors()
-    assert [d.kind for d in found] == ["plugged"] and found[0].heading == "Plugged"
+    assert [d.kind for d in found] == ["claude-code-plugin", "plugged"] and found[1].heading == "Plugged"
     refresh_detectors()                                           # leave no held plug-in for the next test
     sys.modules.pop("plugged_kind", None)
 
@@ -165,7 +165,7 @@ def test_the_entry_points_are_read_once_across_many_folders_and_rows_and_again_a
 def test_load_errors_names_the_failures_of_the_held_read(tmp_path: Path, monkeypatch):
     monkeypatch.syspath_prepend(str(_plugged_package(tmp_path, body="raise RuntimeError('broken on import')\n")))
     refresh_detectors()
-    assert detectors() == []                                      # a broken plug-in never stops the rest
+    assert [d.kind for d in detectors()] == ["claude-code-plugin"]   # a broken plug-in never stops the rest
     assert any("plugged" in e and "broken on import" in e for e in detect_mod.load_errors())
     assert detect_mod.load_errors() == detect_mod.load_errors()   # asking again reads nothing new
     refresh_detectors()
@@ -419,3 +419,55 @@ def test_discover_asks_detectors_about_folders_carrying_dotclaude_skills(tmp_pat
     from skilltree.cohere import cohere
     assert cohere(flat) == []
 
+
+
+def test_refresh_detectors_drops_the_row_names_it_refused(tmp_path: Path, plugged):
+    from skilltree.detect import load_errors
+    plugged(Escaping())
+    flat = tmp_path / "flat"
+    _recipe(flat, "stew")
+    discover(flat)
+    assert any("not one path segment" in e for e in load_errors())
+    refresh_detectors()                                            # a refusal belongs to the read that made it
+    assert not any("not one path segment" in e for e in load_errors())
+
+
+def test_every_folder_is_handed_to_a_detector_absolute_so_a_row_naming_it_resolves(tmp_path: Path, plugged,
+                                                                                    monkeypatch):
+    class Handed(Detector):                                        # hands back exactly the folder it is given
+        def __init__(self):
+            super().__init__(kind="handed", heading="Handed")
+
+        def detect(self, folder: Path):
+            return {"skill_path": str(folder)} if (folder / "MARK").is_file() else None
+
+    plugged(Handed())
+    monkeypatch.chdir(tmp_path)                                    # the tree named by a path relative to here
+    for n in ("alpha", "beta"):
+        (tmp_path / "flat" / ".claude" / "skills" / n).mkdir(parents=True)
+        (tmp_path / "flat" / ".claude" / "skills" / n / "SKILL.md").write_text(f"---\nname: {n}\ndescription: {n}\n---\nx\n")
+    (tmp_path / "flat" / "thing").mkdir()
+    (tmp_path / "flat" / "thing" / "MARK").write_text("")
+    [row] = discover(Path("flat")).root.rows["handed"]
+    assert row["skill_path"] == str((tmp_path / "flat" / "thing").resolve())
+    assert emit(Path("flat"), root_forest=True)["ok"]
+    assert is_valid(Path("flat")), [str(v) for v in validate(Path("flat"))]
+
+
+def test_a_detectors_cell_that_is_not_text_is_written_as_text(tmp_path: Path, plugged):
+    class Odd(Detector):                                           # hands back numbers where a table wants text
+        def __init__(self):
+            super().__init__(kind="odd", heading="Odd", columns=("size",))
+
+        def detect(self, folder: Path):
+            return {"skill_path": str(folder), "what_for": 7, "size": 3} if (folder / "ODD").is_file() else None
+
+    plugged(Odd())
+    flat = tmp_path / "flat"
+    for n in ("alpha", "beta"):
+        (flat / ".claude" / "skills" / n).mkdir(parents=True)
+        (flat / ".claude" / "skills" / n / "SKILL.md").write_text(f"---\nname: {n}\ndescription: {n}\n---\nx\n")
+    (flat / "thing").mkdir()
+    (flat / "thing" / "ODD").write_text("")
+    assert emit(flat, root_forest=True)["ok"]
+    assert "| thing | 7 | 3 |" in (flat / ".claude" / "skills" / "0-flat" / "SKILL.md").read_text()

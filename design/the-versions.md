@@ -362,3 +362,81 @@ folder of skills masked under one root named by the folder, and by `--name` when
 `export` written and passing `validate` as a folder tree, and, moved away with the masked folder gone, still valid,
 every row's target copied into it; a tree of 1.2.0 read, emitted and unchanged; the suite; and a fresh agent, given only the
 plugin's skill and 1.3.0 installed, masking a scratch folder of skills, arranging it, and walking it from the list.
+
+## 1.4.0 — the Claude Code plugin detector
+
+**At its end:** SkillTree recognizes a Claude Code plugin itself, so every program built on SkillTree — each of which
+ships as a plugin — reads plugins through it and none through a reader of its own (`DESIGN.md` §4, the Claude Code
+plugin; `surfacing-and-rows.md`). The detector ships in SkillTree's own package, registered under
+`skilltree.detectors`, and speaks for the kind `claude-code-plugin`: a folder holding `.claude-plugin/plugin.json` is
+one; its row holds the name and version `plugin.json` gives, the parts by kind that `claude plugin validate <folder>
+--json` reports under `provides`, and the line counting them, which its table shows; its check gives each error and warning that report names for the manifest and for each file it read, and leaves out
+the plugin directory's submission findings; a manifest the validator refuses gives no `provides`, so the row holds no
+parts and the check gives the manifest's errors; with no `claude` command the row holds no parts and the check gives one
+warning naming Claude Code as what to install, and a report that names no parts and gives no error to say why gives the
+same row and one warning naming `claude update`; never a plugin with no parts; and every value of the report is read
+as data of any type, a list or a mapping of another shape passed over and a part or a field that is not text written as
+its JSON, so no report makes a traceback. `read_plugin(folder)` reads one plugin with no tree, and `skilltree plugin <folder>` prints it, exit 1 on
+an error. And every fault the reviews of 1.3.0 found is fixed: a `skilltree.json` that is not JSON, and one whose
+`skilltree` value is not a mapping, refused like a manifest with no `skilltree` key, a line naming the file and exit 1;
+a manifest row with no `skill_path` refused by `emit`, `build` and `export`, naming the row and its node, before
+anything is removed or written, where a `KeyError` came out of `rows_table` (and `build` had already removed the
+folder at its target); `refresh_detectors()` dropping the row names it refused with the read it drops, so `load_errors()` and
+`skilltree detectors` answer from the new read; `fold` writing the manifest only once the node's page is written, so a
+page that fails leaves the manifest as it was; the map sections read from their entry points once per process and held,
+with `refresh_sections()` dropping what is held, as 1.2.0 did for the detectors (`DESIGN.md` §13); `enter` on a version
+identity naming that version as where the agent is, in every line of its map that names the node — the header, its
+line in the path and the top-level branches, with that version's own description and the Read of its own skill, and its level's line; `fold` on a mask selecting its node by identity as `place` does;
+`mask()`'s docstring saying a folder of several skills adds each as a branch of the root; `mask` refusing a folder below
+a tree in folders naming the `skilltree.json` that covers it and `skilltree tree` on that tree's folder; and `mask` over a
+folder whose skills are links rooting one root over them all, named by the folder or `--name`, as it does for any folder
+whose own skills sit beside folders of skills. And `discover` hands every detector the folder it asks about absolute,
+whatever path the tree was named by, so a row naming the folder it was given resolves: a tree named by a relative path,
+a plugin beside it, `emit`s and validates. And a value of the wrong type is refused, never a traceback: a
+plugin's description that is not text gives no `what_for`, every table cell is written as text whatever a detector
+or a manifest hands back, a row's name among them, which `validate` then refuses in a line, a row's path given as null, a number or a list is a row with no path (`row_path`), refused in a line by
+`validate` as by `emit`, `build` and `export`, and a node's path that is not text makes `load` refuse the manifest;
+`holds` writes each kind in its own plural; and `skilltree detectors` with none registered says so and how to install.
+The plugin detector leaves a folder that keeps skills of its own in `.claude/skills` to the tree, its skills nodes as
+any folder's below are and the folder no row, since a claimed folder leaves the tree and its skills with it; `skilltree plugin` names a kind the
+validator gives as a mapping by its keys, and each part, whatever its type, by its text or its JSON; and a mask whose
+row's path is not text is written without a traceback.
+
+**What changes:** a new module `claude_plugin.py` (`PluginDetector`, which claims no folder that keeps skills of its own, `read_plugin`, and `part_name`, which names a part of any type); `pyproject.toml`'s entry point
+`claude-code-plugin` under `skilltree.detectors`; `detect.py`'s docstring and `refresh_detectors`; `model.py`'s `load`
+and `from_manifest`, raising `ManifestError` for a manifest that is not JSON, whose `skilltree` value is not a mapping, or whose node's path is not text,
+and its `rows_table`, refusing a row with no `skill_path` by naming the row and its node and writing every cell, a row's name among them, as text, and the new `row_path` and `pathless_rows`,
+which names every such row of a tree; `materialize.py`'s `materialize`, refusing such a tree before it removes or
+writes anything; `cli.py`'s `build` and `mask.py`'s `export`, each turning that into one refusal, as `cohere.py`'s
+`emit` does, and `cohere.py`'s `_attach_rows`, handing each detector the folder absolute; `rows.py`'s `add_row`, which `fold` calls, selecting a mask's node by identity as `place` does
+and writing the manifest only once the node's page is written; `position.py`'s `sections` and the new
+`refresh_sections`, and its `render` and `_line` naming the entered version, with its own description, through the new `_ident` and
+`_desc_at`; `mask.py`'s `mask` (its docstring, its refusal under a tree in folders, its root over linked skills)
+and `enter`; `cli.py`'s `plugin` command, and its `detectors` command, whose line for no detector installed says SkillTree's own registers when its package is installed (a source checkout not installed registers none); `__init__.py` exporting `PluginDetector`, `read_plugin` and
+`refresh_sections`; the plugin's skill, its command table gaining `plugin` and its `detectors` row naming the detector
+SkillTree ships; `tests/test_claude_plugin.py`, reading a report recorded from a real `claude plugin validate --json`
+through a `claude` placed on the PATH by the test, and the same folder with no `claude` on the PATH, and each gap's test, each failing on 1.3.0; `tests/test_detect.py`
+and `tests/test_cli.py`, whose assertions that no detector is installed (`detectors() == []`, the entry points' order,
+the command's "no detector installed") name SkillTree's own detector instead; and the row of every changed range in its group page — `the-tree.md` (`model.py`'s `load`,
+`from_manifest`, `rows_table` and `pathless_rows`; `materialize.py`'s `materialize`; `__init__.py`'s exports), `surfacing-and-rows.md` (`detect.py`'s docstring and
+`refresh_detectors`; `rows.py`'s `add_row`; `claude_plugin.py` line by line, a table of its own), `coherence.md`
+(`cohere.py`'s `_attach_rows` and `emit`, and every row below them, one line on), `position.md` (`position.py`'s `sections`, `render` and `_line`, and new rows for `refresh_sections`, `_ident` and `_desc_at`),
+`the-mask.md` (`mask.py`'s `mask`, `enter` and `export`), `the-cli.md` (`cli.py`'s `plugin` and `build`), `the-tests.md` (every new test, and every test whose assertion changes)
+and `the-public-face.md` (the plugin's skill and the build files); both build files at 1.4.0, `CHANGELOG.md` and the
+site's data; `pyproject.toml`'s licence given as the SPDX expression `MIT`, its file named under `license-files`, built
+by setuptools 77 or later, where the table it was given as is one setuptools deprecates and will stop building; and
+`MANIFEST.in` carrying the recorded reports under `tests/fixtures/` into the source distribution, so `tests/test_claude_plugin.py` runs
+from it. The library gains three names, `PluginDetector`, `read_plugin` and `refresh_sections`, and loses none; one
+command is added; a tree's manifest may hold rows of the kind `claude-code-plugin`, kept and read as any kind's rows; no
+other format on disk changes.
+
+**Proof:** first, before any other part is built — the base primitive (rule `00-the-work-loop`, step 0a) — `claude
+plugin validate <folder> --json` run on SkillTree's own folder and on a folder holding a broken `plugin.json`, its report
+read, the keys this stage names (`provides`, the `errors` and `warnings` of `manifest` and of each `contents` entry, and
+`directory`) found where it says; a report that holds them elsewhere rewrites this stage before anything else is built.
+Then `read_plugin` on SkillTree's own folder with the installed `claude`: the name `skilltree`, version 1.4.0, its one
+skill, its PostToolUse hook on `Read` and its module `hooks/register.ts`; the same with `claude` taken off the PATH: one
+warning naming Claude Code, no parts, no error; the broken plugin: the validator's errors as findings and `skilltree
+plugin` exiting 1; `discover` over a folder of plugins giving each plugin's node its row, and `validate` running the
+check on each; `skilltree detectors` naming `claude-code-plugin` with no package but SkillTree installed; each gap
+row's named run, failing on 1.3.0 and passing on 1.4.0; the suite; and the release flow's checks.

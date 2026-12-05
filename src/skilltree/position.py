@@ -8,7 +8,8 @@ agent the map of the node just entered and rewrites it where it can.
 
 A map skill folder carries a marker file, so nothing that reads a tree's nodes takes it for one. A layer built on
 SkillTree adds a section of its own to every map by plugging a section into the entry-point group
-`skilltree.map_sections`; SkillTree ships none and names none.
+`skilltree.map_sections`; SkillTree ships none and names none. The installed sections are read once per process and
+held, as the detectors are; `refresh_sections` drops what is held.
 """
 from __future__ import annotations
 
@@ -19,7 +20,7 @@ from importlib.metadata import entry_points
 from pathlib import Path
 
 from .model import (MASK_FILE, TREE_FILE, SkillTree, TreeNode, assign_coords, base_identity, compose_summary,
-                    crumb_path, node_skills_dir, skill_name)
+                    crumb_path, node_skills_dir, skill_name, version_identity)
 from .skill import Skill
 
 MAP_SUFFIX = "where-you-are"
@@ -29,7 +30,9 @@ NAME_LIMIT = 64                        # the longest skill name a platform takes
 FULL_BRANCHES = 30                     # past this many top-level branches, the map names them without descriptions
 
 _registered: list = []
-_load_errors: list[str] = []
+_held: list | None = None                 # the sections the entry points gave, read once per process
+_held_errors: list[str] = []             # the failures of that read
+_load_errors: list[str] = []             # the failures of the held read and of the last map's sections
 
 
 def is_map_dir(d: Path) -> bool:
@@ -61,15 +64,29 @@ def unregister_section(section) -> None:
 
 
 def sections() -> list:
-    """Every map section installed (by entry point, in name order) and then every one registered here."""
-    out: list = []
+    """Every map section installed (by entry point, in name order, read the first time and held) and then every one
+    registered here. Each call starts the record of the map's failures from the held read's."""
+    global _held
+    if _held is None:
+        out: list = []
+        errors: list[str] = []
+        for ep in sorted(entry_points(group=GROUP), key=lambda e: e.name):
+            try:
+                out.append(ep.load())
+            except Exception as exc:             # a broken plug-in never stops the map
+                errors.append(f"{ep.name}: {exc}")
+        _held, _held_errors[:] = out, errors
+    _load_errors[:] = list(_held_errors)
+    return list(_held) + list(_registered)
+
+
+def refresh_sections() -> None:
+    """Drop the sections held from the entry points, so the next map reads them again — after a package that adds one
+    is installed or removed while the program runs."""
+    global _held
+    _held = None
+    _held_errors.clear()
     _load_errors.clear()
-    for ep in sorted(entry_points(group=GROUP), key=lambda e: e.name):
-        try:
-            out.append(ep.load())
-        except Exception as exc:                 # a broken plug-in never stops the map
-            _load_errors.append(f"{ep.name}: {exc}")
-    return out + list(_registered)
 
 
 def section_errors() -> list[str]:
@@ -103,25 +120,45 @@ def _path_to(root_node: TreeNode, selector: str | None) -> list[TreeNode] | None
     return walk(root_node, [])
 
 
+def _ident(n: TreeNode, here: TreeNode | None, version: int | None) -> str:
+    """A node's identity in the map: the version the agent entered, for the node it stands at; else the newest."""
+    return version_identity(n, version) if n is here and version is not None else skill_name(n)
+
+
+def _desc_at(n: TreeNode, here: TreeNode | None, version: int | None) -> str:
+    """A node's description in the map: for the node the agent stands at, entered at one version of a mask's skill,
+    that version's own description where its skill reads; else the node's."""
+    src = n.version_srcs.get(version) if n is here and version is not None else None
+    try:
+        own = Skill.read(src).description if src else ""
+    except (OSError, ValueError):
+        own = ""
+    return own or _desc(n)
+
+
 def _line(n: TreeNode, here: TreeNode | None, root: Path, trail: list[TreeNode], at: Path, localize: bool,
-          brief: bool = False, mask: bool = False) -> str:
+          brief: bool = False, mask: bool = False, version: int | None = None) -> str:
     mark = " ← you are here" if n is here else ""
-    what = "" if brief else f": {_desc(n)}"
+    what = "" if brief else f": {_desc_at(n, here, version)}"
+    ident = _ident(n, here, version)
     if mask:                               # a mask's node is entered by its identity, or by a Read where its skill lives
-        how = f"Skill `{skill_name(n)}`"
-        if n.skill_src:
-            how += f" · Read `{(Path(n.skill_src) / 'SKILL.md').resolve()}`"
-        return f"- {skill_name(n)} ({n.kind}){what} — {how}{mark}"
-    md = node_skills_dir(_node_dir(root, trail)) / skill_name(n) / "SKILL.md"
-    return f"- {skill_name(n)} ({n.kind}){what} — Read `{crumb_path(md, at, localize=localize)}`{mark}"
+        src = n.version_srcs.get(version) if n is here and version is not None else None
+        src = src or n.skill_src
+        how = f"Skill `{ident}`" + (f" · Read `{(Path(src) / 'SKILL.md').resolve()}`" if src else "")
+        return f"- {ident} ({n.kind}){what} — {how}{mark}"
+    md = node_skills_dir(_node_dir(root, trail)) / ident / "SKILL.md"
+    return f"- {ident} ({n.kind}){what} — Read `{crumb_path(md, at, localize=localize)}`{mark}"
 
 
-def render(tree_root: str | Path, tree: SkillTree, path: list[TreeNode], *, localize: bool = False) -> str:
+def render(tree_root: str | Path, tree: SkillTree, path: list[TreeNode], *, localize: bool = False,
+           version: int | None = None) -> str:
     """The map body for the node at the end of `path`: where it is, the path down, the top-level branches, the
     siblings at each level of the path, what lies below, then each installed section. Paths are relative to the
     node's folder, or absolute with `localize` — the form of a tree read through a link. In a mask each node is
     named by its identity, the Skill call that enters it, and the absolute path of its skill where it lives; each
-    section is handed the mask's folder as the tree's root."""
+    section is handed the mask's folder as the tree's root. `version` names one version of the node's skill as where
+    the agent is, in place of its newest, in every line that names the node — its own, the path's and its level's — with
+    that version's own description."""
     root = Path(tree_root)
     node = path[-1]
     at = _node_dir(root, path)
@@ -131,14 +168,16 @@ def render(tree_root: str | Path, tree: SkillTree, path: list[TreeNode], *, loca
              "where it lives; every path is absolute." if mask else
              "Every path below is absolute." if localize else
              "Every path below is relative to this node's folder, the folder that holds this file's `.claude/`.")
-    out = [f"You are at **{skill_name(node)}** ({node.kind}), address `{node.coord or '-'}`: {_desc(node)}",
+    here = _ident(node, node, version)
+    out = [f"You are at **{here}** ({node.kind}), address `{node.coord or '-'}`: {_desc_at(node, node, version)}",
            "", where, "", "## The path down to here"]
-    out += [_line(n, node, root, path[:i + 1], at, localize, mask=mask) for i, n in enumerate(path)]
+    out += [_line(n, node, root, path[:i + 1], at, localize, mask=mask, version=version) for i, n in enumerate(path)]
     out += ["", "## The top-level branches"]
     top = path[1] if len(path) > 1 else None
     brief = len(path[0].children) > FULL_BRANCHES
     for c in path[0].children:
-        line = _line(c, node, root, [path[0], c], at, localize, brief=brief and c is not top, mask=mask)
+        line = _line(c, node, root, [path[0], c], at, localize, brief=brief and c is not top, mask=mask,
+                     version=version)
         out.append(line + (" ← your branch" if c is top and c is not node else ""))
     if not path[0].children:
         out.append("- (the tree has no branches)")
@@ -147,7 +186,7 @@ def render(tree_root: str | Path, tree: SkillTree, path: list[TreeNode], *, loca
         parent, mine = path[depth - 1], path[depth]
         others = [c for c in parent.children if c is not mine]
         names = ", ".join(skill_name(c) for c in others) or "(none)"
-        out.append(f"- under {skill_name(parent)}: {skill_name(mine)}, beside it {names}")
+        out.append(f"- under {skill_name(parent)}: {_ident(mine, node, version)}, beside it {names}")
     if len(path) == 1:
         out.append("- (you are at the root)")
     out += ["", "## Below you"]
@@ -307,7 +346,7 @@ def hook(stdin=None, stdout=None) -> int:
             hit = node_path(tree, ident)
             if hit is None:
                 return 0
-            body = render(root, tree, hit[0], localize=True)
+            body = render(root, tree, hit[0], localize=True, version=hit[1])
             json.dump({"hookSpecificOutput": {"hookEventName": "PostToolUse",
                                               "additionalContext": f"[SkillTree positional map — the mask at "
                                                                    f"{root.resolve()}]\n{body}"}}, stdout)

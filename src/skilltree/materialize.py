@@ -18,7 +18,7 @@ from pathlib import Path
 import shutil
 
 from .model import (PORTABLE_NOTE, SkillTree, TreeNode, assign_coords, compose_summary, crumb_path,
-                    newest, node_skills_dir, rows_tables, skill_name)
+                    newest, node_skills_dir, pathless_rows, rows_tables, skill_name)
 from .skill import Skill, _read_scalar, _yaml_scalar   # the scalar rules live with the type; named here for importers
 
 # A breadcrumb line is parseable by validate.py: `- <name> (<kind>): Read `<path>`` — the path
@@ -99,6 +99,10 @@ def materialize(tree: SkillTree, root: str | Path, *, overwrite: bool = True,
     root = Path(root)
     if coords:
         assign_coords(tree.root, base)            # address every node before writing
+    pathless = pathless_rows(tree)
+    if pathless:                                  # refused before the folder is removed or anything is written
+        raise ValueError(f"{'; '.join(pathless)} — holds no `skill_path`; give each row the path it points at, or "
+                         "remove it from the manifest")
     ledger = root / ".skilltree-placements.json"  # the places the tree is projected into outlive a rebuild of it
     kept = ledger.read_text(encoding="utf-8") if ledger.is_file() else None
     if overwrite and root.exists():

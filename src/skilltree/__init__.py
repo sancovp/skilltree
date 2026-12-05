@@ -38,8 +38,9 @@ from .model import (
 from .forest import (build_forest, link_tree, list_links, missing_placements, placements, project,
                      restore_placements, unlink, unproject)
 from . import position
-from .position import register_section, unregister_section, write_maps
+from .position import refresh_sections, register_section, unregister_section, write_maps
 from .detect import Detector, Problem, detectors, refresh_detectors, register, unregister
+from .claude_plugin import PluginDetector, read_plugin
 from .rows import add_row, fold
 from .search import build_index, search, search_tree, search_folder, DEFAULT_EXTS
 from .mapper import build_map, write_map
@@ -62,8 +63,9 @@ __all__ = [
     "Skill", "SkillTree", "TreeNode", "materialize", "validate", "is_valid", "Violation",
     "link_tree", "build_forest", "list_links", "unlink", "project",
     "placements", "missing_placements", "restore_placements", "unproject",
-    "position", "write_maps", "register_section", "unregister_section",
+    "position", "write_maps", "register_section", "unregister_section", "refresh_sections",
     "Detector", "Problem", "detectors", "refresh_detectors", "register", "unregister",
+    "PluginDetector", "read_plugin",
     "add_row", "fold", "rows_table", "find_node", "PLAIN",
     "assign_coords", "skill_name", "parse_identity",
     "parse_version", "version_identity", "logical_name", "newest",

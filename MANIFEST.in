@@ -1,2 +1,3 @@
 include CHANGELOG.md
 include assets/header.svg
+recursive-include tests/fixtures *.json

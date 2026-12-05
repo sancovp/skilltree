@@ -108,7 +108,7 @@ Portable and localized trees (`model.crumb_path`, `SkillTree.save`/`load`, `mate
 | 87-97 | `test_project_localizes_the_projected_tree` | a projected tree read through its link has absolute breadcrumbs that resolve |
 | 98-109 | `test_relink_switches_paths_and_touches_nothing_else` | `relink` changes only paths, both ways |
 
-## `tests/test_rows.py` — 218 lines
+## `tests/test_rows.py` — 232 lines
 
 Rows of the plain kind (`rows.fold`, `model.rows_table`, `validate._check_rows`, `forest.project`, `cohere.emit`).
 
@@ -131,6 +131,7 @@ Rows of the plain kind (`rows.fold`, `model.rows_table`, `validate._check_rows`,
 | 189-197 | `test_project_progressive_matches_link_tree` | the progressive projection and `link_tree` link the same |
 | 198-210 | `test_a_manifest_of_the_plain_kind_loads_and_saves_equal` | a manifest holding plain rows alone carries no key a 0.3.0 reader lacks, and loads and saves equal |
 | 211-218 | `test_the_rows_module_answers_to_its_earlier_name` | importing the module by the name 0.3.0 gave it returns the rows module |
+| 219-232 | `test_fold_writes_the_manifest_only_once_the_nodes_page_is_written` | `fold` onto a node holding a row with no `skill_path` is refused naming that row, and the manifest is byte for byte as it was (1.4.0) |
 
 ## `tests/test_forest.py` — 59 lines
 
@@ -212,7 +213,7 @@ Branch summaries (`model.compose_summary`, `materialize`, `search`).
 | 26-36 | `test_branch_is_retrievable_by_a_descendant_term` | a descendant's term finds its branch, not the sibling |
 | 37-45 | `test_internal_node_description_defaults_to_summary` | a branch with no description gets its summary |
 
-## `tests/test_detect.py` — 421 lines
+## `tests/test_detect.py` — 473 lines
 
 Detectors (`detect.py`, and every path a kind takes: `cohere.discover`, `cohere.emit`, `rows.add_row`, `validate`, `forest.project`).
 
@@ -225,12 +226,12 @@ Detectors (`detect.py`, and every path a kind takes: `cohere.discover`, `cohere.
 | 54-66 | `plugged` | registers a detector for one test and removes it after |
 | 67-73 | `_tree` | a two-node tree |
 | 74-80 | `_recipe` | a folder holding a recipe |
-| 81-84 | `test_skilltree_ships_no_detector` | with nothing plugged in, no detector exists |
+| 81-84 | `test_skilltree_ships_only_its_own_detector` | with nothing plugged in, the one detector installed is SkillTree's own, for a Claude Code plugin (1.4.0) |
 | 85-108 | `test_a_registered_detector_finds_its_kind_and_its_rows_land_on_the_node` | `discover` finds the kind beside a bare forest and skips a folder that holds none; a tree-making `emit` stores the row relative, writes its table with its columns, passes the gate, and a re-cohere regenerates the table once |
 | 109-124 | `_plugged_package` | writes a package on disk whose metadata registers one detector under the entry-point group, as an installed package would |
-| 125-136 | `test_a_detector_installed_after_the_first_read_is_found_only_after_refresh` | the entry points are read once and held: a package registering a detector, put on the path after the first `detectors()` call, is not found until `refresh_detectors()`, and then is found with its heading (1.2.0) |
+| 125-136 | `test_a_detector_installed_after_the_first_read_is_found_only_after_refresh` | the entry points are read once and held: a package registering a detector, put on the path after the first `detectors()` call, is not found until `refresh_detectors()`, and then is found with its heading, after SkillTree's own (1.2.0; 1.4.0) |
 | 137-162 | `test_the_entry_points_are_read_once_across_many_folders_and_rows_and_again_after_refresh` | a counter on the entry-point read counts one read across a `discover` of twenty folders and a `validate` of eight rows, and a second after `refresh_detectors()` (1.2.0) |
-| 163-175 | `test_load_errors_names_the_failures_of_the_held_read` | a plug-in that fails on import is skipped and named by `load_errors()` with its reason, asking again reads nothing new, and `refresh_detectors()` drops the held failures (1.2.0) |
+| 163-175 | `test_load_errors_names_the_failures_of_the_held_read` | a plug-in that fails on import is skipped and named by `load_errors()` with its reason, SkillTree's own detector still found, asking again reads nothing new, and `refresh_detectors()` drops the held failures (1.2.0) |
 | 176-191 | `test_a_row_added_by_hand_is_checked_by_its_detector` | a row that fails its detector's check fails the gate with the finding's fix and its detector's name; fixed, it passes and a flat projection links it |
 | 192-203 | `test_two_detectors_of_one_kind_both_check_each_row` | two detectors of one kind share one table, and each one's check runs on each row |
 | 204-216 | `test_two_kinds_on_one_tree_each_see_only_their_own` | two kinds on one folder each get only their own rows |
@@ -245,8 +246,11 @@ Detectors (`detect.py`, and every path a kind takes: `cohere.discover`, `cohere.
 | 355-373 | `RelativePathCheckingDetector` | a test detector whose `check` resolves relative `skill_path` directly against the directory handed to it |
 | 374-385 | `test_detector_check_receives_holder_skill_dir_for_relative_paths` | `validate` hands a detector's `check` the node's skill folder so relative row paths resolve directly |
 | 386-421 | `test_discover_asks_detectors_about_folders_carrying_dotclaude_skills` | `discover` asks detectors about empty `.claude/skills` scaffolds, standalone trees with `skilltree.json`, and uncoordinated detected folders while preserving tree children |
+| 422-432 | `test_refresh_detectors_drops_the_row_names_it_refused` | a row name refused for not being one path segment is named by `load_errors()` until `refresh_detectors()`, and not after it (1.4.0) |
+| 433-454 | `test_every_folder_is_handed_to_a_detector_absolute_so_a_row_naming_it_resolves` | a detector that hands back exactly the folder it is given, run on a tree named by a path relative to the shell's folder: `discover` gives its row that folder absolute, and the tree `emit` writes validates — `cohere._attach_rows`'s absolute folder, which closes the fault for every detector (1.4.0) |
+| 455-473 | `test_a_detectors_cell_that_is_not_text_is_written_as_text` | a detector that hands back numbers for a row's `what_for` and a column has them written in the table as text, `emit` succeeding — `model.rows_table`, which closes the fault for every detector (the second review of pull request 2986) |
 
-## `tests/test_cli.py` — 171 lines
+## `tests/test_cli.py` — 278 lines
 
 The command line (`cli.py`) and stylesheet hygiene (`site/style.css`).
 
@@ -256,12 +260,18 @@ The command line (`cli.py`) and stylesheet hygiene (`site/style.css`).
 | 11-18 | `_flat` | writes a flat skills folder |
 | 19-55 | `test_cli_first_use_lifecycle_and_relink` | `cohere`, `emit --root-forest`, `tree`, `discover`, `validate`, `search --scope`, `relink` and `unemit` through click's runner |
 | 56-67 | `test_cli_tree_shows_each_node_kind_as_the_manifest_records_it` | `tree` on the README's Python tree prints its `sc` root and `cor` branches, each node's kind as the manifest records it, while a folder with no manifest prints the kinds `discover` reads |
-| 68-99 | `test_cli_build_validate_fold_detectors_and_project` | `build`, `fold`, `detectors`, `project` (`progressive` and `flat`) and `validate` failure exit code |
+| 68-99 | `test_cli_build_validate_fold_detectors_and_project` | `build`, `fold`, `detectors` (naming SkillTree's own detector), `project` (`progressive` and `flat`) and `validate` failure exit code |
 | 100-128 | `test_cli_notify_watch_remedy_and_map_refusal` | `notify --remedy`, `watch --once --remedy`, `map` stdout, `map --write` refusal on `.claude/skills` and success on plain folders |
 | 129-135 | `test_cli_demo_runs_and_catches_corruption` | `demo` runs end to end and catches the corrupted breadcrumb |
 | 136-147 | `test_site_stylesheet_has_no_unused_or_missing_page_classes` | `site/style.css` drops unused rules and defines `.checklist` and `.cta-band` |
 | 148-160 | `test_cli_a_manifest_with_no_skilltree_key_is_refused_in_a_line_by_tree_cohere_and_validate` | a `skilltree.json` that is JSON but holds no `skilltree` key is refused by `tree`, `cohere` and `validate`, each exiting 1 with a line naming the file and no traceback (1.2.0) |
 | 161-171 | `test_cli_emit_root_forest_on_one_skill_names_no_synthesized_root` | `emit --root-forest` on a folder of one skill roots it at that skill and names no synthesized root, while a folder of two says it made one (1.2.0) |
+| 172-186 | `test_cli_a_manifest_not_json_or_not_a_tree_is_refused_in_a_line_by_tree_cohere_and_validate` | a `skilltree.json` that is not JSON, one whose `skilltree` value is not a mapping, and one with a node that is not a mapping, each refused by `tree`, `cohere` and `validate` in a line naming the file, exit 1, no traceback (1.4.0) |
+| 187-201 | `test_cli_emit_refuses_a_row_with_no_skill_path_naming_it_and_its_node` | a manifest row of an older shape, with no `skill_path`, makes `emit` exit 1 naming the row and its node, no traceback, the manifest byte for byte as it was (1.4.0) |
+| 202-226 | `test_cli_build_and_export_refuse_a_row_with_no_skill_path_in_a_line_removing_nothing` | `build` of a manifest holding such a row over a tree already built exits 1 in one line naming the manifest and the row, no traceback, the tree there left whole; `export` of a mask holding one exits 1 naming it (1.4.0) |
+| 227-233 | `test_cli_detectors_says_when_none_is_installed` | with no detector registered — a source checkout not installed — `skilltree detectors` says so and how to install it, exit 0 (the second review of pull request 2986) |
+| 234-255 | `test_cli_a_path_that_is_not_text_is_refused_in_a_line_by_load_and_validate` | a manifest whose node's `skill_src` is a number is refused by `tree` in a line naming the file; a row whose `skill_path` is nulled after its table is written makes `validate` exit 1 naming the row, no traceback (the second review of pull request 2986) |
+| 256-278 | `test_cli_a_row_name_that_is_not_text_is_written_as_text_and_refused_by_validate` | a folded row whose name is then a number, and then absent: `emit` writes the table and `build` exits 1, neither with a traceback, and `validate` refuses the row in a line, a row's name being one path segment (the fifth review of pull request 2986) |
 
 ## `tests/test_versions.py` — 204 lines
 
@@ -313,7 +323,7 @@ starts in, Gemini every `SKILL.md` under `.agents/skills` at any depth. Every te
 | 122-134 | `test_the_command_line_adapts_and_descends` | `adapt codex` and `adapt gemini --node` through click's runner write the layers the readers then load, and `adapt gemini` with no target exits 1 |
 
 
-## `tests/test_position.py` — 311 lines
+## `tests/test_position.py` — 326 lines
 
 The positional map and the ledger of placements (1.0.0): `position.py`, the maps in `cohere.emit`, `cohere.place` and
 `cohere.relink`, the marker in `discover` and `search`, `forest.py`'s ledger with `cohere`'s placement findings and
@@ -344,6 +354,7 @@ build of 1.0.0 as well, each on the defect its name states.
 | 271-280 | `test_a_map_name_never_passes_the_platform_limit` | a node whose map identity would pass 64 characters gets `<coord>-where-you-are`, and the tree stays coherent |
 | 281-302 | `test_no_reader_takes_a_map_and_a_map_left_in_a_flat_folder_goes` | folder search answers no map; a map left in a flat folder is `stale_map`, `emit --root-forest` removes it, and `unemit` returns the folder byte for byte |
 | 303-311 | `test_a_wide_tree_names_its_far_branches_briefly` | past thirty top-level branches, a map keeps its own branch's description and names the others briefly |
+| 312-326 | `test_the_map_sections_are_read_once_across_every_map_and_again_after_refresh` | a counter on the entry-point read counts one read across `write_maps` of a seven-node tree and a second after `refresh_sections()` (1.4.0) |
 
 ## `tests/test_skill.py` — 217 lines
 
@@ -404,7 +415,7 @@ body kept, an emitted tree left byte for byte, the names and descriptions read b
 | 134-144 | `test_an_adapter_layer_carries_the_leaf_as_written` | a layer's leaf is the leaf's `SKILL.md` as written, and the root's frontmatter and descend lines are the adapter's (`adapters.layer`) |
 | 145-160 | `test_a_map_and_a_forest_root_are_written_with_their_frontmatter` | a positional map's frontmatter, the `position` command printing its body, and a forest root's frontmatter and breadcrumbs (`position.map_text`, `cli position_cmd`, `forest.build_forest`) |
 
-## `tests/test_mask.py` — 584 lines
+## `tests/test_mask.py` — 655 lines
 
 The mask (`mask.py`, and every module that reads one: `cohere.py`, `validate.py`, `search.py`, `position.py`, `rows.py`,
 the adapters and the command line), each test on a real folder whose snapshot of every file and link, taken before and
@@ -449,6 +460,41 @@ mask writes a `skilltree.json`. The user's own folder is pointed into the test's
 | 533-548 | `test_export_writes_the_folder_form_and_it_passes_validate` | the export holds a `skilltree.json` and no mask, is valid and coherent, leaves the mask untouched, refuses a target that holds anything |
 | 549-571 | `test_a_rows_target_travels_with_the_export_and_the_tree_works_moved_away` | a row's target is copied where its node stood, beside the node's `.claude`, and the row points at the copy by a relative path; the export moved away and the masked folder removed, it is still valid and coherent and every row's file is found |
 | 572-584 | `test_a_tree_of_1_2_0_is_read_emitted_and_unchanged` | a tree in folders is read with no form, emitted byte for byte unchanged, gains no mask and no `form`, and is no mask to `view` or `enter` |
+| 585-600 | `test_enter_on_a_version_names_that_version_as_where_you_are` | `enter` on `0.1.1-deploy-v1` maps the agent as at version 1 — the header, the line marked where it is (its identity, version 1's own description, its Skill call and the Read of version 1's own skill) and its level's line — and on `-v2` at version 2, neither map naming the other version (1.4.0) |
+| 601-612 | `test_fold_on_a_mask_selects_its_node_by_identity_as_place_does` | `fold` into `0.1-alpha`, a mask node's identity, puts the row on that node (1.4.0) |
+| 613-617 | `test_masks_own_words_say_each_skill_below_is_a_branch_of_the_root` | `mask`'s docstring says each skill of a folder below is a branch of the root, never that nesting is kept (1.4.0) |
+| 618-625 | `test_mask_under_a_tree_in_folders_names_that_tree_and_the_command_that_shows_it` | `mask` on a folder inside a tree in folders is refused naming that tree's `skilltree.json` and `skilltree tree` on its folder (1.4.0) |
+| 626-638 | `test_a_folder_whose_own_skills_are_links_is_rooted_over_all_its_skills` | a folder whose own skills are links to skills kept elsewhere, beside a folder of skills, is masked under one root named by the folder, every skill a branch (1.4.0) |
+| 639-655 | `test_a_mask_holding_a_row_path_that_is_not_text_is_written_without_a_traceback` | `place` on a mask whose row's path is a number writes the mask with no traceback, and `validate` then names the row (the third review of pull request 2986) |
+
+## `tests/test_claude_plugin.py` — 240 lines
+
+The Claude Code plugin detector SkillTree ships (`claude_plugin.py`, `cli.py`'s `plugin` and `detectors`). A stand-in
+`claude` on the PATH replays the two reports `fixtures/claude-plugin-validate/` holds, recorded from Claude Code's own
+`claude plugin validate --json` (`workspace/proofs/1.4.0/01-base-primitive/`), so the suite reads the report's real shape
+with no Claude Code installed.
+
+| lines | what it is | what it proves |
+|---|---|---|
+| 1-23 | docstring, imports and the recorded reports | — |
+| 24-33 | `_plugin` | a plugin folder: its manifest and one skill |
+| 34-52 | `claude` | the stand-in `claude`, first on the PATH: the refused report, exit 1, for a folder named `broken…` or holding `BROKEN`; else the accepted one |
+| 53-60 | `no_claude` | a PATH with no `claude` on it |
+| 61-66 | `test_skilltree_ships_one_detector_the_claude_code_plugin` | the one detector installed is `PluginDetector`, its heading and its columns `version` and `holds` |
+| 67-78 | `test_a_plugin_is_read_through_the_validator_its_name_and_version_from_its_manifest` | the row's name, version and purpose from `plugin.json`, its parts the report's `provides` whole, its `holds` line, its folder; the report's one warning a finding, the directory's findings left out |
+| 79-89 | `test_a_manifest_the_validator_refuses_gives_no_parts_and_its_errors` | a refused manifest gives a row with no `parts` or `holds`, three errors of kind `plugin-manifest` with their field, message and file, and no directory finding |
+| 90-97 | `test_with_no_claude_the_plugin_is_unread_never_a_plugin_with_no_parts` | with no `claude`, the row still holds the name and version and no parts, and one warning names Claude Code as what to install |
+| 98-103 | `test_a_folder_with_no_manifest_is_no_plugin` | a folder holding no `plugin.json` gives no row and a `not-a-plugin` error |
+| 104-125 | `test_discover_gives_each_plugin_beside_a_node_its_row_and_validate_runs_the_validators_check` | `discover` puts one row on the node for the plugin beside it, `emit` draws the `Claude Code plugins` table, `validate` passes; the validator refusing the plugin makes `validate` give its three errors, each naming the detector |
+| 126-139 | `test_the_command_line_reads_a_plugin_and_lists_the_detector` | `skilltree plugin` prints the name, version, parts and finding, exit 0; `--json` on a refused plugin, exit 1; a folder with no plugin, exit 1; `detectors` lists the kind |
+| 140-152 | `test_a_plugin_found_from_a_relative_folder_is_rowed_absolute_and_its_tree_validates` | `read_plugin` on a plugin named by a relative path gives its folder absolute, and a tree named by a relative path, a plugin beside it, `emit`s and validates — `claude_plugin.row_for`'s absolute folder |
+| 153-168 | `test_a_description_that_is_not_text_gives_no_what_for_and_no_traceback` | a `plugin.json` whose `description` is a number, a list or a mapping gives a row with no `what_for`, and the tree beside the plugin is written with its table, no `TypeError` (the second review of pull request 2986) |
+| 169-175 | `test_holds_counts_each_kind_in_its_own_plural` | `holds` writes each kind in its own plural (`2 bin entries`, `2 MCP servers`) and a kind it does not name by the report's own key (the second review of pull request 2986) |
+| 176-193 | `test_a_plugin_folder_keeping_skills_of_its_own_stays_a_branch_and_loses_none` | a plugin folder that keeps a skill of its own in `.claude/skills` is read by `read_plugin` as a plugin, but in a tree it is a branch with that skill a node, never a row that drops it: `discover`, `tree`, `emit` (two nodes), `cohere` and `validate` (the third review of pull request 2986) |
+| 194-203 | `_claude_replaying` | a stand-in `claude`, first on the PATH, that answers every call with a report the test gives |
+| 204-210 | `test_the_command_line_names_a_kind_the_validator_gives_as_a_mapping` | a kind the validator gives as a mapping is counted and listed by its keys (`mcpServers: db, web`) (the third review of pull request 2986) |
+| 211-230 | `test_a_report_holding_values_of_any_type_is_read_whole_and_never_a_traceback` | a report whose parts are a number, `null`, a list, a true or false value and mappings with and without a `name`, whose kind is no list, whose errors are no list and whose `contents` is text, a mapping, a number or a list of no mappings: the row counts the parts, the one well-shaped warning is read with every field as text, `skilltree plugin` names each part by its text or JSON and exits 0, and nothing raises (the fourth review of pull request 2986) |
+| 231-240 | `test_a_report_naming_no_parts_and_no_error_says_the_parts_were_not_read` | a report with no `provides` and no error gives a row with no parts and one `plugin-not-read` warning naming `claude update`, which `skilltree plugin` prints under `its parts unread` (the README's tenth reading) |
 
 ## `tests/mod/register.test.mjs` — 186 lines
 

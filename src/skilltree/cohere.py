@@ -30,7 +30,8 @@ from .detect import detect_found, heading_of
 from .position import MAP_MARK, installed, is_map_dir, map_identity, stale_maps, write_map
 from .model import (MASK_FILE, TREE_FILE, ManifestError, PLAIN_HEADING, PORTABLE_NOTE, SkillTree, TreeNode,
                     assign_coords, compose_summary, base_identity, crumb_path, find_node, is_row_name, kind_headings,
-                    logical_name, newest, node_skills_dir, parse_full, parse_identity, parse_version, rows_tables,
+                    logical_name, newest, node_skills_dir, parse_full, parse_identity, parse_version, pathless_rows,
+                    row_path, rows_tables,
                     set_kind_meta, skill_name, version_identity)
 
 
@@ -90,14 +91,15 @@ def _child_dirs(node_dir: Path, *, detect: bool = False) -> list[Path]:
 
 # ── discover: live filesystem → SkillTree (reality) ──────────────────────────
 def _attach_rows(node: TreeNode, node_dir: Path, *, skip_names: set[str] | frozenset[str] = frozenset()) -> None:
-    """Ask every detector about each folder beside this node's `.claude` that is not a child node of this tree,
-    and put what each returns on the node. A row's path is absolute here; a tree-making `emit` stores
-    it relative to the node's skill folder."""
+    """Ask every detector about each folder beside this node's `.claude` that is not a child node of this tree, handing
+    it the folder absolute, and put what each returns on the node. A row's path is absolute here (a relative one is read
+    from that folder); a tree-making `emit` stores it relative to the node's skill folder."""
     for sub in sorted(d for d in node_dir.iterdir()
                       if d.is_dir() and d.name not in _SKIP and not d.name.startswith(".")
                       and d.name not in skip_names):
+        sub = sub.resolve()
         for kind, (row, first) in detect_found(sub).items():
-            p = Path(row.get("skill_path") or sub)
+            p = Path(row_path(row) or sub)
             row["skill_path"] = str((p if p.is_absolute() else sub / p).resolve())
             row.setdefault("what_for", "")
             node.rows.setdefault(kind, []).append(row)
@@ -344,7 +346,7 @@ def cohere(root: str | Path) -> list[Finding]:
             row_dirs: set[Path] = set()
             for held in node.rows.values():
                 for r in held:
-                    rp = Path(r.get("skill_path", ""))
+                    rp = Path(row_path(r) or holder)
                     if not rp.is_absolute():
                         rp = holder / rp
                     target = rp.resolve()
@@ -521,6 +523,10 @@ def emit(root: str | Path, *, root_forest: bool = False,
         made_root = not tree.root.skill_src     # a folder of one skill is a tree of one, rooted at that skill
 
     assign_coords(tree.root)
+    pathless = pathless_rows(tree)
+    if pathless:                  # refused before anything is written: a row with no path cannot be drawn
+        return {"ok": False, "error": f"{manifest}: {'; '.join(pathless)} — holds no `skill_path`; give each row the "
+                                      "path it points at, or remove it from the manifest"}
     journal: list[dict] = []      # populated whenever emit moves or creates folders
     n = 0
 
@@ -531,7 +537,7 @@ def emit(root: str | Path, *, root_forest: bool = False,
         if synthesized:                     # rows a detector found: stored relative to the node's skill folder
             for held in node.rows.values():
                 for row in held:
-                    if os.path.isabs(row.get("skill_path", "")):
+                    if os.path.isabs(row_path(row) or ""):
                         row["skill_path"] = Path(os.path.relpath(os.path.realpath(row["skill_path"]),
                                                                 os.path.realpath(target_dir))).as_posix()
         if synthesized and old_src and old_src.exists() \

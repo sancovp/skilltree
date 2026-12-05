@@ -22,7 +22,7 @@ import json
 import os
 from pathlib import Path
 
-from .model import SkillTree, find_node, is_row_name, node_skills_dir, row_kinds, skill_name
+from .model import SkillTree, find_node, is_row_name, node_skills_dir, row_kinds, row_path, skill_name
 
 _CRUMB = "- {name} ({kind}): Read `{path}`"     # the Read TOOL injects the layer, not `cat`
 
@@ -71,9 +71,9 @@ def _plan(tree_dir: Path, tree: SkillTree, target: Path, *, policy: str, node: s
     holder = _skill_dir(node_dir, skill_name(vol))
     for kind in row_kinds(vol):             # every row of every kind, flat
         for row in vol.rows[kind]:
-            if not is_row_name(row.get("name")):    # never a link outside the target
+            if not is_row_name(row.get("name")) or not row_path(row):    # never a link outside the target or to nothing
                 continue
-            rp = Path(row["skill_path"])
+            rp = Path(row_path(row))
             if not rp.is_absolute():        # relative rows resolve against the holder dir
                 rp = holder / rp
             plan[row["name"]] = rp if rp.is_dir() else rp.parent

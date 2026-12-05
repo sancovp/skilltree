@@ -1,6 +1,6 @@
 """detect.py — detectors: how a package teaches SkillTree a kind of thing beyond a skill.
 
-SkillTree knows one kind of thing, a skill folder. A detector speaks for one other KIND: it says how to recognize
+A tree's nodes are skill folders. A detector speaks for one other KIND: it says how to recognize
 one in a folder (`detect`), what a row for it shows (`heading`, `columns`), and what a row must pass (`check`).
 SkillTree then treats every kind the same way: `discover` asks each detector about each folder it reads, a node
 holds the rows a detector returns, every writer of the node renders one table per kind, `validate` runs each
@@ -9,7 +9,8 @@ detector's check, and a flat projection links every row.
 A package registers a detector under the entry-point group `skilltree.detectors`; a running program adds one with
 `register`. The entry points are read once per process and held; `refresh_detectors` drops what is held, so the next
 call reads them again. Several detectors may speak for one kind: the first says what the kind is (its heading and columns, and
-which folders hold one), and every check of each runs on each row. SkillTree ships no detector.
+which folders hold one), and every check of each runs on each row. SkillTree ships one detector, for a Claude Code
+plugin (`claude_plugin.py`), registered under the same group by its own build file.
 """
 from __future__ import annotations
 
@@ -91,11 +92,12 @@ def _from_entry_points() -> list:
 
 
 def refresh_detectors() -> None:
-    """Drop the detectors held from the entry points, so the next call reads them again — after a package that
-    registers one is installed or removed while the program runs."""
+    """Drop the detectors held from the entry points, and the row names refused with them, so the next call reads
+    them again — after a package that registers one is installed or removed while the program runs."""
     global _held
     _held = None
     _load_errors.clear()
+    _refused.clear()                            # a row name refused belongs to the read it was refused in
 
 
 def detectors() -> list:

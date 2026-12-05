@@ -1,6 +1,6 @@
 ---
 name: skilltree
-description: "WHAT: lay a walkable coordinate-addressed tree over a folder of skills where they are (a mask), so the model is shown one layer at a time instead of the whole pile, and ship it as folders for agents without the plugin - the skilltree CLI (mask, unmask, view, enter, export, discover, tree, cohere, emit, unemit, place, relink, build, validate, map, search, fold, adapt, detectors, project, unproject, position, notify, watch, demo). WHEN: when the user mentions skilltree, skill tree, too many skills, skills all load at once, organize/structure my skills, progressive disclosure for skills, mask my skills, a flat skills folder to tree-ify, a SkillTree notice naming a folder no tree covers, or a skills folder has grown past the point where tool selection degrades (any of)."
+description: "WHAT: lay a walkable coordinate-addressed tree over a folder of skills where they are (a mask), so the model is shown one layer at a time instead of the whole pile, and ship it as folders for agents without the plugin - the skilltree CLI (mask, unmask, view, enter, export, discover, tree, cohere, emit, unemit, place, relink, build, validate, map, search, fold, adapt, detectors, plugin, project, unproject, position, notify, watch, demo). WHEN: when the user mentions skilltree, skill tree, too many skills, skills all load at once, organize/structure my skills, progressive disclosure for skills, mask my skills, a flat skills folder to tree-ify, a SkillTree notice naming a folder no tree covers, a skills folder has grown past the point where tool selection degrades, or what a Claude Code plugin holds must be read (any of)."
 ---
 
 # skilltree — walk the tree, never load the pile
@@ -46,8 +46,9 @@ skilltree unmask ~/my-project                   # remove the mask; the folder is
 
 `<folder>` is the folder that holds a `.claude/skills` (a project), or `~/.claude` (the user's own skills). `mask`
 makes one root over all its skills, a skill chain named by the folder or `--name`, every branch numbered in name
-order: the skills of folders below it are branches too, and a skill whose folder holds folders of skills of its own
-keeps them beneath it. A folder of one skill is a mask of one node. A folder already masked, or one a tree in folders
+order: the skills of folders below it are branches too, and a skill in a folder below keeps beneath it the skills of
+the folders inside that folder. Where the skills already make one tree — a folder of one skill, or one folder below
+whose skill heads the rest — no root is made: the mask is rooted at that skill, and `--name` names nothing. A folder already masked, or one a tree in folders
 covers (a `skilltree.json` in it or above it), is refused. The plugin finds a mask beside a folder's `.claude` or
 inside it.
 
@@ -99,7 +100,7 @@ skills in the list. The remedy the line gives is `skilltree mask <folder>`, or t
 | `skilltree cohere <root>` | report drift; exits 1 on any. On a mask: `missing_node`, `unmasked_skill`, `not_a_mask`. On a tree in folders: a bare forest, stale breadcrumbs, a stray skill, a stale map or placement |
 | `skilltree emit <root> [--root-forest] [--name N] [--localize]` | a tree in folders only: re-cohere in place; `--root-forest` moves a flat folder's skills into a tree of folders, every move journaled |
 | `skilltree unemit <root>` | a tree in folders only: undo the last journaled step (an emit or a place), byte for byte |
-| `skilltree place <skill> --into <node> --tree <root> [--name N] [--kind K] [--description D]` | put a skill under a node: a new name a new child, a name the node has its next version; in a mask a pointer, in folders a copy |
+| `skilltree place <skill> --into <node> --tree <root> [--name N] [--kind K] [--description D] [--localize]` | put a skill under a node: a new name a new child, a name the node has its next version; in a mask a pointer, in folders a copy |
 | `skilltree relink <root> [--localize]` | a tree in folders only: rewrite the breadcrumb paths, portable or absolute for this machine |
 | `skilltree build <manifest> <root> [--localize]` | write a tree in folders from its `skilltree.json`, then check it |
 | `skilltree validate <root>` | the gate: every node loads, every breadcrumb or pointer leads somewhere, every row passes its detectors |
@@ -107,7 +108,8 @@ skills in the list. The remedy the line gives is `skilltree mask <folder>`, or t
 | `skilltree search <folder> <query> [--scope C] [--ext E] [--limit N] [--all-versions]` | ranked search; on a mask or a tree, over its skills, each hit by its coordinate; `--scope` keeps one branch |
 | `skilltree fold <target> --into <node> --tree <root> [--kind K] [--what-for T] [--name N] [--absolute]` | add a pointer row to a node's table; in a mask the row is kept in the mask and shown when the node is entered |
 | `skilltree adapt codex\|gemini <root> [<target>] [--node N]` | write a node's layer into the `.agents/skills/` folder Codex or Gemini reads, each skill saying how to descend under that agent; Gemini needs `<target>`, the folder it reads its skills from, and Codex's defaults to the node's own folder |
-| `skilltree detectors` | list the detectors installed: each kind SkillTree has been taught beyond a skill |
+| `skilltree detectors` | list the detectors installed: each kind SkillTree knows beyond a skill — `claude-code-plugin`, the detector SkillTree ships, once its package is installed, then any a package has added; with none registered it says so and how to install the package; exits 1 when one fails to load |
+| `skilltree plugin <folder> [--json]` | read the Claude Code plugin in a folder through Claude Code's own validator (`claude plugin validate --json`): its name and version from its `plugin.json`, its parts by kind, and every error and warning the validator gives; exits 1 on an error or when the folder holds no plugin. With no `claude` command the parts are unread, one warning says to install Claude Code. Its library form is `read_plugin(folder)`; `discover` gives a plugin beside a node its row under "Claude Code plugins", and `validate` runs the same check on it |
 | `skilltree project <root> <target> [--policy progressive\|flat] [--link absolute\|relative] [--node N]` | a tree in folders only: surface it into a skills folder as links, the place recorded |
 | `skilltree unproject <root> <target>` | retire a place a tree was projected into |
 | `skilltree position [<root>] [--node N] [--all] [--hook]` | show a node's positional map; in folders it is also written beside the node; `--hook` is the plugin's hook |

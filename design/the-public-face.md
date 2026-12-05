@@ -13,7 +13,9 @@ built from code), 1.1.2 (the plugin skill's `tree` row, each node's kind as the 
 `--name`; the plugin published with no root `CLAUDE.md`), 1.2.0 (the plugin skill's `emit` row: a folder of one skill
 rooted at that skill, with no root made), 1.3.0 (the plugin's mod `hooks/register.ts` and its settings in
 `.claude-plugin/plugin.json`; the plugin skill teaching the mask first, every command in its table and its description,
-and its setup line naming Python 3.11 and a Python that refuses a system-wide install).
+and its setup line naming Python 3.11 and a Python that refuses a system-wide install), 1.4.0 (`pyproject.toml`'s entry
+point registering the Claude Code plugin detector; the plugin skill's `plugin` row, its `detectors` row naming the
+detector SkillTree ships, and its description naming `plugin` and when a plugin must be read).
 
 ## The design of this group
 
@@ -24,7 +26,7 @@ PyPI; nothing in the published repository or on PyPI is edited by hand.
 
 **The plugin.** `.claude-plugin/plugin.json` names the plugin `skilltree`, its version (always the package's), its
 description, its author, and its settings (`userConfig`): `masks`, the masks the mod shows beyond those it finds by
-walking up from the session, and `remedy`, the line it puts under a folder's skills no tree covers. Its one skill,
+walking up from the session, and `remedy`, the line it puts under a folder's skills no tree covers, `{folder}` in it standing for that folder. Its one skill,
 `skills/skilltree/SKILL.md`, is program text: its frontmatter says what it is, every command, and when it fires; its
 body says what SkillTree solves and its two forms, the mask first; how to install the package with no step for the
 person (`skilltree --version`, else `pip install agent-skilltree`, and `pipx` or a virtual environment where a Python
@@ -62,11 +64,15 @@ show one roadmap.
 **The header image**, `assets/header.svg`, is the home page's first picture — the flat pile, every box lit at once,
 beside the tree whose one lit layer moves down as it is Read — and heads the README.
 
-**The build files.** `pyproject.toml`: the distribution `agent-skilltree`, its version, its description, its readme,
-its MIT licence, Python 3.11 or later, its author, its keywords, its one dependency `click`, its homepage, the
-`skilltree` console script (`skilltree.cli:main`), and the package found under `src/`. `MANIFEST.in`: the two files the
-README links to that the source distribution would otherwise leave out, `CHANGELOG.md` and `assets/header.svg`, so
-every relative link of the package's long description resolves inside it (the licence goes in by itself). The folder carries no GitHub
+**The build files.** `pyproject.toml`: built by setuptools 77 or later, the first to read a licence given as an SPDX
+expression; the distribution `agent-skilltree`, its version, its description, its readme, its licence as the expression
+`MIT` with its file `LICENSE` named under `license-files`, Python 3.11 or later, its author, its keywords, its one dependency `click`, its homepage, the
+`skilltree` console script (`skilltree.cli:main`), the entry point `claude-code-plugin` under `skilltree.detectors`
+(`skilltree.claude_plugin:PluginDetector`), which registers the detector SkillTree ships the way any package registers
+one, and the package found under `src/`. `MANIFEST.in`: what the source distribution would otherwise leave out — the
+two files the README links to, `CHANGELOG.md` and `assets/header.svg`, so every relative link of the package's long
+description resolves inside it, and the recorded reports under `tests/fixtures/`, which `tests/test_claude_plugin.py`
+reads, so that test runs from the source distribution (the licence goes in by itself). The folder carries no GitHub
 workflow: the suite runs in the release flow on our own machine. `.gitignore`: Python's build and cache output, virtual environments, a tree's runtime files (the search index, the emit
 journal, a manifest), a local preview configuration, and the operating system's folder files. `LICENSE`: MIT.
 

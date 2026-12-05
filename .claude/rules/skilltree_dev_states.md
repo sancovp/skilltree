@@ -27,6 +27,7 @@ Phases: DESIGNED · BUILT · SEEN WORKING · RELEASED (`22-seq-release-skilltree
 | 1.1.2 | what a re-read of 1.1.1 found — 1.1.2 | ● | ● | ● | ● |
 | 1.2.0 | detectors read once — 1.2.0 | ● | ● | ● | ● |
 | 1.3.0 | the tree in place: the mask, shown by the plugin's mod — 1.3.0 · `design/the-mask.md` | ● | ● | ● | ● |
+| 1.4.0 | the Claude Code plugin detector, and every gap the reviews of 1.3.0 found — 1.4.0 · `design/surfacing-and-rows.md` | ● | ● | ● | |
 
 ## THE GAPS
 
@@ -75,12 +76,12 @@ that closes it.
 | the plugin skill's description lists `discover`, which its command table has no row for, and leaves out `tree`, `relink` and `notify`, which have rows (the 1.2.0 pages reader) — §9 · 1.3.0 | ● | ● | ● |
 | the plugin skill's setup line, `skilltree --help … || pip install agent-skilltree`, says nothing of Python 3.11 or of a Python that refuses a system-wide install, which FIRST USE says (the 1.2.0 pages reader) — §9 · 1.3.0 | ● | ● | ● |
 | the plugin skill's command table has no row for `discover`, `build` or `demo`, while §9 says its body names every command (the 1.2.0 pages reader) — §9 · 1.3.0 | ● | ● | ● |
-| a `skilltree.json` that is not JSON makes `tree`, `cohere` and `validate` print a `json.JSONDecodeError` traceback, where a refusal naming the file belongs (the review of pull request 2951) — §3 · a version after 1.3.0 | ● | | |
-| a manifest whose `skilltree` value is not a mapping (`{"skilltree": 5}`) raises an `AttributeError` traceback from `from_manifest`, past the keyless guard's own boundary (the review of pull request 2951) — §3 · a version after 1.3.0 | ● | | |
-| `refresh_detectors()` drops the held read's load failures but not a row refused for its name, so `load_errors()` still names it and `skilltree detectors` keeps exiting 1 (the review of pull request 2951) — §4 · a version after 1.3.0 | ● | | |
-| a manifest row with no `skill_path` (a row of an older shape: `chapter_path`, `skills`) makes `emit` raise `KeyError: 'skill_path'` from `rows_table`, where a refusal naming the row and its node belongs (the CI's tome gate on pull request 2954) — §3 · §4 · a version after 1.3.0 | ● | | |
-| `fold` writes the manifest before it regenerates the node's page, so a page that fails (the row above) leaves a row the page lacks and `validate` refusing the tree; the manifest is to be written only once the page is — §4 · a version after 1.3.0 | ● | | |
-| `position.py`'s `sections()` reads the entry points on every call (every map written), the cost class 1.2.0 closed for `detectors()` (the sprint review's second C6 reader) — §4 · a version after 1.3.0 | ● | | |
+| a `skilltree.json` that is not JSON makes `tree`, `cohere` and `validate` print a `json.JSONDecodeError` traceback, where a refusal naming the file belongs (the review of pull request 2951) — §3 · 1.4.0 | ● | ● | ● |
+| a manifest whose `skilltree` value is not a mapping (`{"skilltree": 5}`) raises an `AttributeError` traceback from `from_manifest`, past the keyless guard's own boundary (the review of pull request 2951) — §3 · 1.4.0 | ● | ● | ● |
+| `refresh_detectors()` drops the held read's load failures but not a row refused for its name, so `load_errors()` still names it and `skilltree detectors` keeps exiting 1 (the review of pull request 2951) — §4 · 1.4.0 | ● | ● | ● |
+| a manifest row with no `skill_path` (a row of an older shape: `chapter_path`, `skills`) makes `emit` raise `KeyError: 'skill_path'` from `rows_table`, where a refusal naming the row and its node belongs (the CI's tome gate on pull request 2954) — §3 · §4 · 1.4.0 | ● | ● | ● |
+| `fold` writes the manifest before it regenerates the node's page, so a page that fails (the row above) leaves a row the page lacks and `validate` refusing the tree; the manifest is to be written only once the page is — §4 · 1.4.0 | ● | ● | ● |
+| `position.py`'s `sections()` reads the entry points on every call (every map written), the cost class 1.2.0 closed for `detectors()` (the sprint review's second C6 reader) — §4 · 1.4.0 | ● | ● | ● |
 | the term registry `design/terms.md` holds only the mask; the terms SkillTree owns from before — coordinate, breadcrumb, node, kind, bare forest, the notice, the positional map — are defined across its pages, not once there — §2 · §3 · 1.3.0 | ● | ● | ● |
 | 1.3.0's stage does not say which folder a detector's check is handed for a mask's node (the folder form hands the node's folder, which a row's path resolves from) nor a map section's tree root in a mask — §4 · §13 · §14 · 1.3.0 | ● | ● | ● |
 | the mask's page said Claude Code lists a nested folder's skill as `<folder>:<name>`, where it lists it by its plain name (`workspace/proofs/1.3.0/05-nested-names`), and the mod read no prefixed name whole — §14 · 1.3.0 | ● | ● | ● |
@@ -90,11 +91,21 @@ that closes it.
 | the plugin found no mask inside a project's `.claude` unless its settings named it, where the owner ruled it looks inside each folder's `.claude` (`workspace/proofs/1.3.0/08-the-rulings`) — §14 · 1.3.0 | ● | ● | ● |
 | `mask` wrote a mask beside a `skilltree.json`, the folder then two shapes of one set of skills (the review of pull request 2961, `workspace/proofs/1.3.0/09-the-review`) — §14 · 1.3.0 | ● | ● | ● |
 | the design, FIRST USE and the plugin skill said a folder below a masked one becomes one branch, nesting kept, where its skills are branches of the root (the review of pull request 2961, `09-the-review`) — §14 · 1.3.0 | ● | ● | ● |
-| `enter` on a version identity renders a map naming the newest version as where the agent is (the review of pull request 2961) — §13 · §14 · a version after 1.3.0 | ● | | |
-| `fold` on a mask selects its node by name or address, not by identity as `place` does (the review of pull request 2961) — §4 · §14 · a version after 1.3.0 | ● | | |
-| `mask()`'s docstring still says the folders below keep their nesting, where a folder of several skills adds each as a branch of the root (the review of pull request 2961's merged tip) — §14 · a version after 1.3.0 | ● | | |
-| `mask` refusing a folder below a tree in folders names `skilltree tree <folder>`, which shows that folder's subtree, not the tree that covers it (the review of pull request 2961's merged tip) — §14 · a version after 1.3.0 | ● | | |
-| `mask` roots a folder whose skills are links (an AIOS kept as releases) at its first own skill, `--name` naming nothing: it compares that skill's folder and the skills folder each resolved through its links (`workspace/prototypes/setup-dashboard/`) — §14 · a version after 1.3.0 | ● | | |
+| `enter` on a version identity renders a map naming the newest version as where the agent is (the review of pull request 2961) — §13 · §14 · 1.4.0 | ● | ● | ● |
+| `fold` on a mask selects its node by name or address, not by identity as `place` does (the review of pull request 2961) — §4 · §14 · 1.4.0 | ● | ● | ● |
+| `mask()`'s docstring still says the folders below keep their nesting, where a folder of several skills adds each as a branch of the root (the review of pull request 2961's merged tip) — §14 · 1.4.0 | ● | ● | ● |
+| `mask` refusing a folder below a tree in folders names `skilltree tree <folder>`, which shows that folder's subtree, not the tree that covers it (the review of pull request 2961's merged tip) — §14 · 1.4.0 | ● | ● | ● |
+| `discover` on a tree named by a relative path hands a detector that folder relative and reads a relative row path from it, so a row naming the folder it was given points at `<folder>/<folder>` and `validate` refuses the tree (`workspace/proofs/1.4.0/03-the-release-checks`) — §4 · 1.4.0 | ● | ● | ● |
+| `build` and `export` on a row with no `skill_path` print a traceback, `build` after removing its target; `enter` on a version names it, with its description, only in the map's header (`workspace/proofs/1.4.0/06-the-review`) — §4 · §13 · 1.4.0 | ● | ● | ● |
+| a plugin's `description` that is not text, a node's path or a row's `skill_path` that is not text, each a traceback; `2 bin entrys`; `skilltree detectors` silent with none registered (`workspace/proofs/1.4.0/07-the-second-review`) — §4 · §2 · 1.4.0 | ● | ● | ● |
+| the plugin detector claimed a plugin folder keeping skills of its own, and its skills left the tree unseen; `plugin` skipped a kind given as a mapping; `save` raised on a row's path that is not text (`workspace/proofs/1.4.0/08-the-third-review`) — §4 · §2 · 1.4.0 | ● | ● | ● |
+| `skilltree plugin` named a part by `.get` on whatever was not text, `findings` read the report's lists as given, and a report naming no parts and no error gave no warning (`workspace/proofs/1.4.0/09-the-fourth-review`) — §4 · 1.4.0 | ● | ● | ● |
+| `rows_table` wrote a row's name raw, so a name that is not text or no name ended `emit` and `build` in a traceback, where `validate` refused it in a line (`workspace/proofs/1.4.0/10-the-fifth-review`) — §2 · §4 · 1.4.0 | ● | ● | ● |
+| `emit --root-forest` on a folder holding skill folders directly says it emitted a tree and moves nothing (`cohere` then coherent), and on a `.claude/skills` folder nests a root inside it (1.4.0's twelfth README reading) — §3 · the next version | ● | | |
+| `cohere` on a skills folder names `skilltree mask <that folder>` as its remedy, which refuses it: "holds no skill to mask" (1.4.0's twelfth README reading) — §3 · §14 · the next version | ● | | |
+| FIRST USE never says a skills folder is no argument to `mask`, `cohere` or `emit`, and the library list, read as complete, names 49 of `skilltree.__all__`'s 69 names (1.4.0's twelfth README reading) — FIRST USE · ITS INTERFACE · the next version | ● | | |
+| `validate` reports a row whose name is not one path segment twice: the error, and a warning that its table row is undeclared, the raw name compared with the table's text (the final review of pull request 2986) — §2 · the next version | ● | | |
+| `mask` roots a folder whose skills are links (an AIOS kept as releases) at its first own skill, `--name` naming nothing: it compares that skill's folder and the skills folder each resolved through its links (`workspace/prototypes/setup-dashboard/`) — §14 · 1.4.0 | ● | ● | ● |
 
 ## OPEN
 

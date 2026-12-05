@@ -1,6 +1,6 @@
 {
   "name": "skilltree",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "skilltree — coordinate-addressed progressive disclosure for agent skills: lay a tree over a folder's skills where they are (a mask) and Claude Code is shown its top layer and walks it node by node, nothing moved; or ship the tree as folders. Ships the skilltree skill, the position hook and the mod that shows a mask; Claude pip-installs the CLI (agent-skilltree) itself on first use.",
   "author": {
     "name": "Isaac Wostrel-Rubin"

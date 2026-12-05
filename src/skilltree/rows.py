@@ -28,7 +28,8 @@ def add_row(target: str | Path, *, into: str, tree_root: str | Path, kind: str =
 
     target     what the row points at: a folder (its SKILL.md when it has one) or a file. A row of
                the plain kind points at a skill folder, so its target must hold a SKILL.md
-    into       the node that holds the row, by name or coordinate
+    into       the node that holds the row, by name or coordinate — in a mask, by its identity too, as `place`
+               selects one
     tree_root  the materialized tree root (holds skilltree.json)
     kind       the row's kind: the plain kind, or the kind a detector speaks for
     what_for   the row's purpose text (default: the target skill's description)
@@ -56,11 +57,13 @@ def add_row(target: str | Path, *, into: str, tree_root: str | Path, kind: str =
     points_at = smd if smd.is_file() else tdir
 
     if in_mask:                            # a mask keeps its rows itself, each path stored relative to the mask
-        from .mask import load_mask
+        from .mask import load_mask, node_path
         tree = load_mask(tree_root)
+        found = node_path(tree, into)      # a mask's node by its identity, coordinate or name, as `place` selects it
+        hit = (found[0][-1], [n.name for n in found[0]]) if found else None
     else:
         tree = SkillTree.load(manifest)
-    hit = find_node(tree.root, into)
+        hit = find_node(tree.root, into)
     if hit is None:
         return {"ok": False, "error": f"no node named/coord {into!r} in {tree_root}"}
     node, path = hit
@@ -100,11 +103,14 @@ def add_row(target: str | Path, *, into: str, tree_root: str | Path, kind: str =
         save_mask(tree, tree_root)
         return {"ok": True, "node": node.name, "coord": node.coord, "kind": kind, "row": row,
                 "updated": updated, "rows": len(held)}
+    # Surgical in-place rewrite of ONLY this node's SKILL.md (regenerates its generated tail — tables included — from
+    # the model; hand-written body preserved), and only then the manifest: a page that cannot be written leaves the
+    # manifest as it was.
+    try:
+        _rewrite_node_md(holder_dir / "SKILL.md", node, node_dir)
+    except ValueError as exc:
+        return {"ok": False, "error": f"{manifest}: {exc}"}
     tree.save(manifest)
-
-    # Surgical in-place rewrite of ONLY this node's SKILL.md (regenerates its generated
-    # tail — tables included — from the model; hand-written body preserved).
-    _rewrite_node_md(holder_dir / "SKILL.md", node, node_dir)
 
     return {"ok": True, "node": node.name, "coord": node.coord, "kind": kind, "row": row,
             "updated": updated, "rows": len(held)}

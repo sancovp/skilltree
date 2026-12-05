@@ -218,6 +218,10 @@ def rows_table(node: "TreeNode", kind: str = PLAIN) -> str:
     flat projector and every reader of such a table parse. The plain kind keeps its 0.3.0 header.
     """
     rows = node.rows.get(kind, [])
+    for r in rows:                         # a row with no path cannot be drawn: refused, naming it and its node
+        if not row_path(r):
+            raise ValueError(f"the row {r.get('name')!r} of kind {kind!r} on node {skill_name(node)!r} holds no "
+                             "`skill_path` — give it the path it points at, or remove it from the manifest")
     if kind == PLAIN:
         head, extra = ["Framework", "What it's for", "Framework skill"], []
     else:
@@ -226,14 +230,29 @@ def rows_table(node: "TreeNode", kind: str = PLAIN) -> str:
     lines = [f"## {kind_heading(node, kind)}", "",
              "| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     for r in rows:
-        cells = [r["name"], r.get("what_for", "")] + [str(r.get(c, "")) for c in extra]
-        lines.append("| " + " | ".join(cells) + f" | {r['name']} ({r['skill_path']}) |")
+        name = "" if r.get("name") is None else str(r["name"])     # a name of any type written as text; `validate`
+        cells = [name, str(r.get("what_for") or "")] + [str(r.get(c, "")) for c in extra]   # refuses one not a segment
+        lines.append("| " + " | ".join(cells) + f" | {name} ({r['skill_path']}) |")
     return "\n".join(lines)
 
 
 def rows_tables(node: "TreeNode") -> str:
     """Every table this node holds, in `row_kinds` order (empty when it holds no row)."""
     return "\n\n".join(rows_table(node, k) for k in row_kinds(node))
+
+
+def row_path(row: dict) -> str | None:
+    """A row's `skill_path` when it is text naming a path, else None: the one reading every user of a row's path
+    makes, so a path a manifest gives as null, a number or a list is a row with no path, never a traceback."""
+    p = row.get("skill_path")
+    return p if isinstance(p, str) and p else None
+
+
+def pathless_rows(tree: "SkillTree") -> list[str]:
+    """Every row of the tree that holds no `skill_path`, each named with its kind and its node: a row no table can
+    draw, which every writer of a tree refuses before it removes or writes anything."""
+    return [f"the row {r.get('name')!r} of kind {k!r} on node {skill_name(nd)!r}" for nd in tree.root.walk()
+            for k, held in nd.rows.items() for r in held if not row_path(r)]
 
 
 def find_node(root: "TreeNode", selector: str) -> tuple["TreeNode", list[str]] | None:
@@ -313,7 +332,8 @@ class SkillTree:
         mask = self.is_mask
 
         def relp(s: str) -> str:
-            return Path(os.path.relpath(os.path.abspath(s), base)).as_posix() if s and os.path.isabs(s) else s
+            return (Path(os.path.relpath(os.path.abspath(s), base)).as_posix()
+                    if isinstance(s, str) and s and os.path.isabs(s) else s)      # a path that is not text kept as given
 
         def rel(d: dict) -> None:
             if d.get("skill_src"):
@@ -333,26 +353,34 @@ class SkillTree:
     @staticmethod
     def load(path: str | Path) -> "SkillTree":
         """Read a manifest; a relative `skill_src` — and, in a mask, every version's and row's path — resolves
-        against the manifest's folder. A file that is JSON but holds no `skilltree` key is refused with a
-        `ManifestError` naming it."""
+        against the manifest's folder. A file that is not JSON, holds no `skilltree` key, or whose `skilltree` value is
+        not a tree's node, or whose node gives a path that is not text, is refused with a `ManifestError` naming it."""
         p = Path(path)
-        data = json.loads(p.read_text(encoding="utf-8"))
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+        except ValueError as exc:
+            raise ManifestError(p, f"not a SkillTree manifest: it is not JSON ({exc})") from None
         if not isinstance(data, dict) or "skilltree" not in data:
             raise ManifestError(p, "not a SkillTree manifest: it holds no `skilltree` key")
-        tree = SkillTree.from_manifest(data)
+        if not isinstance(data["skilltree"], dict):
+            raise ManifestError(p, "not a SkillTree manifest: its `skilltree` value is not a mapping")
         base = os.path.abspath(p.parent)
 
         def absp(s: str) -> str:
             return os.path.normpath(os.path.join(base, s)) if s and not os.path.isabs(s) else s
-        for n in tree.root.walk():
-            if n.skill_src:
-                n.skill_src = absp(n.skill_src)
-            if tree.is_mask:
-                n.version_srcs = {v: absp(s) for v, s in n.version_srcs.items()}
-                for held in n.rows.values():
-                    for r in held:
-                        if r.get("skill_path"):
-                            r["skill_path"] = absp(r["skill_path"])
+        try:                                   # a node not in a tree's shape, or a path of it that is not text
+            tree = SkillTree.from_manifest(data)
+            for n in tree.root.walk():
+                if n.skill_src:
+                    n.skill_src = absp(n.skill_src)
+                if tree.is_mask:
+                    n.version_srcs = {v: absp(s) for v, s in n.version_srcs.items()}
+                    for held in n.rows.values():
+                        for r in held:
+                            if row_path(r):
+                                r["skill_path"] = absp(r["skill_path"])
+        except (KeyError, TypeError, AttributeError, ValueError) as exc:
+            raise ManifestError(p, f"not a SkillTree manifest: a node is not in a tree's shape ({exc!r})") from None
         return tree
 
     def nodes(self) -> list[TreeNode]:

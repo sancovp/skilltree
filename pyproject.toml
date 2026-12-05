@@ -1,13 +1,14 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-skilltree"
-version = "1.3.0"
+version = "1.4.0"
 description = "A coordinate-addressed tree of agent skill dirs wired by Read-tool breadcrumbs, with programmatic validation."
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 authors = [{ name = "Isaac Wostrel-Rubin" }]
 keywords = ["skills", "agents", "skill-tree", "claude", "progressive-disclosure", "coordinate-addressing"]
@@ -21,3 +22,6 @@ skilltree = "skilltree.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[project.entry-points."skilltree.detectors"]
+claude-code-plugin = "skilltree.claude_plugin:PluginDetector"
