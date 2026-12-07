@@ -27,7 +27,7 @@ Phases: DESIGNED · BUILT · SEEN WORKING · RELEASED (`22-seq-release-skilltree
 | 1.1.2 | what a re-read of 1.1.1 found — 1.1.2 | ● | ● | ● | ● |
 | 1.2.0 | detectors read once — 1.2.0 | ● | ● | ● | ● |
 | 1.3.0 | the tree in place: the mask, shown by the plugin's mod — 1.3.0 · `design/the-mask.md` | ● | ● | ● | ● |
-| 1.4.0 | the Claude Code plugin detector, and every gap the reviews of 1.3.0 found — 1.4.0 · `design/surfacing-and-rows.md` | ● | ● | ● | |
+| 1.4.0 | the Claude Code plugin detector, and every gap the reviews of 1.3.0 found — 1.4.0 · `design/surfacing-and-rows.md` | ● | ● | ● | ● |
 
 ## THE GAPS
 
