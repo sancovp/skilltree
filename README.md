@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/header.svg" alt="SkillTree" width="100%"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/sancovp/skilltree/HEAD/assets/header.svg" alt="SkillTree" width="100%"></p>
 
 # SkillTree
 
@@ -365,8 +365,8 @@ which load skills from an `.agents/skills/` folder instead, walk the same tree t
 
 ## Changelog
 
-Every publish is recorded in [CHANGELOG.md](./CHANGELOG.md).
+Every publish is recorded in [CHANGELOG.md](https://github.com/sancovp/skilltree/blob/HEAD/CHANGELOG.md).
 
 ## Licence
 
-MIT License — see [LICENSE](./LICENSE).
+MIT License — see [LICENSE](https://github.com/sancovp/skilltree/blob/HEAD/LICENSE).
