@@ -145,7 +145,7 @@ Surfacing (`forest.link_tree`, `build_forest`, `list_links`, `unlink`).
 | 38-49 | `test_build_forest_makes_one_top_entry_over_many_trees` | one forest root breadcrumbs, by Read, into each tree |
 | 50-59 | `test_list_and_unlink` | links listed as resolving, then removed |
 
-## `tests/test_mapper.py` — 60 lines
+## `tests/test_mapper.py` — 113 lines
 
 The map (`mapper.py`).
 
@@ -157,6 +157,9 @@ The map (`mapper.py`).
 | 31-43 | `test_build_tree_uses_skilltree_coordinate_code` | the map's coordinates come from the model |
 | 44-51 | `test_write_map_creates_one_claude_md` | one `CLAUDE.md` written |
 | 52-60 | `test_write_map_refuses_loaded_dotclaude_skills_folder` | `write_map` refuses a loaded `.claude/skills` folder |
+| 61-86 | `test_write_map_refuses_a_claude_md_it_did_not_write_and_rewrites_its_own` | `write_map` and `map --write` refuse a hand-written, an empty and an unreadable `CLAUDE.md`, one that quotes the map's line and marks, one with a mark missing, doubled or out of order, and a map of an earlier version, each left byte for byte, and bring a map of their own up to date (1.4.1) |
+| 87-106 | `test_write_map_keeps_what_a_person_wrote_around_its_map` | what stands above and below the marks comes back byte for byte when the map is written again, text that is not UTF-8 and lines that end in CRLF among it; the two marks put into a person's own file take the map (1.4.1) |
+| 107-113 | `test_the_map_says_what_a_readme_says_not_its_title` | a folder's `README.md` gives the map its first line of text, and its title only when it holds nothing else (1.4.1) |
 
 ## `tests/test_search.py` — 81 lines
 
@@ -186,7 +189,7 @@ Search over any folder (`search.py`).
 | 37-54 | `test_cli_searches_a_tree_and_a_folder_under_a_hidden_ancestor` | the command line finds a tree's skills inside one branch, and a folder's files though the folder sits inside a hidden one |
 | 55-62 | `test_one_engine_same_search_function` | one index and one search for both modes |
 
-## `tests/test_facet_search.py` — 58 lines
+## `tests/test_facet_search.py` — 83 lines
 
 A facet on search (`search.py`), with a tagger written in the test.
 
@@ -199,7 +202,10 @@ A facet on search (`search.py`), with a tagger written in the test.
 | 30-37 | `test_a_facet_keeps_only_the_files_with_its_tag` | a facet keeps only the files with its tag, through the tagger or given as the tag itself |
 | 38-43 | `test_a_facet_with_no_word_or_with_search_syntax_finds_nothing_and_raises_nothing` | a facet that holds no word, or holds the search engine's own syntax, returns no hit and raises nothing |
 | 44-50 | `test_an_unfaceted_search_is_unaffected_and_returns_the_field` | a search with no facet returns everything and each hit's value of the field |
-| 51-58 | `test_with_no_tagger_no_field_is_read` | with no tagger no field is read and no facet matches |
+| 51-63 | `test_with_no_tagger_no_field_is_read` | with no tagger no field is read and no facet matches |
+| 64-71 | `test_pieces_of_text_in_no_folder_are_searched_and_given_back` | `index_texts`: pieces of text searched, each hit given its text when asked and none otherwise |
+| 72-77 | `test_a_facet_alone_finds_everything_that_carries_it_in_the_order_indexed` | no query and a facet gives what carries it, in order, with no score; no query alone gives nothing |
+| 78-83 | `test_a_skill_whose_authors_name_ends_like_a_version_is_found_beside_its_namesake` | `ship` and `ship-v2`, two skills, both found |
 
 ## `tests/test_summaries.py` — 45 lines
 
@@ -213,7 +219,7 @@ Branch summaries (`model.compose_summary`, `materialize`, `search`).
 | 26-36 | `test_branch_is_retrievable_by_a_descendant_term` | a descendant's term finds its branch, not the sibling |
 | 37-45 | `test_internal_node_description_defaults_to_summary` | a branch with no description gets its summary |
 
-## `tests/test_detect.py` — 473 lines
+## `tests/test_detect.py` — 510 lines
 
 Detectors (`detect.py`, and every path a kind takes: `cohere.discover`, `cohere.emit`, `rows.add_row`, `validate`, `forest.project`).
 
@@ -249,6 +255,8 @@ Detectors (`detect.py`, and every path a kind takes: `cohere.discover`, `cohere.
 | 422-432 | `test_refresh_detectors_drops_the_row_names_it_refused` | a row name refused for not being one path segment is named by `load_errors()` until `refresh_detectors()`, and not after it (1.4.0) |
 | 433-454 | `test_every_folder_is_handed_to_a_detector_absolute_so_a_row_naming_it_resolves` | a detector that hands back exactly the folder it is given, run on a tree named by a path relative to the shell's folder: `discover` gives its row that folder absolute, and the tree `emit` writes validates — `cohere._attach_rows`'s absolute folder, which closes the fault for every detector (1.4.0) |
 | 455-473 | `test_a_detectors_cell_that_is_not_text_is_written_as_text` | a detector that hands back numbers for a row's `what_for` and a column has them written in the table as text, `emit` succeeding — `model.rows_table`, which closes the fault for every detector (the second review of pull request 2986) |
+| 474-496 | `test_a_row_refused_for_its_name_is_one_finding_not_two` | a row named by a path, by dots, by nothing or by no text, its table drawn, gives one error from `validate` and no warning (1.4.1) |
+| 497-510 | `test_the_tree_command_takes_what_the_manifest_names_for_a_node_whatever_a_detector_says` | a tree with no addresses, a branch of which a detector claims: `skilltree tree` shows it with its kind and what is beneath it, and a claimed folder the manifest does not name stays out |
 
 ## `tests/test_cli.py` — 278 lines
 
@@ -356,7 +364,7 @@ build of 1.0.0 as well, each on the defect its name states.
 | 303-311 | `test_a_wide_tree_names_its_far_branches_briefly` | past thirty top-level branches, a map keeps its own branch's description and names the others briefly |
 | 312-326 | `test_the_map_sections_are_read_once_across_every_map_and_again_after_refresh` | a counter on the entry-point read counts one read across `write_maps` of a seven-node tree and a second after `refresh_sections()` (1.4.0) |
 
-## `tests/test_skill.py` — 217 lines
+## `tests/test_skill.py` — 240 lines
 
 The skill as a type (1.1.0): `skill.py`, its export from `__init__.py`, and the writers and the gate that moved onto
 it. Every test here fails on 1.0.0, which has no `skilltree.skill` to import; with the type alone added to 1.0.0, the
@@ -364,29 +372,31 @@ three on the writers and the gate still fail, each on what its name states.
 
 | lines | what it is | what it proves |
 |---|---|---|
-| 1-7 | docstring and imports | — |
-| 8-29 | `AUTHORED` | the fixture: an authored skill with a block-scalar description, a field SkillTree does not interpret, a nested mapping with a list, a comment, a boolean field and a body with trailing spaces |
-| 30-34 | `test_exported_by_the_library` | `skilltree.Skill` is the type and `Skill` is in `__all__` |
-| 35-45 | `test_read_then_written_is_byte_for_byte` | the fixture read from a folder and written to another is byte for byte what it was |
-| 46-50 | `test_crlf_and_no_trailing_newline_are_kept` | Windows line endings and a missing final newline survive a parse and a write |
-| 51-59 | `test_every_field_kept_in_order` | every key in its order; a field's value read, a mapping carried and not read, its lines kept |
-| 60-67 | `test_block_and_folded_scalars_read_as_yaml_reads_them` | `|` keeps its lines, `>-` folds them with a blank line a break, a plain scalar over two lines folds with a space |
-| 68-76 | `test_quoted_scalars_read_back_as_their_text` | a double-quoted, a single-quoted with a doubled quote, and a path whose escape only YAML reads each come back as their text |
-| 77-82 | `test_a_double_quoted_scalar_over_lines_reads_as_yaml_reads_it` | a double-quoted description over three lines — an escaped line break, an escaped space, a `\n` and a plain fold — reads as YAML reads it; a surrogate pair, a `\x` and a `\e` escape decode |
-| 83-91 | `test_new_writes_what_the_frontmatter_writer_wrote` | `Skill.new` writes the frontmatter 1.0.0's writer wrote, its quoting included, and reads back to the same values |
-| 92-98 | `test_setting_an_unchanged_value_changes_nothing` | setting the name and the block description they already hold leaves every byte |
-| 99-107 | `test_setting_another_value_rewrites_only_that_field` | a new description rewrites that field alone, every other field and the body kept |
-| 108-113 | `test_a_new_field_lands_after_its_neighbours` | a version added lands after `name` and `description`, before an author's field |
-| 114-124 | `test_version_is_skilltrees_integer_only` | an author's `2.0.0` is no SkillTree version and is never taken away; SkillTree's integer version is read and removed |
-| 125-132 | `test_a_file_without_frontmatter_is_all_body` | a page with no frontmatter is all body, and setting a name and description gives it one |
-| 133-150 | `test_emit_keeps_every_field_an_authored_skill_carries` | `emit --root-forest` over authored skills keeps each skill's `allowed-tools` and its mapping |
-| 151-159 | `test_materialize_keeps_the_sources_fields` | a node written from a source skill keeps the source's `model` field |
-| 160-168 | `_crlf_forest` | the fixture: a flat folder of two skills written with Windows line endings |
-| 169-177 | `test_emit_then_unemit_returns_a_crlf_skill_byte_for_byte` | `emit --root-forest` then `unemit` gives back every CRLF `SKILL.md` byte for byte — the journal keeps each file's exact text (`cohere._file_text`, `_put_file_text`) |
-| 178-189 | `test_relink_keeps_a_crlf_skills_line_endings` | `relink` to the localized form rewrites a CRLF branch's breadcrumb and keeps every line ending CRLF — the skill read and written through the type |
-| 190-202 | `test_emit_keeps_an_authors_version_on_a_node_it_never_versioned` | `emit --root-forest` keeps an author's integer `version: 3` and release number `version: 2.0.0` on nodes SkillTree never versioned (`materialize._write_node`, `cohere._rewrite_node_md`) |
-| 203-210 | `test_the_gate_reads_only_the_frontmatter` | a body line that looks like a field makes no skill load |
-| 211-217 | `test_problems_name_what_keeps_a_skill_from_loading` | no name, no description, or neither, each named |
+| 1-11 | docstring and imports | — |
+| 12-33 | `AUTHORED` | the fixture: an authored skill with a block-scalar description, a field SkillTree does not interpret, a nested mapping with a list, a comment, a boolean field and a body with trailing spaces |
+| 34-38 | `test_exported_by_the_library` | `skilltree.Skill` is the type and `Skill` is in `__all__` |
+| 39-49 | `test_read_then_written_is_byte_for_byte` | the fixture read from a folder and written to another is byte for byte what it was |
+| 50-54 | `test_crlf_and_no_trailing_newline_are_kept` | Windows line endings and a missing final newline survive a parse and a write |
+| 55-63 | `test_every_field_kept_in_order` | every key in its order; a field's value read, a mapping carried and not read, its lines kept |
+| 64-71 | `test_block_and_folded_scalars_read_as_yaml_reads_them` | `|` keeps its lines, `>-` folds them with a blank line a break, a plain scalar over two lines folds with a space |
+| 72-80 | `test_quoted_scalars_read_back_as_their_text` | a double-quoted, a single-quoted with a doubled quote, and a path whose escape only YAML reads each come back as their text |
+| 81-86 | `test_a_double_quoted_scalar_over_lines_reads_as_yaml_reads_it` | a double-quoted description over three lines — an escaped line break, an escaped space, a `\n` and a plain fold — reads as YAML reads it; a surrogate pair, a `\x` and a `\e` escape decode |
+| 87-95 | `test_new_writes_what_the_frontmatter_writer_wrote` | `Skill.new` writes the frontmatter 1.0.0's writer wrote, its quoting included, and reads back to the same values |
+| 96-102 | `test_setting_an_unchanged_value_changes_nothing` | setting the name and the block description they already hold leaves every byte |
+| 103-111 | `test_setting_another_value_rewrites_only_that_field` | a new description rewrites that field alone, every other field and the body kept |
+| 112-117 | `test_a_new_field_lands_after_its_neighbours` | a version added lands after `name` and `description`, before an author's field |
+| 118-128 | `test_version_is_skilltrees_integer_only` | an author's `2.0.0` is no SkillTree version and is never taken away; SkillTree's integer version is read and removed |
+| 129-136 | `test_a_file_without_frontmatter_is_all_body` | a page with no frontmatter is all body, and setting a name and description gives it one |
+| 137-154 | `test_emit_keeps_every_field_an_authored_skill_carries` | `emit --root-forest` over authored skills keeps each skill's `allowed-tools` and its mapping |
+| 155-163 | `test_materialize_keeps_the_sources_fields` | a node written from a source skill keeps the source's `model` field |
+| 164-172 | `_crlf_forest` | the fixture: a flat folder of two skills written with Windows line endings |
+| 173-181 | `test_emit_then_unemit_returns_a_crlf_skill_byte_for_byte` | `emit --root-forest` then `unemit` gives back every CRLF `SKILL.md` byte for byte — the journal keeps each file's exact text (`cohere._file_text`, `_put_file_text`) |
+| 182-193 | `test_relink_keeps_a_crlf_skills_line_endings` | `relink` to the localized form rewrites a CRLF branch's breadcrumb and keeps every line ending CRLF — the skill read and written through the type |
+| 194-206 | `test_emit_keeps_an_authors_version_on_a_node_it_never_versioned` | `emit --root-forest` keeps an author's integer `version: 3` and release number `version: 2.0.0` on nodes SkillTree never versioned (`materialize._page`, `cohere._rewrite_node_md`) |
+| 207-214 | `test_the_gate_reads_only_the_frontmatter` | a body line that looks like a field makes no skill load |
+| 215-221 | `test_problems_name_what_keeps_a_skill_from_loading` | no name, no description, or neither, each named |
+| 222-234 | `_header_cases` and `test_a_header_is_read_as_the_shared_cases_say_and_its_text_kept` | the cases of `fixtures/header-cases.json`: how a header is read, for this reader and for any that runs where SkillTree is not installed; each read as it says and its text kept |
+| 235-240 | `test_a_name_read_from_a_file_with_no_header_is_written_when_it_is_set` | a name read from a file with no header is written into a new one when it is set |
 
 ## `tests/test_readers_pinned.py` — 160 lines
 
@@ -402,7 +412,7 @@ body kept, an emitted tree left byte for byte, the names and descriptions read b
 | 26-34 | `_tree` | the fixture: a coordinated tree of a root and two leaves, one carrying the source skill, materialized |
 | 35-39 | `_leaf_md` | the leaf's `SKILL.md` |
 | 40-47 | `_snapshot` | every file, link and folder under a tree, by its bytes |
-| 48-55 | `test_materialize_strips_the_source_frontmatter_and_writes_its_own` | the leaf's `SKILL.md` is exactly the node's frontmatter, the source's body and the leaf's line (`materialize._write_node`) |
+| 48-55 | `test_materialize_strips_the_source_frontmatter_and_writes_its_own` | the leaf's `SKILL.md` is exactly the node's frontmatter, the source's body and the leaf's line (`materialize._page`) |
 | 56-63 | `test_emit_on_an_emitted_tree_changes_no_byte` | an emitted tree emitted again is byte for byte the same (`cohere._rewrite_node_md`) |
 | 64-78 | `test_place_twice_then_emit_changes_no_byte_and_validates` | a skill placed twice is versioned, its description the newest's; `emit` then changes no byte and the gate finds no error and no version warning (`place`, `_rewrite_version_md`, `validate`) |
 | 79-85 | `test_discover_reads_each_description_without_its_coordinate` | `discover` reads each leaf's description, its coordinate left out |
@@ -415,7 +425,7 @@ body kept, an emitted tree left byte for byte, the names and descriptions read b
 | 134-144 | `test_an_adapter_layer_carries_the_leaf_as_written` | a layer's leaf is the leaf's `SKILL.md` as written, and the root's frontmatter and descend lines are the adapter's (`adapters.layer`) |
 | 145-160 | `test_a_map_and_a_forest_root_are_written_with_their_frontmatter` | a positional map's frontmatter, the `position` command printing its body, and a forest root's frontmatter and breadcrumbs (`position.map_text`, `cli position_cmd`, `forest.build_forest`) |
 
-## `tests/test_mask.py` — 655 lines
+## `tests/test_mask.py` — 690 lines
 
 The mask (`mask.py`, and every module that reads one: `cohere.py`, `validate.py`, `search.py`, `position.py`, `rows.py`,
 the adapters and the command line), each test on a real folder whose snapshot of every file and link, taken before and
@@ -466,6 +476,7 @@ mask writes a `skilltree.json`. The user's own folder is pointed into the test's
 | 618-625 | `test_mask_under_a_tree_in_folders_names_that_tree_and_the_command_that_shows_it` | `mask` on a folder inside a tree in folders is refused naming that tree's `skilltree.json` and `skilltree tree` on its folder (1.4.0) |
 | 626-638 | `test_a_folder_whose_own_skills_are_links_is_rooted_over_all_its_skills` | a folder whose own skills are links to skills kept elsewhere, beside a folder of skills, is masked under one root named by the folder, every skill a branch (1.4.0) |
 | 639-655 | `test_a_mask_holding_a_row_path_that_is_not_text_is_written_without_a_traceback` | `place` on a mask whose row's path is a number writes the mask with no traceback, and `validate` then names the row (the third review of pull request 2986) |
+| 656-690 | `test_cohere_mask_and_emit_on_a_skills_folder_name_the_folder_it_belongs_to` | `cohere`'s remedy, `mask`'s refusal and `emit`'s on a skills folder give the line that works, nothing written there, the project's folder or `~/.claude`, by an absolute and by a relative path; `emit` refuses an empty folder and a skills folder reached through a link, writing nothing; a folder with no skill is told where skills are read from (1.4.1) |
 
 ## `tests/test_claude_plugin.py` — 240 lines
 
@@ -496,7 +507,109 @@ with no Claude Code installed.
 | 211-230 | `test_a_report_holding_values_of_any_type_is_read_whole_and_never_a_traceback` | a report whose parts are a number, `null`, a list, a true or false value and mappings with and without a `name`, whose kind is no list, whose errors are no list and whose `contents` is text, a mapping, a number or a list of no mappings: the row counts the parts, the one well-shaped warning is read with every field as text, `skilltree plugin` names each part by its text or JSON and exits 0, and nothing raises (the fourth review of pull request 2986) |
 | 231-240 | `test_a_report_naming_no_parts_and_no_error_says_the_parts_were_not_read` | a report with no `provides` and no error gives a row with no parts and one `plugin-not-read` warning naming `claude update`, which `skilltree plugin` prints under `its parts unread` (the README's tenth reading) |
 
-## `tests/mod/register.test.mjs` — 186 lines
+## `tests/test_plugin_maker.py` — 427 lines
+
+The base plugin maker (`plugin_maker.py`, `cli.py`'s `pack`). A stand-in `claude` on the PATH answers as the validator does:
+it lists each folder of `skills/` that holds a `SKILL.md`, and refuses a version `bad`.
+
+| lines | what it is | what it proves |
+|---|---|---|
+| 1-36 | docstring, imports, the stand-in's program and the manifest every test gives | — |
+| 37-42 | `_skill` | one skill folder |
+| 43-51 | `claude` | the stand-in `claude`, first on the PATH in every test |
+| 52-63 | `proj` | a project of three skills, one with a script, and a `.env` beside them |
+| 64-67 | `_shot` | every file and folder under a root, with its bytes |
+| 68-75 | `_descend` | where a page's breadcrumbs lead, resolved as an agent resolves them |
+| 76-90 | `test_a_folder_of_skills_is_packed_whole_and_read_before_it_is_given` | the manifest written as asked, each skill byte for byte and its script still runnable, nothing else of the project taken, the project unchanged, nothing left of the making |
+| 91-97 | `test_one_skill_a_folder_holding_skills_and_a_list_are_packed` | one skill, a skills folder itself, and a list, each packed |
+| 98-108 | `_arranged` | the project masked, `rollback` under `deploy` |
+| 109-139 | `test_a_tree_is_listed_as_its_root_and_walked_down_from_it_wherever_it_is_moved` | from a mask and from a tree in folders: one skill listed, and, the plugin moved and its source gone, the breadcrumbs walked to the deepest skill; the packed tree valid and coherent; no file naming the machine, and no file beside the tree taken |
+| 140-165 | `test_the_packed_root_lets_its_reader_read_the_tree_and_what_its_author_allowed_stays` | the `Read` rule added to fifteen ways of writing `allowed-tools`, an empty list, remarks, quotes and folded text among them, each read by a YAML reader as the author's tools and the rule; no page below holds it |
+| 166-186 | `test_a_trees_versions_and_what_its_rows_point_at_go_with_it` | an older version, a row's skill beside the tree and one outside it with the file beside its page, all in the plugin; the source unchanged |
+| 187-194 | `test_a_tree_with_a_placement_and_absolute_paths_is_packed_portable` | a tree installed with absolute paths is packed with none |
+| 195-201 | `test_a_tree_written_with_no_addresses_is_packed_with_them` | a tree written with no coordinates is packed valid, by its addresses |
+| 202-210 | `test_a_tree_of_one_skill_is_packed_as_that_skill` | no `tree` folder for a tree of one |
+| 211-224 | `test_a_tree_that_cannot_be_walked_is_refused` | a mask whose skill is gone, a mask of one node with no skill, and a tree in folders missing a page, each refused with nothing written |
+| 225-238 | `test_a_layer_wraps_the_maker_and_its_parts_are_read_with_the_rest` | text, bytes, a file and a folder put in place, a cache left out, a script still runnable |
+| 239-245 | `test_a_part_outside_the_plugin_or_on_a_path_it_has_is_refused` | eight such paths, nothing written |
+| 246-257 | `test_what_the_validator_refuses_is_never_given_out` | a refused plugin leaves a new target unmade and an old one byte for byte, its finding naming the target; a skill the validator does not list is refused |
+| 258-263 | `test_with_no_claude_the_plugin_is_made_and_said_to_be_unread` | made, `checked` false, one `plugin-not-read` warning |
+| 264-279 | `test_a_source_that_gives_no_plugin_is_refused_in_words` | no skill, no folder, nothing, a skill that would not load, two of one name, a bad name, version, description or field, a target inside the skill: each refused, nothing written |
+| 280-308 | `test_what_a_link_leads_to_outside_the_skill_never_gets_into_a_plugin` | a link to a private folder, a file of it, nothing, or the folder it is in, at the top of a skill, deeper, and in a part, each refused by name from skills and from a mask; one that stays inside goes along as its file |
+| 309-314 | `test_a_skill_kept_elsewhere_and_linked_into_the_folder_is_packed` | the skill's folder itself may be a link |
+| 315-323 | `test_what_a_row_points_at_is_held_to_the_same` | a target inside what a row points at, and a link in it |
+| 324-332 | `test_files_whose_names_begin_with_a_dot_are_named` | an `.env` in a skill named in the report and by `pack`, a tree's own files not |
+| 333-348 | `test_made_again_it_takes_away_only_what_it_wrote_and_keeps_the_rest` | a skill gone from the source leaves the plugin; a changelog and a repository there stay; made twice it is the same |
+| 349-366 | `test_nothing_a_person_wrote_is_written_over` | a target of someone else's, a page changed by hand and a file on a part's path, each refused by name and left as it was |
+| 367-374 | `test_a_persons_file_whose_name_differs_in_capitals_alone_stands_in_the_way` | `Readme.md` against a part `README.md` |
+| 375-402 | `test_a_run_stopped_half_way_is_made_again` | stopped twice after one, three and five moves, the next run finishes, a person's file kept |
+| 403-411 | `test_nothing_is_written_through_a_link` | a target whose `skills` is a link is refused, what it leads to unchanged |
+| 412-427 | `test_the_command_packs_and_says_what_claude_code_lists` | `pack` with options, with `--manifest` and `--parts`, and its refusals, exit 1 |
+
+## `tests/test_late_findings.py` — 351 lines
+
+The faults the late reviews found, each held on a real folder.
+
+| lines | what it is | what it proves |
+|---|---|---|
+| 1-16 | docstring, imports | — |
+| 17-20 | `_skill` | a skill folder |
+| 21-26 | `tree` | a tree of a root, two branches and a leaf |
+| 27-30 | `_files` | every file under a root, with its bytes |
+| 31-46 | `detector` | registers detectors for one test |
+| 47-60 | `test_two_skills_whose_names_differ_by_a_version_ending_are_two_nodes` | `deploy` and `deploy-v2` written by hand are two nodes for `discover`, `mask` and `emit`, and `unemit` gives the folder back |
+| 61-68 | `test_a_skill_placed_keeps_the_ending_its_author_wrote` | `place` keeps `deploy-v2` whole, and a second `deploy` is version 2 of `deploy` beside it |
+| 69-77 | `test_unplacing_a_skill_leaves_a_folder_that_was_there_as_it_was` | `unemit` after a `place` into a folder already there |
+| 78-85 | `test_a_placement_refused_has_changed_nothing` | either version's folder standing there refuses the step, every file as it was |
+| 86-93 | `test_a_placement_keeps_the_trees_form` | maps absolute under `--localize`, and breadcrumbs absolute after it without being asked again |
+| 94-101 | `test_a_tree_written_with_no_coordinates_is_placed_into_and_adapted_by_its_names` | `adapt` and `place` on such a tree, no coordinate given to it |
+| 102-113 | `test_the_place_of_a_node_the_tree_no_longer_holds_is_reported_and_retired` | `cohere` names it, `emit` takes its links away and is then coherent |
+| 114-123 | `test_a_ledger_cut_short_is_one_finding_and_emit_changes_nothing` | `cohere` gives `unreadable_ledger`, `emit` is refused naming the file and what to do |
+| 124-134 | `test_a_section_written_after_the_generated_ones_is_kept` | a person's sections, a code block that looks like a heading among them, kept through two `emit`s |
+| 135-157 | `test_every_line_someone_wrote_on_a_page_outlives_every_emit` | a line under the summary, one among the children, a `###` part, words under a table, a table with a generated one's head, a generated heading inside a fenced block and one over a person's own words: each there once after one `emit` and byte for byte after three more |
+| 158-166 | `test_a_table_whose_rows_are_gone_goes_with_them` | a table SkillTree wrote is not taken for a person's |
+| 167-182 | `test_an_adapter_writes_over_nothing_that_is_not_its_own` | a link and a folder of a layer's name each refuse it, nothing changed |
+| 183-191 | `test_an_adapters_broken_marker_is_named` | three broken markers, each refused naming the file |
+| 192-205 | `test_two_things_of_one_name_keep_a_row_each_and_both_are_linked` | the second takes its folder's name after its own, and a flat projection links both |
+| 206-213 | `test_two_rows_of_one_name_in_a_manifest_are_refused` | `validate` names the two |
+| 214-227 | `test_a_detector_that_fails_stops_nothing_and_says_so` | the other detectors' rows still found, the failure in `load_errors`, a failed check an error of `validate` |
+| 228-245 | `test_a_thing_put_beside_a_masked_node_is_named_with_the_line_that_adds_it_whole` | `cohere` names it, and the row `fold` adds holds its detector's columns |
+| 246-251 | `test_a_row_added_to_an_installed_tree_leaves_its_paths_absolute` | `fold` into an installed tree |
+| 252-260 | `test_a_header_never_closed_is_the_one_fault_the_gate_names` | one fault, said as what it is |
+| 261-268 | `test_a_row_whose_words_hold_a_bar_or_a_line_break_is_one_row` | the bars escaped, the break a space, and `validate` finds the row |
+| 269-285 | `test_a_header_value_is_read_back_the_same_by_a_yaml_reader` | every value a YAML reader misreads bare is quoted, one it reads right is not, an emoji among both, and both SkillTree and PyYAML give each back |
+| 286-290 | `test_skilltrees_version_stays_a_number` | SkillTree's own `version` is not quoted |
+| 291-307 | `test_relink_writes_into_no_sentence_of_the_author` | a page whose author's own words are ours — the instruction's phrase, a breadcrumb's shape, our heading in a fenced block — comes through `relink` to absolute and back byte for byte, a sentence beneath the children among them |
+| 308-317 | `test_a_page_saved_with_windows_line_endings_does_not_grow` | our sections there once after three `emit`s, the line someone added kept |
+| 318-334 | `test_a_folder_named_as_the_shell_names_it_keeps_its_own_name` | `cohere`, `discover`, `map` and `emit --root-forest` pointed at `.`, and `discover` and `map` at `..` and at a link, give the folder by its own name |
+| 335-351 | `test_a_tree_rooted_with_no_name_is_refused_with_the_way_out` | a tree as 1.6.1 rooted it when pointed at `.` is an error of `validate` naming what to do, and doing it gives a valid tree under the folder's name |
+
+## `tests/test_listing.py` — 144 lines
+
+One list for every agent (`mask.py`'s `listing`, `enter`'s `tool`, a mask over skills kept elsewhere, a mask shown and not
+written).
+
+| lines | what it is | what it proves |
+|---|---|---|
+| 1-14 | docstring, imports | — |
+| 15-19 | `_skill` | a skill folder |
+| 20-30 | `proj` | a project with two skills in `.claude/skills` and two in `.agent/skills` |
+| 31-35 | `_given` | what a program would list: each skill by its path, one by its name alone |
+| 36-39 | `_names` | the names or the remedies of what came back |
+| 40-46 | `test_with_no_mask_every_skill_stays_and_each_bare_folder_says_what_roots_it` | a note under each folder, its remedy `mask`, or `mask --skills` for the folder kept elsewhere |
+| 47-59 | `test_a_masks_top_layer_stands_where_its_first_skill_stood_and_the_rest_is_handed_back_as_given` | the very mappings handed in come back, the nodes with path, kind and description |
+| 60-65 | `test_a_skill_known_only_by_name_is_covered_by_its_name` | a skill given with no path is covered by the name the mask lists it under |
+| 66-71 | `test_a_mask_none_of_whose_skills_is_shown_gives_nothing_unless_it_is_named` | a list with none of its skills is handed back as it was; the mask named with `extra` is shown at the end |
+| 72-77 | `test_a_mask_that_cannot_be_read_leaves_its_skills_as_they_were` | the mask named among the errors |
+| 78-90 | `test_a_mask_takes_in_a_skills_folder_kept_elsewhere_and_remembers_it` | `mask --skills`: four branches, the folder stored relative, a skill put there later found by `cohere` |
+| 91-101 | `test_a_folder_with_no_skills_of_its_own_and_one_with_a_single_skill_are_rooted_over_the_skills_kept_elsewhere` | one root named by the folder, with no skill of its own, over them all |
+| 102-106 | `test_a_skills_folder_that_holds_none_is_refused_and_nothing_is_written` | `skills` naming a folder that holds none |
+| 107-114 | `test_a_dry_run_gives_the_tree_and_writes_nothing` | the tree given with its coordinates, and `mask --dry-run` prints it |
+| 115-125 | `test_a_node_whose_skill_is_gone_is_not_listed_and_every_description_is_one_line` | a description of several lines is one line in the list, on a node's page and in search, and a node whose skill is gone leaves the list |
+| 126-134 | `test_the_page_says_how_the_agent_reading_it_enters_a_node` | Claude Code's Skill tool, another program's tool by its name, or the command |
+| 135-144 | `test_the_command_reads_a_programs_list_and_prints_what_to_show` | `skilltree listing`, and its refusal of what is no list |
+
+## `tests/mod/register.test.mjs` — 212 lines
 
 The plugin's mod (`hooks/register.ts`), driven by a stand-in engine under `node --test`: the hooks it registers, and a `$`
 that answers the session's folder, the process call and a folder's existence, recording each command. The view and the
@@ -517,3 +630,125 @@ page are the real command's output over a scratch folder, recorded.
 | 154-160 | a node no mask holds | reaches Claude Code untouched |
 | 161-174 | the pure parts | identities, the folders between, the settings list, a later list given no top layer again, and a first list given it at its end |
 | 175-186 | a name listed with a prefix | a plugin's skill and a nested folder's prefixed skill are read whole, a nested folder's plain listing by its name, and each taken out when a mask covers it |
+| 187-212 | a description that runs over several lines | the covered skill goes with all its lines, and an unmasked folder's line stands under the whole of its last skill |
+
+## `tests/test_in_place.py` — 289 lines
+
+A tree written over the one that stands there, `placed`, a program's own keys, and `crumbs` (`materialize.py`, `model.py`).
+
+| lines | what it is | what it proves |
+|---|---|---|
+| 1-16 | docstring and imports | — |
+| 17-21 | `_source` | writes one skill and gives its folder |
+| 22-32 | `_tree` | the fixture: a root over the branches named, `a/b` a child `b` of `a` |
+| 33-41 | `_held` | every file's bytes under a folder |
+| 42-51 | `_with_a_persons_things` | `PERSONS` and `KEEP`'s fixture: files of a person's put into a tree, some under kept names, some not, one beside a node that goes and one in its skill's folder |
+| 52-65 | `test_in_place_gives_the_tree_a_new_folder_would_hold_and_every_file_of_a_persons` | a tree written over another holds what a new folder would and every file of a person's, named in `keep` or not; each folder that remains is the same folder; one left empty goes |
+| 66-75 | `test_in_place_makes_a_folder_that_is_not_there_and_writes_the_same_twice` | a folder that is not there is made, and the same call again changes nothing |
+| 76-117 | `test_a_writing_broken_off_at_any_step_loses_nothing_and_the_next_finishes_it` | broken off before each change to the disk in turn, no file of a person's is lost, the manifest is the old one or the new, and the same call again gives what an unbroken one gives |
+| 118-123 | `test_a_page_under_a_kept_name_stays_when_its_node_goes` | nothing is taken away under a kept name |
+| 124-130 | `_refused` | a call refused in words that leaves every file as it was |
+| 131-152 | `test_a_place_a_person_holds_is_refused_before_anything_changes` | a page under a kept name, a person's file where a folder goes, a person's skill where a page goes, a link on the way, a name in `keep` that leads out, and `keep` without `in_place` |
+| 153-161 | `test_a_link_where_a_node_that_goes_stood_is_never_followed` | a link put where a node stood is left, and what it leads to is not touched |
+| 162-173 | `test_pages_that_may_be_the_only_ones_are_refused` | a tree whose skills `emit` moved into it, and a node made from a page of the tree standing there |
+| 174-187 | `test_a_manifest_that_is_none_and_a_note_that_is_none_are_refused` | a `skilltree.json` and a note that are none are refused by name; a note's path out of the folder is left alone |
+| 188-198 | `test_a_mask_written_as_folders_never_writes_where_its_skills_live` | a mask handed to `materialize` is written as folders, its skills untouched |
+| 199-213 | `test_placed_says_where_each_node_stands_without_a_folder_there` | each node's parent, depth, folder and skill folder, with nothing on the disk, and the pages are there once written |
+| 214-223 | `test_placed_on_a_mask_gives_the_skills_where_they_live` | on a mask, the skill pointed at and the folder it stands for |
+| 224-240 | `test_keys_that_are_not_skilltrees_are_kept` | a program's own keys on a node and beside the tree through reading, writing, `emit` and loading; never over a key of SkillTree's |
+| 241-252 | `test_a_manifests_paths_are_taken_from_and_given_to_the_folder_named` | `base` and `relative_to`, the data and the tree handed in left as they were |
+| 253-264 | `test_crumbs_reads_back_what_a_branchs_page_leads_to` | each branch's children, in both forms of path |
+| 265-272 | `test_crumbs_leaves_out_what_is_no_breadcrumb` | a sentence that names a `SKILL.md`, a fenced block and a plain list line are none; a line of another program's kind is |
+| 273-283 | `test_crumbs_in_a_tree_rooted_at_a_claude_folder_and_in_a_packed_plugin` | paths from a `.claude` that is the root, and from a packed root's own folder |
+| 284-289 | `test_a_standing_manifest_broken_in_a_node_is_refused` | a node not in a tree's shape is refused |
+
+## `tests/test_readme.py` — 73 lines
+
+The README's blocks, held without Claude Code or a network, and the page's own test (`scripts/walk_readme.py`).
+
+| lines | what it is | what it proves |
+|---|---|---|
+| 1-21 | docstring, imports and constants | — |
+| 22-26 | `_commands` | a block's own command lines, the files it writes left out |
+| 27-34 | `test_no_command_carries_a_remark_and_no_block_a_name_to_fill_in` | no `#` on a command's line and no placeholder in a block to paste |
+| 35-42 | `test_every_block_is_whole_for_the_shell_that_takes_it` | zsh and bash each read every block to its end |
+| 43-48 | `test_the_page_is_the_designs` | the README holds the design's blocks, so neither moves alone |
+| 49-73 | `test_the_walk_sees_what_a_page_lacks` | a whole page passes, every line that would open a session of Claude Code left out; a file no block makes, a failure in a block's middle, an answer shown and not given, a quotation left open and a plugin never checked are each told |
+
+## `tests/test_update_site.py` — 102 lines
+
+What the site's program reads as released (`scripts/update_site.py`), from made-up boards of either form.
+
+| lines | what it is | what it proves |
+|---|---|---|
+| 1-17 | docstring, imports and constants | — |
+| 18-39 | `_flows` | a board of two flows |
+| 40-48 | `_things` | a board with a THE VERSIONS table |
+| 49-57 | `test_a_version_on_a_board_of_flows_is_not_released_and_one_that_left_it_is` | a version in any flow's cell is not released, one that left is, one beyond the build file is not begun; a phase's name and a mark's act name no thing there |
+| 58-64 | `test_a_board_of_things_is_read_by_its_rows_as_before` | the RELEASED cell tells, and a version with no row is refused |
+| 65-72 | `test_two_boards_that_disagree_are_refused_and_two_that_agree_are_not` | a board of each form: the same answer passes, another is refused naming the version, either way round |
+| 73-80 | `test_what_no_board_can_tell_is_refused_saying_why` | no board, two of one form, a version in two cells |
+| 81-102 | `test_the_program_writes_the_same_data_from_either_form` | the whole program on a made-up project, the same data from both forms, the data a version goes out with, and nothing written on a refusal |
+
+## `tests/test_nothing_lost.py` — 567 lines
+
+No command loses what a person wrote or put there (`materialize.py`, `cohere.py`, `forest.py`, `adapters/__init__.py`, `cli.py`).
+
+| lines | what it is | what it proves |
+|---|---|---|
+| 1-19 | docstring, imports and constants | — |
+| 20-77 | `_persons`, `_all`, `_tree`, `_page`, `_write_in`, `_flat`, `_run`, `_refused` | the letter, the photo and the `CLAUDE.md`; a folder's every byte; a tree, a page of it, a sentence written into one; a flat folder; a command run, never a traceback; a refusal that says the words asked and changes nothing |
+| 78-91 | `test_a_folder_that_holds_a_persons_files_is_refused_before_anything_changes` | in a plain folder, deep inside a tree of SkillTree's, beside a page, and an empty folder of a person's: each refused and named |
+| 92-98 | `test_many_things_are_named_by_the_first_five` | the first five named, the rest counted |
+| 99-114 | `test_a_tree_made_anew_over_its_own_is_the_new_one_and_nothing_else` | over a tree of its own with its maps, the ledger and Finder's file there, the new tree and nothing else of the old; a skill changed since is taken over |
+| 115-120 | `test_an_empty_folder_and_a_new_one_take_a_tree` | an empty folder, a new one, and one whose parent is new |
+| 121-139 | `test_words_that_stand_only_in_the_tree_are_refused` | a sentence written into a page with a skill beside the tree and with none, a page whose skill is gone, skills `emit` moved in; what the refusal says to do lets the tree be made |
+| 140-156 | `test_a_link_is_never_followed_into_deleting` | a link in the folder's place, one put into the tree, a node's folder moved away and linked back: refused, what they lead to untouched |
+| 157-165 | `test_without_overwrite_no_page_of_a_persons_is_written_over` | a person's skill in a page's place refused, their other files left |
+| 166-181 | `test_a_writing_broken_off_is_finished_by_the_next` | a run stopped half-way does not make the folder a stranger's |
+| 182-194 | `test_build_says_it_in_one_line` | the refusal at the command line, one line, exit 1; built twice into one folder, both pass |
+| 195-198 | `_kept` | what an undo kept |
+| 199-215 | `test_unemit_with_nothing_done_since_keeps_nothing_and_gives_the_folder_back` | an `emit` and a `place` undone, a linked skill and files beside one among them, byte for byte; pages SkillTree wrote again count for nothing |
+| 216-237 | `test_unemit_keeps_what_was_done_since_the_step` | a sentence in a moved skill and in the root's page, files beside a copied skill, a new skill where an old one stood: kept and named, the rest as before the step |
+| 238-249 | `test_unemit_of_a_place_keeps_what_was_put_in_and_what_was_written_above` | files put into a placed node, a sentence in its parent's page |
+| 250-259 | `test_a_journal_of_an_older_skilltree_is_undone_and_what_came_later_kept` | a journal that does not say what its step made |
+| 260-272 | `test_a_link_put_where_a_step_made_a_folder_is_refused` | nothing changed on either side of the link |
+| 273-284 | `test_emit_takes_an_old_maps_two_files_and_no_other` | a person's files in an old map's folder, and a skill a mark was copied into, stay |
+| 285-302 | `test_project_replaces_nothing_that_is_a_persons` | a file, a folder, a link and a link to nothing under a link's name: one line, exit 1, target and tree unchanged |
+| 303-315 | `test_project_takes_its_own_links_again_and_emit_leaves_what_came_in_their_place` | projected twice; a folder put in a link's place reported and left, another link restored |
+| 316-337 | `test_a_layer_written_again_leaves_a_persons_files_and_refuses_a_changed_page` | files beside a layer's page stay through two layers; a page changed by hand refused; with an older version's marker, the page that differs kept beside its place, once, and named |
+| 338-357 | `test_words_written_into_a_map_stay_beside_it_and_are_named` | a map written again and one taken away, one of them with an older version's mark: the words kept beside, named by `emit`, and nothing kept a second time |
+| 358-369 | `test_unemit_keeps_words_written_into_a_map` | a map the undone step made and those it wrote again |
+| 370-390 | `test_a_file_of_a_persons_under_a_name_skilltree_writes_is_left` | `unmask` over a file that is no mask, `notify` over a rule of theirs, `build_forest` over a skill of theirs |
+| 391-402 | `_describe`, `_older` | a description changed in a page; a tree left as an older SkillTree leaves it |
+| 403-420 | `test_a_description_changed_in_a_page_is_taken_in_and_comes_back` | after `emit` moved a skill, with a record and without: in the page, the manifest and the map above, nothing kept twice, and in the skill `unemit` gives back |
+| 421-432 | `test_a_description_changed_in_the_page_and_in_the_manifest_keeps_both` | changed in the manifest alone, it is written; changed in both, the manifest's is written and the page kept and named |
+| 433-444 | `test_place_and_fold_take_a_changed_description_in_too` | each on the page it writes; and an undo of the `place` keeps one written after it |
+| 445-464 | `test_a_page_changed_by_hand_is_refused_though_its_skill_changed_later` | a sentence, a description, a field; refused still after an `emit` that kept them; once the page is deleted, written anew |
+| 465-475 | `test_a_manifest_changed_by_hand_is_refused` | before and after an `emit`; the same tree with the change in it is written |
+| 476-496 | `test_a_tree_of_an_older_skilltree_stops_nobody_and_loses_nothing` | untouched, nothing said and nothing kept; changed, and its skill later, built with what was there kept and named, once |
+| 497-506 | `ACTS` | every command that is given a standing tree, with what it is given |
+| 507-512 | `test_every_command_is_among_the_acts_or_writes_no_page_of_a_standing_tree` | a command added later has to be put among them, or named as one that writes no page there |
+| 513-528 | `test_a_changed_description_outlives_every_act` | a description changed in a page, then each act twice, then `emit`: in the page and in the manifest, in a tree with a record and in one without |
+| 529-537 | `test_a_changed_description_outlives_an_undone_step` | a `place` elsewhere, undone, then `emit` |
+| 538-553 | `test_a_description_that_sounds_like_ours_is_theirs` | "Restart node exporters" and three more, taken in by `emit` and given back by `unemit` |
+| 554-567 | `test_a_summary_is_ours_by_the_record_and_copied_aside_where_there_is_none` | a summary out of date is written anew; with no record it is copied aside first, and the very one we would write is not |
+
+## `tests/test_written.py` — 212 lines
+
+What SkillTree wrote and what somebody changed since; the way on that keeps it all; and that only the record tells what is SkillTree's (`wrote.py`, `materialize.py`).
+
+| lines | what it is | what it proves |
+|---|---|---|
+| 1-17 | the docstring, the imports | — |
+| 18-51 | `_skill`, `_tree`, `_made`, `_older`, `_how`, `_page` and `_files` | a made-up tree of four nodes; a step as an older SkillTree takes it, the record left as it was; what `written` says; a tree's files, byte for byte |
+| 52-69 | the one question, `test_written_says_what_somebody_changed` | nothing where no tree stands; all as written after a build; a changed description named with the one given and the one there now, kept through `relink` and `emit`; unknown with no record |
+| 70-75 | `test_the_question_and_its_answers_are_public` | the names a program imports, and the fields in their order |
+| 76-88 | `test_four_names_programs_took_from_wrote_before_there_was_a_public_call_stand` | what programs built on 1.7.1 import from `skilltree.wrote` and read in the record is there |
+| 89-125 | `HEAD`, `_in_the_page`, `_in_the_list` and `AFTER` | nine changes in a page, four in the manifest; no step, or one of this or of an older SkillTree, after it |
+| 126-153 | `test_a_change_of_a_persons_stops_a_build_and_is_kept_by_the_way_on` | each change with each step: `build` refuses and changes nothing, says that it may be an older SkillTree's and how to go on; `--keep-mine-beside` keeps the changed file byte for byte, names it, and writes over nothing else that isn't as SkillTree wrote it |
+| 154-166 | `test_the_way_on_opens_no_other_refusal` | a letter in the tree, a page whose skill is gone and `in_place` are refused with it too |
+| 167-174 | `test_a_page_with_no_skill_of_its_own_says_where_its_words_go` | the refusal's words for a node with no skill beside the tree |
+| 175-192 | `test_a_remark_and_a_version_of_a_persons_outlive_emit_and_unemit` | a remark in the head or beneath the name, and a version, there after `emit`, changed there, and back in the skill after `unemit` |
+| 193-202 | `test_a_remark_in_a_tree_with_no_record_is_kept_aside_by_a_build` | the same in a tree an older SkillTree wrote: copied aside, and said |
+| 203-212 | `test_what_is_a_remark_and_what_is_text` | a `#` in quotes, in a block scalar or with no space before it is text; a remark beneath a field outlives a new value |

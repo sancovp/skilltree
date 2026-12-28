@@ -1,0 +1,21 @@
+{
+  "what": "How a skill's header is read: each case a file's text, and the name, the description and the problems its reader gives. SkillTree's skill type answers every case (tests/test_skill.py). A reader that runs where SkillTree is not installed is held to the same cases, those marked `headerless` only where it reads a file with no header as a skill.",
+  "cases": [
+    {"case": "two plain values", "text": "---\nname: a\ndescription: does a\n---\n\nbody\n", "name": "a", "description": "does a", "problems": []},
+    {"case": "a colon inside a quoted value", "text": "---\nname: a\ndescription: \"WHAT: it. WHEN: now\"\n---\nbody\n", "name": "a", "description": "WHAT: it. WHEN: now", "problems": []},
+    {"case": "a value in single quotes, one doubled inside", "text": "---\nname: 'a'\ndescription: 'it''s here'\n---\nbody\n", "name": "a", "description": "it's here", "problems": []},
+    {"case": "escapes in a quoted value", "text": "---\nname: a\ndescription: \"one \\u2014 \\\"two\\\"\"\n---\nbody\n", "name": "a", "description": "one — \"two\"", "problems": []},
+    {"case": "a folded value, its lines joined by spaces", "text": "---\nname: a\ndescription: >-\n  one line\n  and another\n---\nbody\n", "name": "a", "description": "one line and another", "problems": []},
+    {"case": "a literal value, its lines kept", "text": "---\nname: a\ndescription: |\n  one line\n  and another\n---\nbody\n", "name": "a", "description": "one line\nand another", "problems": []},
+    {"case": "a plain value running on to the next line", "text": "---\nname: a\ndescription: one line\n  and another\n---\nbody\n", "name": "a", "description": "one line and another", "problems": []},
+    {"case": "three dashes inside a value", "text": "---\nname: a\ndescription: before --- after\n---\nbody\n", "name": "a", "description": "before --- after", "problems": []},
+    {"case": "a rule of three dashes in the body", "text": "---\nname: a\ndescription: d\n---\nbody\n\n---\n\nname: not this\n", "name": "a", "description": "d", "problems": []},
+    {"case": "a list and a mapping beside the two", "text": "---\nname: a\nallowed-tools:\n  - Read\n  - Bash\nmetadata:\n  name: inner\ndescription: d\n---\nbody\n", "name": "a", "description": "d", "problems": []},
+    {"case": "Windows line endings", "text": "---\r\nname: a\r\ndescription: d\r\n---\r\nbody\r\n", "name": "a", "description": "d", "problems": []},
+    {"case": "no description", "text": "---\nname: a\n---\nbody\n", "name": "a", "description": null, "problems": ["no `description` in its frontmatter"]},
+    {"case": "a header never closed", "text": "---\nname: a\ndescription: d\n\nbody\n", "name": null, "description": null, "problems": ["its frontmatter is opened with `---` and never closed"]},
+    {"case": "no header", "text": "# a\n\nname: a\ndescription: d\n", "name": null, "description": null, "problems": ["no `name` in its frontmatter", "no `description` in its frontmatter"]},
+    {"case": "no header, its two lines asked for", "headerless": true, "text": "# a\n\nname: a\ndescription: \"does: a\"\n\nbody\n", "name": "a", "description": "does: a", "problems": ["no `name` in its frontmatter", "no `description` in its frontmatter"]},
+    {"case": "a header, its two lines asked for all the same", "headerless": true, "text": "---\nname: a\n---\ndescription: in the body\n", "name": "a", "description": null, "problems": ["no `description` in its frontmatter"]}
+  ]
+}

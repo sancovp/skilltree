@@ -8,12 +8,12 @@ tree is never linked in: only the layer is written, and the adapter removes only
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
-import shutil
 from pathlib import Path
 
-from ..model import MASK_FILE, SkillTree, TreeNode, assign_coords, compose_summary, find_node, node_skills_dir, skill_name
+from ..model import MASK_FILE, SkillTree, TreeNode, compose_summary, find_node, is_row_name, node_skills_dir, skill_name
 from ..skill import Skill
 
 SKILLS_DIR = Path(".agents") / "skills"           # the portable folder every adapter writes
@@ -41,8 +41,7 @@ def load(tree_root: str | Path, node: str | None = None) -> tuple[SkillTree, Tre
     elif not manifest.is_file():
         raise ValueError(f"no skilltree.json manifest at {root}")
     else:
-        tree = SkillTree.load(manifest)
-    assign_coords(tree.root)
+        tree = SkillTree.load_written(manifest)
     hit = find_node(tree.root, node) if node else (tree.root, [tree.root.name])
     if hit is None:
         raise ValueError(f"no node {node!r} in the tree at {root}")
@@ -90,22 +89,58 @@ def layer(tree_root: str | Path, node: str | None, descend_line) -> list[tuple[s
     return out
 
 
+def _digest(page: Path) -> str:
+    return hashlib.sha256(page.read_bytes()).hexdigest()
+
+
 def write_layer(target: str | Path, skills: list[tuple[str, str]]) -> dict:
     """Put a layer into `<target>/.agents/skills/`: first remove every skill the last layer wrote there (named in the
-    marker), never another skill, then write each skill of this layer and record them."""
+    marker), never another skill, then write each skill of this layer and record them. A skill or a link standing
+    under a name this layer writes that no layer before it wrote is someone's own: refused, naming it, before anything
+    is removed or written; so is a skill of the last layer changed since by hand, and a marker that cannot be read, since
+    what it named is then not known. Only the page a layer wrote is taken away: a file put beside it stays. The marker of an
+    older SkillTree holds no sums, so nothing tells whether someone wrote in its pages: each that is not the very page of
+    this layer is kept beside its place, once, and named under `kept`."""
     folder = Path(target) / SKILLS_DIR
     folder.mkdir(parents=True, exist_ok=True)
     marker = folder / MARKER
+    ours: list[str] = []
+    sums: dict[str, str] = {}
     if marker.is_file():
-        for name in json.loads(marker.read_text(encoding="utf-8")).get("skills", []):
-            old = folder / name
-            if old.is_dir() and not old.is_symlink():
-                shutil.rmtree(old)
+        try:
+            last = json.loads(marker.read_text(encoding="utf-8"))
+            ours, sums = [n for n in last["skills"] if is_row_name(n)], dict(last.get("sums") or {})
+        except (ValueError, KeyError, TypeError, AttributeError):
+            raise ValueError(f"{marker} cannot be read, so which skills of {folder} the last layer wrote is not known — "
+                             "remove it and those skills, then write the layer again") from None
+    for name, _ in skills:
+        there = folder / name
+        if there.is_symlink() or (name not in ours and there.exists()
+                                  and (not there.is_dir() or (there / "SKILL.md").exists())):
+            raise ValueError(f"{there} is not a skill this adapter wrote, and the layer has one of that name — move it "
+                             "away, or write the layer elsewhere")
+    pages = [folder / n / "SKILL.md" for n in ours if not (folder / n).is_symlink() and (folder / n / "SKILL.md").is_file()]
+    for page in pages:
+        if sums.get(page.parent.name, _digest(page)) != _digest(page):
+            raise ValueError(f"{page} was changed since the last layer was written: take the change over into the tree's own "
+                             "skill, then delete that file")
+    new, kept = dict(skills), []
+    for page in pages:
+        name = page.parent.name
+        if name not in sums and page.read_text(encoding="utf-8", errors="replace") != new.get(name):
+            to = next(p for n in range(1, 10**6) if not (p := page.with_name(f"SKILL-before-{n}.md")).exists())
+            page.rename(to)
+            kept.append(str(to))
+            continue
+        page.unlink()
+        if not any(page.parent.iterdir()):
+            page.parent.rmdir()
     for name, text in skills:
         (folder / name).mkdir(parents=True, exist_ok=True)
         Skill.parse(text).write(folder / name)
-    marker.write_text(json.dumps({"skills": [n for n, _ in skills]}, indent=2), encoding="utf-8")
-    return {"ok": True, "folder": str(folder), "skills": [n for n, _ in skills]}
+    marker.write_text(json.dumps({"skills": [n for n, _ in skills],
+                                  "sums": {n: _digest(folder / n / "SKILL.md") for n, _ in skills}}, indent=2), encoding="utf-8")
+    return {"ok": True, "folder": str(folder), "skills": [n for n, _ in skills], "kept": kept}
 
 
 def adapter(name: str):

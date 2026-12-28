@@ -16,8 +16,9 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from .detect import for_kind, heading_of
-from .model import MASK_FILE, PLAIN, SkillTree, find_node, is_row_name, node_skills_dir, set_kind_meta, skill_name
+from .detect import detect_found, for_kind, heading_of
+from .model import (MASK_FILE, PLAIN, SkillTree, find_node, is_row_name, node_skills_dir, row_path, set_kind_meta,
+                    skill_name)
 
 
 def add_row(target: str | Path, *, into: str, tree_root: str | Path, kind: str = PLAIN,
@@ -39,8 +40,11 @@ def add_row(target: str | Path, *, into: str, tree_root: str | Path, kind: str =
                tree then validates and projects from any place it is copied to); False stores
                it absolute, for this machine only
     extra      any further keys of the row, which its detector's columns show
+
+    A row of a kind a detector speaks for is the row that detector gives for the target, as `discover` would hold it,
+    with whatever is named here in place of its own.
     """
-    from .cohere import _rewrite_node_md   # the surgical rewrite of the node's SKILL.md
+    from .cohere import _rewrite_node_md, is_localized   # the surgical rewrite of the node's SKILL.md
     from .skill import Skill
 
     tree_root = Path(tree_root)
@@ -74,13 +78,20 @@ def add_row(target: str | Path, *, into: str, tree_root: str | Path, kind: str =
     holder_dir = node_skills_dir(node_dir) / skill_name(node)
 
     front = Skill.read(tdir) if smd.is_file() else Skill()
-    row_name = name or front.name or (tdir.parent.name if tdir.is_file() else tdir.name)
+    own: dict = {}                         # what the kind's detector says of the target
+    if kind != PLAIN and tdir.is_dir():
+        own = dict(detect_found(tdir.resolve()).get(kind, ({}, None))[0])
+        at = Path(row_path(own) or tdir)
+        points_at = at if at.is_absolute() else tdir / at
+        if not row_path(own) and smd.is_file():
+            points_at = smd
+    row_name = name or own.get("name") or front.name or (tdir.parent.name if tdir.is_file() else tdir.name)
     if not is_row_name(row_name):
         return {"ok": False, "error": f"a row's name is one path segment, got {row_name!r}"}
     skill_path = (str(points_at.resolve()) if in_mask or not relative
                   else Path(os.path.relpath(points_at.resolve(), holder_dir.resolve())).as_posix())
-    row = {"name": row_name,
-           "what_for": what_for or front.description or "",
+    row = {**own, "name": row_name,
+           "what_for": what_for or own.get("what_for") or front.description or "",
            "skill_path": skill_path, **extra}
     if kind != PLAIN:
         speakers = for_kind(kind)
@@ -106,14 +117,18 @@ def add_row(target: str | Path, *, into: str, tree_root: str | Path, kind: str =
     # Surgical in-place rewrite of ONLY this node's SKILL.md (regenerates its generated tail — tables included — from
     # the model; hand-written body preserved), and only then the manifest: a page that cannot be written leaves the
     # manifest as it was.
+    from .wrote import note, standing, take_in
+    was = standing(tree_root)
     try:
-        _rewrite_node_md(holder_dir / "SKILL.md", node, node_dir)
+        taken, aside = take_in(tree_root, tree, was, only=node)
+        _rewrite_node_md(holder_dir / "SKILL.md", node, node_dir, is_localized(tree_root, tree))
     except ValueError as exc:
         return {"ok": False, "error": f"{manifest}: {exc}"}
     tree.save(manifest)
+    note(tree_root, SkillTree.load_written(manifest), was)
 
     return {"ok": True, "node": node.name, "coord": node.coord, "kind": kind, "row": row,
-            "updated": updated, "rows": len(held)}
+            "updated": updated, "rows": len(held), "kept": aside, "taken": taken}
 
 
 def fold(target: str | Path, *, into: str, tree_root: str | Path,

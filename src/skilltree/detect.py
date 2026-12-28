@@ -61,6 +61,7 @@ _registered: list = []
 _held: list | None = None                       # the detectors the entry points gave, read once per process
 _load_errors: list[str] = []                    # the failures of the read `_held` holds
 _refused: dict[tuple[str, str], str] = {}      # (detector, folder) → a row name that was not taken
+_failed: dict[tuple[str, str], str] = {}       # (detector, folder) → why its `detect` ended there
 
 
 def register(detector) -> None:
@@ -97,6 +98,7 @@ def refresh_detectors() -> None:
     global _held
     _held = None
     _load_errors.clear()
+    _failed.clear()
     _refused.clear()                            # a row name refused belongs to the read it was refused in
 
 
@@ -107,10 +109,10 @@ def detectors() -> list:
 
 
 def load_errors() -> list[str]:
-    """The entry points that failed to load in the read `detectors()` holds, each with its reason, and every
-    row a detector offered under a name that is not one path segment."""
-    return list(_load_errors) + [f"{d}: row name {n!r} for {f} is not one path segment"
-                                 for (d, f), n in _refused.items()]
+    """The entry points that failed to load in the read `detectors()` holds, each with its reason, every row a
+    detector offered under a name that is not one path segment, and every folder a detector's `detect` failed on."""
+    return (list(_load_errors) + [f"{d}: row name {n!r} for {f} is not one path segment" for (d, f), n in _refused.items()]
+            + [f"{d}: its detect failed on {f}: {why}" for (d, f), why in _failed.items()])
 
 
 def for_kind(kind: str) -> list:
@@ -131,7 +133,8 @@ def detect_found(folder: Path) -> dict[str, tuple[dict, object]]:
     A row is found once per kind, by the first detector of that kind to return one; the detector named
     with it is the kind's defining one, the first of that kind in the same load, whose heading and
     columns the kind takes wherever a row of it is written. A row whose name is not one path segment is
-    not taken, and is listed by `load_errors`."""
+    not taken, and a detector that fails on the folder finds nothing there: both are listed by `load_errors`, and
+    neither stops the other detectors."""
     from .model import is_row_name
     found: dict[str, tuple[dict, object]] = {}
     defining: dict[str, object] = {}
@@ -139,9 +142,13 @@ def detect_found(folder: Path) -> dict[str, tuple[dict, object]]:
         defining.setdefault(d.kind, d)
         if d.kind in found:
             continue
-        row = d.detect(Path(folder))
+        try:
+            row = dict(d.detect(Path(folder)) or {})
+            _failed.pop((who(d), str(folder)), None)
+        except Exception as exc:                      # a broken plug-in never stops the rest
+            _failed[(who(d), str(folder))] = f"{type(exc).__name__}: {exc}"
+            continue
         if row:
-            row = dict(row)
             row.setdefault("name", Path(folder).name)
             if not is_row_name(row["name"]):          # a name that is not one folder name is never taken
                 _refused[(who(d), str(folder))] = row["name"]
@@ -156,10 +163,16 @@ def detect_rows(folder: Path) -> dict[str, dict]:
 
 
 def check_row(kind: str, row: dict, node_dir: Path) -> list[Problem]:
-    """Every check of every detector of `kind`, run on one row; each problem names the detector it came from."""
+    """Every check of every detector of `kind`, run on one row; each problem names the detector it came from. A check
+    that fails itself is a problem of the row: what it would have said is not known."""
     out: list[Problem] = []
     for d in for_kind(kind):
-        for p in d.check(row, Path(node_dir)) or []:
+        try:
+            found = list(d.check(row, Path(node_dir)) or [])
+        except Exception as exc:
+            found = [Problem("check-failed", f"the detector's check ended in {type(exc).__name__}: {exc}",
+                             why="the row was not checked", fix="mend the detector, or the row it cannot read")]
+        for p in found:
             p.detector = p.detector or who(d)
             if p.level not in LEVELS:
                 p.level = "error"

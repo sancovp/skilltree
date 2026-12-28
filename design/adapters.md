@@ -17,7 +17,7 @@ read through the manifest, `skilltree.json`, and its nodes' own `SKILL.md` files
 layer goes into a node's folder beside its `.claude`, which `discover`, `cohere` and `validate` never read. An agent with
 no module is refused by `adapter`, naming the ones there are.
 
-## `src/skilltree/adapters/__init__.py` — 120 lines
+## `src/skilltree/adapters/__init__.py` — 155 lines
 
 The shared half of every adapter; imported by `codex.py`, `gemini.py`, `cli.py`'s `adapt` and the package's
 `__init__.py`.
@@ -25,14 +25,15 @@ The shared half of every adapter; imported by `codex.py`, `gemini.py`, `cli.py`'
 | lines | what it is | what it does | called by | calls |
 |---|---|---|---|---|
 | 1-8 | the module's docstring | why adapters exist: other agents load skills their own way; what an adapter writes; that the tree is never linked in | — | — |
-| 9-17 | imports | `json`, `re`, `shutil`, `Path`, the model's names (the mask's file name `MASK_FILE` and `compose_summary` among them) and the skill type | — | the model, `skill.Skill` |
-| 18-24 | `SKILLS_DIR`, `MARKER` and `_DESCEND` | the portable folder every adapter writes, `.agents/skills`; the marker file naming what the last layer wrote; the pattern that finds a node's generated Read-descend block, up to the next heading or the end | `layer`, `write_layer`, the tests | — |
-| 25-31 | `_node_dir` | a node's folder in the tree from its path of names, the root's folder being the tree's | `layer`, `codex.write`, `codex._line` | — |
-| 32-50 | `load` | the tree from its manifest, else from the folder's mask, coordinates assigned, and the node a name or coordinate selects (the root when none) with its path of names; refuses a folder with neither and a node the tree lacks | `layer`, `codex.write`, `codex._line`, `gemini.write` | `SkillTree.load`, `mask.load_mask`, `assign_coords`, `find_node` |
+| 9-18 | imports | `hashlib`, `json`, `re`, `Path`, the model's names (the mask's file name `MASK_FILE` and `compose_summary` among them) and the skill type | — | the model, `skill.Skill` |
+| 19-25 | `SKILLS_DIR`, `MARKER` and `_DESCEND` | the portable folder every adapter writes, `.agents/skills`; the marker file naming what the last layer wrote; the pattern that finds a node's generated Read-descend block, up to the next heading or the end | `layer`, `write_layer`, the tests | — |
+| 26-32 | `_node_dir` | a node's folder in the tree from its path of names, the root's folder being the tree's | `layer`, `codex.write`, `codex._line` | — |
+| 33-50 | `load` | the tree from its manifest, else from the folder's mask, addressed as the tree was written, so a tree with no coordinates is reached by its names, and the node a name or coordinate selects (the root when none) with its path of names; refuses a folder with neither and a node the tree lacks | `layer`, `codex.write`, `codex._line`, `gemini.write` | `SkillTree.load_written`, `mask.load_mask`, `find_node` |
 | 51-91 | `layer` | the node's skill then each child's, each read whole through the skill type — from its node's skills folder, or in a mask from its pointer where it lives, a grouping node standing as a skill made from its name, kind and description, and a mask node's rows appended as its tables; the Read-descend block removed and, for a node with children, one descend line per child written by the agent's function; the skill written again with its identity, its description, its version and every other field it carries kept; then the node's positional map, its paths absolute since the agent reads it from another folder; refuses a node whose `SKILL.md` is missing | `codex.write`, `gemini.write` | `load`, `_node_dir`, `node_skills_dir`, `skill_name`, `Skill.read`, `Skill.text`, `position._path_to`, `position.map_identity`, `position.map_text` |
-| 92-109 | `write_layer` | makes `<target>/.agents/skills`, removes every skill folder the marker names (never a link, never another skill), writes each skill of the layer through the skill type and records their names in the marker; returns the folder and the names | `codex.write`, `gemini.write` | `json`, `shutil.rmtree`, `Skill.parse`, `Skill.write` |
-| 110-118 | `adapter` | the adapter module for an agent by its name; refuses a name with none, listing the adapters | `cli.py`'s `adapt`, callers of the library | `codex`, `gemini` |
-| 119-120 | `ADAPTERS` | the names of the agents there are adapters for | callers of the library | — |
+| 92-95 | `_digest` | a page's checksum | `write_layer` | `hashlib` |
+| 96-145 | `write_layer` | makes `<target>/.agents/skills`; refuses, before anything is removed or written, a marker that cannot be read and a skill or a link standing under a name of this layer that no layer before it wrote, and a page of the last layer whose sum is not the marker's; removes the page of every skill the marker names, and its folder when nothing else is in it (never a link, never another skill), a page an older SkillTree's marker gives no sum for kept beside its place as `SKILL-before-<n>.md` unless it is this layer's very page; writes each skill of the layer through the skill type and records their names and sums in the marker; returns the folder, the names and what it kept | `codex.write`, `gemini.write` | `json`, `_digest`, `Skill.parse`, `Skill.write` |
+| 146-154 | `adapter` | the adapter module for an agent by its name; refuses a name with none, listing the adapters | `cli.py`'s `adapt`, callers of the library | `codex`, `gemini` |
+| 155-155 | `ADAPTERS` | the names of the agents there are adapters for | callers of the library | — |
 
 ## `src/skilltree/adapters/codex.py` — 47 lines
 

@@ -17,7 +17,7 @@ import re
 import sqlite3
 from pathlib import Path
 
-from .model import MASK_FILE, TREE_FILE, parse_identity, parse_version
+from .model import MASK_FILE, TREE_FILE, folder_identity, parse_identity, parse_version
 from .position import is_map_dir
 from .skill import Skill
 
@@ -47,8 +47,8 @@ def _corpus(root: Path, exts: "tuple[str, ...] | None"):
 
 
 def _mask_corpus(root: Path):
-    """A mask's corpus: each skill it points at, where it lives, with its node's identity and coordinate —
-    `(SKILL.md, identity, coordinate)`."""
+    """A mask's corpus: each skill it points at, where it lives, with its node's identity, its coordinate and the
+    version the mask keeps it as — `(SKILL.md, identity, coordinate, version or None)`."""
     from .mask import load_mask, pointers
     from .model import skill_name, version_identity
     for node, sdir, version in pointers(load_mask(root)):
@@ -56,7 +56,7 @@ def _mask_corpus(root: Path):
         if md.is_file():
             ident = skill_name(node) if version is None or version == max(node.versions) else \
                 version_identity(node, version)
-            yield md, ident, node.coord
+            yield md, ident, node.coord, version
 
 
 def _read_skill(md: Path, facet_field: str | None = None) -> tuple[str, str, str, str, str, int]:
@@ -80,6 +80,35 @@ def _logical(name: str) -> str:
     return parse_version(name)[0]
 
 
+_TABLE = ("CREATE VIRTUAL TABLE skills USING fts5(name, description, body, tags, "
+          "coord UNINDEXED, path UNINDEXED, facet_value UNINDEXED, version UNINDEXED)")
+
+
+def _index(rows: list[tuple], db_path: str) -> sqlite3.Connection:
+    """The one table every corpus is indexed into, holding `rows`."""
+    con = sqlite3.connect(db_path)
+    con.execute(_TABLE)
+    con.executemany("INSERT INTO skills(name, description, body, tags, coord, path, facet_value, version) "
+                    "VALUES (?,?,?,?,?,?,?,?)", rows)
+    con.commit()
+    return con
+
+
+def _tags(tagger, value: str) -> str:
+    return " ".join(tagger.code_tags(value)) if (tagger and value) else ""
+
+
+def index_texts(pieces, db_path: str = ":memory:", tagger=None) -> sqlite3.Connection:
+    """Index pieces of text that are in no folder, into the table `build_index` fills, for `search` to answer from.
+
+    Each piece is a mapping: `name`, what a hit is known by; `text`, what is searched; and, where the caller has them,
+    `description`, `path`, and `facet`, the value `tagger` turns into tags as `build_index` turns a file's field. Ask
+    `search` for `texts=True` to be given each hit's text back."""
+    return _index([(str(p["name"]), p.get("description") or "", p["text"], _tags(tagger, p.get("facet") or ""),
+                    parse_identity(str(p["name"]))[0] or "", str(p.get("path") or ""), p.get("facet") or "", 1)
+                   for p in pieces], db_path)
+
+
 def build_index(root_dir: str | Path, db_path: str = ":memory:",
                 tagger=None, *, exts: "tuple[str, ...] | None" = None,
                 facet_field: str | None = None) -> sqlite3.Connection:
@@ -99,25 +128,20 @@ def build_index(root_dir: str | Path, db_path: str = ":memory:",
     tags (indexed, so a search can filter by one) and kept as `facet_value` for display. With
     neither, no field is read and no facet exists. SkillTree ships no tagger.
     """
-    con = sqlite3.connect(db_path)
-    con.execute("CREATE VIRTUAL TABLE skills USING fts5(name, description, body, tags, "
-                "coord UNINDEXED, path UNINDEXED, facet_value UNINDEXED, version UNINDEXED)")
     rows = []
     root = Path(root_dir)
     if exts is None and (root / MASK_FILE).is_file() and not (root / TREE_FILE).is_file():
         corpus = _mask_corpus(root)               # a mask: the skills it points at, each by its node's identity
     else:
-        corpus = ((md, None, None) for md in _corpus(root, exts))
-    for md, ident, node_coord in corpus:
+        corpus = ((md, None, None, folder_identity(md.parent)[2] if md.name == "SKILL.md" else None)
+                  for md in _corpus(root, exts))
+    for md, ident, node_coord, kept_as in corpus:
         coord, name, desc, body, facet_value, version = _read_skill(md, facet_field)
+        version = kept_as or version               # the version it is kept as; else what its own field says
         if ident is not None:
             coord, name = node_coord or "", ident
-        tags = " ".join(tagger.code_tags(facet_value)) if (tagger and facet_value) else ""
-        rows.append((name, desc, body, tags, coord, str(md), facet_value, version))
-    con.executemany("INSERT INTO skills(name, description, body, tags, coord, path, facet_value, version) "
-                    "VALUES (?,?,?,?,?,?,?,?)", rows)
-    con.commit()
-    return con
+        rows.append((name, desc, body, _tags(tagger, facet_value), coord, str(md), facet_value, version))
+    return _index(rows, db_path)
 
 
 def _fts_query(q: str) -> str:
@@ -126,19 +150,22 @@ def _fts_query(q: str) -> str:
     return " OR ".join(f'"{t}"' for t in _FTS_TERMS.findall(q))
 
 
-def search(con: sqlite3.Connection, query: str, *, scope_coord: str | None = None,
+def search(con: sqlite3.Connection, query: str | None, *, scope_coord: str | None = None,
            facet: str | None = None, tagger=None, limit: int = 10,
-           newest_only: bool = True) -> list[dict]:
+           newest_only: bool = True, texts: bool = False) -> list[dict]:
     """BM25-ranked search, optionally scoped to a coordinate subtree and/or kept to one facet
     (`facet`: a tag, or a value the tagger's `tag_for` turns into its tag).
     By default it answers with the **newest `version` of each skill** — older versions stay on disk and
-    are reached by their identities; `newest_only=False` answers every version."""
-    match = _fts_query(query)
-    if not match:                          # a query with no word finds nothing
+    are reached by their identities; `newest_only=False` answers every version. A `query` of None with a `facet` asks for
+    everything that carries the facet, in the order indexed, each hit's `score` None. `texts` gives each hit its `text`,
+    the whole body indexed."""
+    alone = query is None and bool(facet)
+    match = _fts_query(query or "")
+    if not match and not alone:            # a query with no word finds nothing
         return []
-    sql = ("SELECT name, coord, description, path, facet_value, version, bm25(skills) AS score "
-           "FROM skills WHERE skills MATCH ?")
-    params: list = [match]
+    sql = (f"SELECT name, coord, description, path, facet_value, version, {'NULL' if alone else 'bm25(skills)'} AS score, "
+           f"{'body' if texts else 'NULL'} FROM skills WHERE {'1' if alone else 'skills MATCH ?'}")
+    params: list = [] if alone else [match]
     if scope_coord:
         sql += " AND (coord = ? OR coord LIKE ?)"
         params += [scope_coord, f"{scope_coord}.%"]
@@ -148,23 +175,25 @@ def search(con: sqlite3.Connection, query: str, *, scope_coord: str | None = Non
             return []
         sql += " AND tags MATCH ?"
         params.append('"' + tag.replace('"', '""') + '"')
-    sql += " ORDER BY score"               # bm25(): lower = better
+    sql += " ORDER BY rowid" if alone else " ORDER BY score"               # bm25(): lower = better
     hits = [{"name": r[0], "coord": r[1], "description": r[2], "path": r[3], "facet_value": r[4],
-             "version": int(r[5]) if str(r[5]).isdigit() else 1, "score": r[6]}
+             "version": int(r[5]) if str(r[5]).isdigit() else 1, "score": r[6], **({"text": r[7]} if texts else {})}
             for r in con.execute(sql, params)]
     if newest_only:
-        # only an identity that carries `-v<N>` is a version; every other hit stands as it is
+        # only an identity that carries `-v<N>` and is that version is one; every other hit stands as it is, a skill
+        # whose author's own name ends so among them
         kept: list[dict] = []
         best: dict[str, tuple[int, dict]] = {}
+        place = {id(h): i for i, h in enumerate(hits)}
         for h in hits:
             number = parse_version(h["name"])[1]
-            if number is None:
+            if number is None or number != h["version"]:
                 kept.append(h)
                 continue
             k = _logical(h["name"])
             if k not in best or number > best[k][0]:
                 best[k] = (number, h)
-        hits = sorted(kept + [h for _, h in best.values()], key=lambda h: h["score"])
+        hits = sorted(kept + [h for _, h in best.values()], key=lambda h: place[id(h)])
     return hits[:limit]
 
 

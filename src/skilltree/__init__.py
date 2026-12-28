@@ -19,9 +19,10 @@ except PackageNotFoundError:
                    if _pyproject.is_file() else "0+unknown")
 
 from .skill import Skill
-from .materialize import materialize
+from .materialize import Crumb, crumbs, materialize
 from .model import (
     PLAIN,
+    Placed,
     SkillTree,
     TreeNode,
     assign_coords,
@@ -31,6 +32,7 @@ from .model import (
     newest,
     parse_identity,
     parse_version,
+    placed,
     rows_table,
     skill_name,
     version_identity,
@@ -41,15 +43,17 @@ from . import position
 from .position import refresh_sections, register_section, unregister_section, write_maps
 from .detect import Detector, Problem, detectors, refresh_detectors, register, unregister
 from .claude_plugin import PluginDetector, read_plugin
+from .plugin_maker import make_plugin
 from .rows import add_row, fold
-from .search import build_index, search, search_tree, search_folder, DEFAULT_EXTS
+from .search import build_index, index_texts, search, search_tree, search_folder, DEFAULT_EXTS
 from .mapper import build_map, write_map
 from .cohere import (
     Finding, cohere, discover, emit, place, unemit,
     render_notifications, write_notifications, watch, NOTIFY_RULE,
 )
 from .validate import Violation, is_valid, validate
-from .mask import covered, enter, export, mask, masks_over, unmask, view
+from .mask import covered, enter, export, listing, mask, masks_over, unmask, view
+from .wrote import AS_WRITTEN, CHANGED, UNKNOWN, Written, written
 from . import adapters
 from .adapters import ADAPTERS, adapter
 
@@ -61,19 +65,21 @@ globals()["tome"] = _rows
 
 __all__ = [
     "Skill", "SkillTree", "TreeNode", "materialize", "validate", "is_valid", "Violation",
+    "placed", "Placed", "crumbs", "Crumb",
     "link_tree", "build_forest", "list_links", "unlink", "project",
     "placements", "missing_placements", "restore_placements", "unproject",
     "position", "write_maps", "register_section", "unregister_section", "refresh_sections",
     "Detector", "Problem", "detectors", "refresh_detectors", "register", "unregister",
-    "PluginDetector", "read_plugin",
+    "PluginDetector", "read_plugin", "make_plugin",
     "add_row", "fold", "rows_table", "find_node", "PLAIN",
     "assign_coords", "skill_name", "parse_identity",
     "parse_version", "version_identity", "logical_name", "newest",
-    "build_index", "search", "search_tree", "search_folder", "DEFAULT_EXTS",
+    "build_index", "index_texts", "search", "search_tree", "search_folder", "DEFAULT_EXTS",
     "build_map", "write_map",
     "discover", "cohere", "emit", "place", "unemit", "Finding",
     "render_notifications", "write_notifications", "watch", "NOTIFY_RULE",
     "adapters", "adapter", "ADAPTERS",
-    "mask", "unmask", "covered", "view", "enter", "export", "masks_over",
+    "mask", "unmask", "covered", "view", "listing", "enter", "export", "masks_over",
+    "written", "Written", "AS_WRITTEN", "CHANGED", "UNKNOWN",
     "__version__",
 ]

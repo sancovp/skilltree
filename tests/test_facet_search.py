@@ -1,7 +1,7 @@
 """A facet on search: a caller's tagger turns one frontmatter field into tags the search can filter by."""
 from pathlib import Path
 
-from skilltree.search import build_index, search
+from skilltree.search import build_index, index_texts, search
 
 
 class Grades:
@@ -56,3 +56,28 @@ def test_with_no_tagger_no_field_is_read(tmp_path: Path):
     assert {h["name"] for h in hits} == {"deploy", "scratch", "rollback"}
     assert all(h["facet_value"] == "" for h in hits)
     assert search(con, "deploy", facet="trusted") == []
+
+
+PIECES = [{"name": "p1", "text": "ship the build", "facet": "trusted"},
+          {"name": "p2", "text": "ship it by hand", "facet": "draft", "path": "/x"},
+          {"name": "p3", "text": "roll it back", "facet": "trusted"}]
+
+
+def test_pieces_of_text_in_no_folder_are_searched_and_given_back():
+    con = index_texts(PIECES, tagger=Grades())
+    hits = search(con, "ship", texts=True)
+    assert {(h["name"], h["text"], h["path"]) for h in hits} == {("p1", "ship the build", ""), ("p2", "ship it by hand", "/x")}
+    assert [h["name"] for h in search(con, "ship", facet="draft", tagger=Grades())] == ["p2"]
+    assert "text" not in search(con, "ship")[0]
+
+
+def test_a_facet_alone_finds_everything_that_carries_it_in_the_order_indexed():
+    con = index_texts(PIECES, tagger=Grades())
+    assert [(h["name"], h["score"]) for h in search(con, None, facet="trusted", tagger=Grades())] == [("p1", None), ("p3", None)]
+    assert search(con, None) == [] and search(con, "", facet="trusted", tagger=Grades()) == []
+
+
+def test_a_skill_whose_authors_name_ends_like_a_version_is_found_beside_its_namesake(tmp_path: Path):
+    for n in ("ship", "ship-v2"):
+        _skill(tmp_path, n, "ship the build", "x")
+    assert {h["name"] for h in search(build_index(tmp_path), "build")} == {"ship", "ship-v2"}

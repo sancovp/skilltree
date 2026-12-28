@@ -471,3 +471,40 @@ def test_a_detectors_cell_that_is_not_text_is_written_as_text(tmp_path: Path, pl
     (flat / "thing" / "ODD").write_text("")
     assert emit(flat, root_forest=True)["ok"]
     assert "| thing | 7 | 3 |" in (flat / ".claude" / "skills" / "0-flat" / "SKILL.md").read_text()
+
+
+def test_a_row_refused_for_its_name_is_one_finding_not_two(tmp_path: Path, plugged):
+    from skilltree.model import rows_table
+    root = _tree(tmp_path)
+    stew = _recipe(tmp_path, "stew")
+    assert add_row(stew / "recipe.txt", into="mains", tree_root=root, kind="recipe", name="stew")["ok"]
+    man = root / "skilltree.json"
+    for bad in ("../../outside", "a/b", "..", "", None):
+        data = json.loads(man.read_text())
+        node = next(n for n in data["skilltree"]["children"] if n.get("rows"))
+        rows = node["rows"]["recipe"]
+        items = rows["items"] if isinstance(rows, dict) else rows
+        items[0]["name"] = bad
+        man.write_text(json.dumps(data))
+        tree = SkillTree.load(man)
+        holder = next(n for n in tree.root.walk() if n.rows)
+        page = next(p for p in (root / "mains" / ".claude" / "skills").glob("*/SKILL.md") if "where-you-are" not in p.parent.name)
+        page.write_text(page.read_text().split("\n## ")[0] + "\n\n" + rows_table(holder, "recipe") + "\n")
+        found = [v for v in validate(root) if "one path segment" in v.message or "not declared" in v.message]
+        assert len(found) == 1 and found[0].severity == "error", (bad, [str(v) for v in found])
+
+
+def test_the_tree_command_takes_what_the_manifest_names_for_a_node_whatever_a_detector_says(tmp_path, plugged):
+    """A tree written with no addresses, a branch of which a detector would take for a thing of its own."""
+    from click.testing import CliRunner
+    from skilltree.cli import main
+    plugged(Recipes())
+    root = materialize(SkillTree(TreeNode("book", "sc", children=[
+        TreeNode("soups", "cor", children=[TreeNode("broth", "ac")]), TreeNode("plain", "ac")])), tmp_path / "t")
+    (root / "soups" / "recipe.txt").write_text("a pot of soup")
+    materialize(SkillTree(TreeNode("stranger")), root / "stranger")
+    (root / "stranger" / "skilltree.json").unlink()
+    (root / "stranger" / "recipe.txt").write_text("no branch of the book")
+    assert [c.name for c in discover(root).root.children] == ["plain"]       # the folders alone cannot tell
+    said = CliRunner().invoke(main, ["tree", str(root)]).output.splitlines()
+    assert said == ["book (sc)", "  plain (ac)", "  soups (cor)", "    broth (ac)"]

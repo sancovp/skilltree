@@ -11,7 +11,7 @@ a mask, one file beside them, with no skill moved, copied or changed — and its
 top layer and opens each branch as the model enters it; for an agent with no plugin, the same tree is written out as
 folders. It is a Python library and a command line, `skilltree`, for Python 3.11 or later, published on PyPI as
 `agent-skilltree`, and it ships as a Claude Code plugin whose skill teaches Claude to install and use it, installed by
-the two `claude plugin` commands of FIRST USE's second paragraph. It also reads any Claude Code plugin — what the plugin
+the two `claude plugin` commands under First use. It also reads any Claude Code plugin — what the plugin
 holds and what Claude Code's own validator says of it — with `skilltree plugin` and `read_plugin`, for the programs
 built on it.
 
@@ -33,19 +33,30 @@ has gone, not with how many skills exist.
 ## Install
 
 ```
+python3 -m venv ~/skilltree-env
+source ~/skilltree-env/bin/activate
 pip install agent-skilltree
 ```
 
 ## First use
 
-The Install line installs the `skilltree` command and the library into the Python it runs in; from a clone of the
-repository, `pip install -e .` installs the same. The mask comes in 1.3.0 and reading a Claude Code plugin in 1.4.0,
-and `skilltree --version` says which version you have; an older one is brought up with `pip install -U agent-skilltree`,
-or `pipx upgrade agent-skilltree` for a `pipx` install. Where a Python refuses a system-wide install (one its maker
-manages), install it in a virtual environment, or with `pipx install agent-skilltree`, which gives you the command alone,
-in an environment of its own; the Python snippets below need the library, so run them with a Python it is installed in
-— the one the Install line ran in, or a virtual environment's: `python3 -m venv ~/skilltree-env`, then
-`~/skilltree-env/bin/pip install agent-skilltree`, and the snippets run with `~/skilltree-env/bin/python`.
+Paste each block below whole, one after another, and they lead from an empty home to a tree, to folders and to a Claude
+Code plugin, on an example of three small skills that they make in `~/my-project`. A name in `<angle brackets>` stands for
+one of your own, and a block marked as text is there to read, not to paste.
+
+SkillTree needs Python 3.11 or later: `python3 --version` says which you have. The Install lines make an environment of
+its own for it, `~/skilltree-env`, step into it and install the `skilltree` command and the library there, which works
+wherever Python does: many a Mac has no `pip` command outside such an environment, and many a Python refuses an install
+outside one. Step into it again, `source ~/skilltree-env/bin/activate`, in each shell you use `skilltree` in and
+in the one you start Claude Code from. An older Python answers the install with "No matching distribution found": take a
+newer one from python.org, or name it in the first line (`python3.12 -m venv ~/skilltree-env`). Where you have `pipx`,
+`pipx install agent-skilltree` gives you the command in every shell, and the command alone: the Python lines below need
+the library, so run them in the environment. From a clone of the repository, `pip install -e .` in its folder, with the
+environment stepped into, installs the same.
+
+`skilltree --version` says which version you have. The mask comes in 1.3.0, reading a Claude Code plugin in 1.4.0, packing
+one in 1.5.0; an older SkillTree is brought up with `pip install -U agent-skilltree`, or `pipx upgrade agent-skilltree`
+for a `pipx` install.
 
 In Claude Code, install the plugin as well, from a shell where Claude Code's `claude` command is
 installed: the plugin is listed in `sancrev-marketplace`, the catalog of its author's plugins (the Marketplace link under
@@ -56,8 +67,13 @@ claude plugin marketplace add sancovp/sancrev-marketplace
 claude plugin install skilltree@sancrev-marketplace
 ```
 
+The install ends with `2 userConfig options not yet set`, which is no fault: both may stay so, and what they are for comes
+below.
+
 The plugin brings three things. The first is the skill that teaches Claude SkillTree: the first time Claude needs the
-`skilltree` command and does not find it, the skill has it run `pip install agent-skilltree` in the Python on its PATH.
+`skilltree` command and does not find it, the skill has it install SkillTree with the `python3` of the shell Claude Code
+was started from; where that Python refuses, or its folder is not on the PATH, with `pipx`, or into `~/skilltree-env`, the
+environment the Install lines make. After those lines it is there already, and the skill installs nothing.
 The second is the mod, a module of hooks Claude Code runs inside itself, which shows Claude Code's list of skills
 through the tree and opens a branch when Claude enters it. The third is the position hook, which shows Claude where it
 stands each time it reads into a tree. The mod and
@@ -69,10 +85,10 @@ needs naming here only when it is kept outside that walk — a mask in one folde
 `skilltree-mask.json` or the folder holding one, several separated by commas. `remedy` is the line the plugin puts under
 a folder's skills no tree covers, `{folder}` in it standing for that folder (`skilltree view --remedy` takes the same).
 `claude plugin configure skilltree@sancrev-marketplace` shows both, and saves them from a JSON object of one-line
-strings on its standard input:
+strings on its standard input, `<your folder>` below standing for the folder that holds your mask:
 
-```bash
-echo '{"masks": "/path/to/skilltree-mask.json"}' | claude plugin configure skilltree@sancrev-marketplace --values-stdin
+```text
+echo '{"masks": "<your folder>/skilltree-mask.json"}' | claude plugin configure skilltree@sancrev-marketplace --values-stdin
 ```
 
 Once installed, `claude plugin list` shows `skilltree@sancrev-marketplace` enabled, and a new session's skills hold
@@ -80,33 +96,74 @@ Once installed, `claude plugin list` shows `skilltree@sancrev-marketplace` enabl
 
 Then point it at a project: the folder that holds a `.claude/skills` folder, or a `.claude` folder itself. A skill is a
 folder in it holding a `SKILL.md` whose frontmatter carries a `name` and a `description` — `skilltree validate`, which
-checks a tree, refuses a node whose skill lacks either. Say the project holds three skills in its `.claude/skills`,
-`build`, `deploy` and `rollback`, each written as `.claude/skills/deploy/SKILL.md` is:
+checks a tree, refuses a node whose skill lacks either. This makes the example, a project with three skills, `build`,
+`deploy` and `rollback` (a `~/my-project` of your own would be written into: move it away first):
 
-```markdown
+```bash
+mkdir -p ~/my-project/.claude/skills/build ~/my-project/.claude/skills/deploy ~/my-project/.claude/skills/rollback
+cat > ~/my-project/.claude/skills/build/SKILL.md <<'EOF'
+---
+name: build
+description: build the project and run its tests
+---
+
+The steps the skill teaches.
+EOF
+cat > ~/my-project/.claude/skills/deploy/SKILL.md <<'EOF'
 ---
 name: deploy
 description: ship the current branch to production, and roll it back if a check fails
 ---
 
 The steps the skill teaches.
+EOF
+cat > ~/my-project/.claude/skills/rollback/SKILL.md <<'EOF'
+---
+name: rollback
+description: put the last good release back
+---
+
+The steps the skill teaches.
+EOF
 ```
 
-Run these in order — see what shape it is in, lay a tree over it, check it, see the tree and what Claude Code will be
-shown, walk into a branch and search it (`~/my-project` stands for your own project folder and `--name` for the name its
-root takes; with other skills than these three, read each address from what `tree` prints). Every set of skills is
-rooted: a folder of skills with no single root is a tree owed its root, never a valid shape — SkillTree calls such a
-folder a bare forest, and `cohere` reports one until a tree is laid over it:
+Every set of skills is rooted: a folder of skills with no single root is a tree owed its root, never a valid shape —
+SkillTree calls such a folder a bare forest, and `cohere` reports one until a tree is laid over it. For skills of your
+own, put your project's folder in place of `~/my-project` and the name its root is to take after `--name`. Point `cohere`,
+`mask` and `emit` at the folder the skills belong to, never at the skills folder inside it: `~/my-project`, not
+`~/my-project/.claude/skills`, and for your own user-level skills `~/.claude`.
 
 ```bash
-skilltree cohere ~/my-project            # a flat pile: a bare forest, its skills not yet addressed (uncoordinated); exits 1
-skilltree mask ~/my-project --name my-project   # lay a tree over the skills where they are: one file, nothing moved
-skilltree validate ~/my-project          # every skill the mask points at loads
-skilltree tree ~/my-project              # 0-my-project, and under it 0.1-build, 0.2-deploy, 0.3-rollback
-skilltree view ~/my-project              # what Claude Code's list shows: the root and its children, each by its identity
-skilltree enter 0.2-deploy --tree ~/my-project   # what a model gets when it enters 0.2: its skill, its children, where it stands
-skilltree search ~/my-project "deploy rollback" --scope 0.2   # rank only inside the branch at 0.2
+skilltree cohere ~/my-project
+skilltree mask ~/my-project --name my-project --dry-run
+skilltree mask ~/my-project --name my-project
+skilltree validate ~/my-project
+skilltree tree ~/my-project
+skilltree view ~/my-project
+skilltree enter 0.2-deploy --tree ~/my-project
+skilltree search ~/my-project "deploy rollback" --scope 0.2
 ```
+
+`tree` answers:
+
+```text
+0-my-project (sc)
+  0.1-build (skill)
+  0.2-deploy (skill)
+  0.3-rollback (skill)
+```
+
+What each does, line by line:
+
+1. `cohere` says what shape the folder is in: a flat pile, a bare forest whose skills have no address yet
+   (uncoordinated). It exits 1, as it does whenever it finds something.
+2. `mask --dry-run` prints the tree it would lay, and writes nothing.
+3. `mask` lays the tree over the skills where they are: one file, nothing moved.
+4. `validate` checks that every skill the mask points at loads.
+5. `tree` shows the tree, every skill by its address. With skills of your own, read each address from here.
+6. `view` shows what Claude Code's list will show: the root and its children, each by its identity.
+7. `enter` shows what a model gets when it enters `0.2-deploy`: its skill, its children, where it stands.
+8. `search --scope 0.2` ranks only inside the branch at `0.2`.
 
 `mask` writes one file, `skilltree-mask.json`, beside `.claude` (inside it, when the folder masked is a `.claude` folder
 itself), and moves, copies and writes into no skill: each node of the tree points at its skill where it is. One root is
@@ -125,9 +182,12 @@ masked, so an arranged mask is never overwritten, and a folder a tree in folders
 it or above it, the folder form's manifest, described below). That starting tree has the tree's form but not
 yet its meaning: every skill not in a folder below is a child of the root, so Claude Code's list shows the root and
 each of them, one line apiece, and grows shorter only as skills are put under branches. Which skill belongs under which
-is arranged by you, or by Claude reading the skills, moving nodes in the mask through the library — here `rollback` put under `deploy` (for your own project, its path and two of its skills' names):
+is arranged by you, or by Claude reading the skills, moving nodes in the mask through the library. This puts `rollback`
+under `deploy`: it writes the lines that do it into a file, `~/arrange.py`, and runs them (for your own project, put its
+folder and two of its skills' names in their place):
 
-```python
+```bash
+cat > ~/arrange.py <<'EOF'
 from pathlib import Path
 from skilltree import SkillTree
 
@@ -136,24 +196,67 @@ tree = SkillTree.load(path)
 rollback = next(c for c in tree.root.children if c.name == "rollback")
 deploy = next(c for c in tree.root.children if c.name == "deploy")
 tree.root.children.remove(rollback)
-deploy.children.append(rollback)            # rollback now sits under deploy: 0.2.1-rollback
+deploy.children.append(rollback)
 tree.save(path)
+EOF
+python ~/arrange.py
+skilltree tree ~/my-project
 ```
 
-After it, `skilltree tree ~/my-project` shows `0.2.1-rollback` under `0.2-deploy`. `skilltree place <skill folder>
---into <node> --tree ~/my-project` puts a skill from anywhere under a node, as a pointer; `--into` takes the node's
-identity, address or name. It moves no node: a skill the tree already points at, placed under another node, is
-pointed at by two nodes. A skill placed again under the node it already sits under becomes that child's next version,
-the earlier kept: after the arrangement, `skilltree place ~/my-project/.claude/skills/rollback --into 0.2 --tree
-~/my-project` gives `0.2.1-rollback-v2`. Moving a node is the library's, as above. `cohere` exits 1 while it finds a drift — a flat pile with no root, a skill renamed or moved
-by hand, a skill no node points at, which it names with the `place` line that puts it under a node — and 0 once the
-tree is coherent. Your user-level skills are masked the same way: `skilltree mask ~/.claude` writes the file inside
+Now `rollback` sits under `deploy`:
+
+```text
+0-my-project (sc)
+  0.1-build (skill)
+  0.2-deploy (skill)
+    0.2.1-rollback (skill)
+```
+
+`skilltree place <skill folder> --into <node> --tree <folder>` puts a skill from anywhere under a node, as a pointer;
+`--into` takes the node's identity, address or name. This makes a skill outside the project and places it under `deploy`:
+
+```bash
+mkdir -p ~/more-skills/announce
+cat > ~/more-skills/announce/SKILL.md <<'EOF'
+---
+name: announce
+description: tell the team what was shipped
+---
+
+The steps the skill teaches.
+EOF
+skilltree place ~/more-skills/announce --into 0.2 --tree ~/my-project
+skilltree tree ~/my-project
+skilltree cohere ~/my-project
+```
+
+`tree` shows it beside `rollback`, and `cohere` says that the tree is coherent:
+
+```text
+0-my-project (sc)
+  0.1-build (skill)
+  0.2-deploy (skill)
+    0.2.1-rollback (skill)
+    0.2.2-announce (skill)
+```
+
+`place` moves no node: a skill the tree already points at, placed under another node, is pointed at by two nodes. A skill
+placed again under the node it already sits under becomes that child's next version, the earlier kept: `announce` placed
+once more would be `0.2.2-announce-v2`. Moving a node is the library's, as above. `cohere` exits 1 while it finds a drift —
+a flat pile with no root, a skill renamed or moved by hand, a skill no node points at, which it names with the `place`
+line that puts it under a node — and 0 once the tree is coherent. Your user-level skills are masked the same way: `skilltree mask ~/.claude` writes the file inside
 `~/.claude`, and the plugin reads that mask from every session.
 
-Then start a new Claude Code session in the project with the plugin installed — the list of skills is sent when a
-session starts or is compacted, so a session already running keeps the list it was sent. Its list shows the tree's root
-and its children, each by its identity — after the arrangement above `0-my-project`, `0.1-build` and `0.2-deploy`, and
-before it `0.3-rollback` too — in place of the flat pile, and
+Then start a new Claude Code session in the project, with the plugin installed and from a shell that has stepped into the
+environment. Leave it with `/exit`, and you are back where you were:
+
+```bash
+(cd ~/my-project && claude)
+```
+
+The list of skills is sent when a session starts or is compacted, so a session already running keeps the list it was sent.
+Its list shows the tree's root
+and its children, each by its identity — here `0-my-project`, `0.1-build` and `0.2-deploy` — in place of the flat pile, and
 every skill outside the tree as before, with one line under the skills of each folder no tree covers — your own
 `~/.claude` among them until you mask it — saying they are not under a tree and giving `skilltree mask <folder>`; a node
 deeper down, `0.2.1-rollback`, is reached by entering its branch.
@@ -169,21 +272,61 @@ use the skill `0.2-deploy`. A list still showing the flat pile means the mod is 
 enabled, or is older than 1.3.0 and carries no mod — `claude plugin list` shows which, and `claude plugin update
 skilltree@sancrev-marketplace` brings it up, applied when Claude Code starts again; or the `skilltree` command is not on
 the PATH Claude Code was started with — start Claude Code from a shell where `skilltree --version` answers; or this
-Claude Code does not run a plugin's hooks module (the mod is proven on Claude Code 2.1.336; `claude --version` says
-which you have, and `claude update` updates it), and to a Claude Code that cannot run it the tree is given as folders, by `export`
+Claude Code does not run a plugin's hooks module (`claude update` brings one that does), and to a Claude Code that cannot run it the tree is given as folders, by `export`
 below. Without the plugin, Claude Code shows the skills exactly as it did before the mask.
 
-To take the tree off, `skilltree unmask ~/my-project` removes the mask's file, and its arrangement with it; the folder
-is exactly as it was.
+Another program that shows an agent its skills — not Claude Code, or a tool of your own — gets the same list from
+`skilltree listing <folder>`: give it, on standard input, the JSON list of skills the program would show, each with a
+`name` and, where known, the `path` of its `SKILL.md`, and show what it prints back, each mask's top layer in place of the
+skills it covers. Where that program keeps skills in a folder of its own, `skilltree mask <folder> --skills <that skills
+folder>` puts them under the same tree, and `skilltree enter <node> --tree <folder> --tool <name>` gives a node's page worded
+for the tool its agent enters a node with, or `--shell` for an agent that runs commands.
 
-To give the tree to a Claude Code without the plugin, `skilltree export ~/my-project ~/my-tree` writes it out as
-folders, into a target folder that is new or empty (it refuses one that holds anything): each node a folder of its own holding its skill, copied, the target of every row it holds copied with it
+To give the tree to a Claude Code without the plugin, `skilltree export` writes it out as folders, into a target folder that is new or empty (it refuses one that holds anything): each node a folder of its own holding its skill, copied, the target of every row it holds copied with it
 (a row points at something beside the skills that is not a skill, a Claude Code plugin among them, below), and a
 branch's skill ending with breadcrumbs — one
 line per child naming the child's `SKILL.md` — that the Read tool follows, which Claude Code answers by loading that
-folder's skills; the tree's manifest, the file recording its shape, is `skilltree.json`, and `skilltree validate
-~/my-tree` checks it. `skilltree emit <folder> --root-forest` makes the same form in place from a flat folder, moving
+folder's skills; the tree's manifest, the file recording its shape, is `skilltree.json`, and `skilltree validate` checks it:
+
+```bash
+skilltree export ~/my-project ~/my-tree
+skilltree validate ~/my-tree
+```
+
+Start that Claude Code in `~/my-tree`:
+
+```bash
+(cd ~/my-tree && claude)
+```
+
+It is offered the root's skill alone, and goes down by reading the files the breadcrumbs name. `skilltree emit <folder> --root-forest` makes the same form in place from a flat folder, moving
 every skill into a folder of its own and recording each move, so `skilltree unemit` puts everything back byte for byte.
+
+To hand your skills to someone else, `skilltree pack` makes a Claude Code plugin of them, in a folder that is new or
+empty: a masked folder or a tree in folders becomes a plugin whose one listed skill is the tree's root, the rest of the
+tree beneath it, and a folder of skills with no tree over it a plugin that lists each of them. It asks Claude Code's own
+validator before it writes anything, so what Claude Code refuses is not made; where there is no `claude` command it says
+the plugin was not checked. Everything in a skill's folder goes along: `pack` names the files whose names begin with a
+dot, and refuses a link that leads out of the folder, since the plugin would hold what it leads to. `--parts <folder>` puts that folder's files into the plugin beside the skills — a
+`README.md`, an `agents/` folder — and `--manifest <file>` takes a JSON file of further `plugin.json` keys. Run it again
+after your skills change: it replaces what it wrote and keeps what you added.
+
+`claude plugin validate` is Claude Code's own check of a plugin. It ends in "Validation passed"; the lines it marks with a
+cross before that, for a README, a licence and an icon, are what Anthropic's public plugin directory asks of a plugin
+handed in there, and do not count against yours — `--parts` and `--manifest` put them in when you want them.
+
+```bash
+skilltree pack ~/my-project ~/my-plugin --version 1.0.0 --description "how we ship" --author "you"
+claude plugin validate ~/my-plugin
+```
+
+The plugin is made and checked. This starts a session of Claude Code with it, whose list of skills shows
+`my-plugin:0-my-project`; leave the session with `/exit`:
+
+```bash
+claude --plugin-dir ~/my-plugin
+```
+
 Codex and Gemini walk either form through `skilltree adapt codex <folder>` and `skilltree adapt gemini <folder>
 <target>`, which write the layer of the node they stand at into the `.agents/skills/` folder each reads: for Codex in the
 node's own folder, for Gemini in the target, the folder Gemini reads its skills from.
@@ -193,15 +336,35 @@ package registers under the Python entry-point group `skilltree.detectors`. Skil
 Claude Code plugin — any plugin, another maker's or your own, not only SkillTree's: a folder holding
 `.claude-plugin/plugin.json` — and `skilltree detectors` lists every detector installed. `skilltree plugin <folder>`
 asks Claude Code's own validator, `claude plugin validate`, what the plugin holds, and prints its name and version, a
-line counting its parts, one line per kind of part naming them, and every error and warning the validator gives. Say
-the project also holds a plugin in `kit`, beside its `.claude`: its `kit/.claude-plugin/plugin.json` is `{"name":
-"kit", "version": "2.0.0", "description": "the kit plugin", "author": {"name": "you"}}` (a manifest with no `author`
-draws a warning from the validator), with one skill in `kit/skills/lint/SKILL.md`, written as `deploy`'s is above, and one hook,
-`kit/hooks/hooks.json` holding `{"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command",
-"command": "true"}]}]}}`:
+line counting its parts, one line per kind of part naming them, and every error and warning the validator gives. This
+puts a plugin into the project, in `kit` beside its `.claude`, with one skill and one hook, and reads it (a manifest with
+no `author` draws a warning from the validator):
 
 ```bash
-skilltree plugin ~/my-project/kit       # kit 2.0.0 — 1 skill · 1 hook, then hooks: PreToolUse and skills: kit:lint
+mkdir -p ~/my-project/kit/.claude-plugin ~/my-project/kit/skills/lint ~/my-project/kit/hooks
+cat > ~/my-project/kit/.claude-plugin/plugin.json <<'EOF'
+{"name": "kit", "version": "2.0.0", "description": "the kit plugin", "author": {"name": "you"}}
+EOF
+cat > ~/my-project/kit/skills/lint/SKILL.md <<'EOF'
+---
+name: lint
+description: find what is untidy in the code
+---
+
+The steps the skill teaches.
+EOF
+cat > ~/my-project/kit/hooks/hooks.json <<'EOF'
+{"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "true"}]}]}}
+EOF
+skilltree plugin ~/my-project/kit
+```
+
+It answers:
+
+```text
+kit 2.0.0 — 1 skill · 1 hook
+  hooks: PreToolUse
+  skills: kit:lint
 ```
 
 It needs Claude Code's `claude` command on the PATH: without it, it prints the plugin's name and version, `its parts
@@ -225,23 +388,40 @@ it lays the tree, so a plugin is put there before the project is masked, and `em
 makes a tree in folders; `validate` runs the validator on each such row, so a plugin Claude Code refuses makes
 `validate` refuse the tree until the plugin is fixed.
 
-From Python, run from an empty folder:
+A tree can be made from Python alone, with no skills to begin from. This writes one into `~/first-tree/out` and shows it;
+the last line of the program holds when every branch can be walked:
 
-```python
+```bash
+mkdir -p ~/first-tree
+cat > ~/first-tree/first_tree.py <<'EOF'
+from pathlib import Path
 from skilltree import SkillTree, TreeNode, materialize, validate
 
+out = Path.home() / "first-tree" / "out"
 tree = SkillTree(TreeNode("root", "sc", children=[TreeNode("debug", "cor"), TreeNode("explain", "cor")]))
-materialize(tree, "out/", coords=True)    # write it to disk, each skill named by its identity (0-root, 0.1-debug, 0.2-explain)
-assert validate("out/") == []             # every branch can be walked
+materialize(tree, out, coords=True)
+assert validate(out) == []
+EOF
+python ~/first-tree/first_tree.py
+skilltree tree ~/first-tree/out
 ```
 
-Like the arrangement above, it runs in a Python where `agent-skilltree` is installed. It prints nothing when the tree is
-valid, and leaves the tree in `out/` in the folder it runs from, apart from any project, where `skilltree tree out/`
-shows it.
+```text
+0-root (sc)
+  0.1-debug (cor)
+  0.2-explain (cor)
+```
 
-Each node names its kind, which says what its skill holds: `skill` a plain skill, `sc` a skill chain (a sequence of
+`materialize` writes into a folder that is new or empty, or over the tree it wrote there before; a folder that holds anything of yours it refuses, and leaves as it was. Each node names its kind, which says what its skill holds: `skill` a plain skill, `sc` a skill chain (a sequence of
 skills composed into one), `cor` a chain of reasoning, `ac` an attention chain. Here the root is a skill chain over two
 chains of reasoning.
+
+To take a tree off a project, `unmask` removes the mask's file, and its arrangement with it; the skills are exactly as they
+were:
+
+```bash
+skilltree unmask ~/my-project
+```
 
 ## Its interface
 
@@ -252,18 +432,19 @@ The command line, `skilltree <command>`:
 
 | command | what it does |
 |---|---|
-| `mask <folder> [--name N]` | lay a tree over a folder's skills where they are: one file, `skilltree-mask.json`, every node pointing at its skill, nothing moved |
+| `mask <folder> [--name N] [--skills S] [--dry-run]` | lay a tree over a folder's skills where they are: one file, `skilltree-mask.json`, every node pointing at its skill, nothing moved; `--skills` takes in a skills folder kept elsewhere, and `--dry-run` prints the tree and writes nothing |
 | `unmask <folder>` | take the mask off; nothing else was written |
 | `view <folder> [--json] [--mask M] [--also D] [--remedy R]` | what Claude Code's list of skills shows a session standing at that folder: each mask's top layer, the skills it stands in place of, and each folder of skills no tree covers with the line that says how to bring it under one |
-| `enter <node> --tree <folder> [--mask M] [--also D]` | what a model gets when it enters a node of a mask: its skill, read where it lives, its children, where it stands |
+| `listing <folder> [--mask M] [--also D] [--remedy R]` | any program's list of skills, read as JSON on standard input, as it should be shown: each mask's top layer in place of the skills it covers, every other skill as given, and a note under each folder no tree covers |
+| `enter <node> --tree <folder> [--mask M] [--also D] [--tool T] [--shell]` | what a model gets when it enters a node of a mask: its skill, read where it lives, its children, where it stands, and how it enters the next — by the Skill tool, by tool `T`, or by running this command |
 | `export <folder> <target>` | write a mask out as a tree of folders in an empty folder, every skill and every row's target copied, checked by `validate` — the form an agent with no plugin walks |
-| `discover <root>` · `tree <root>` | read the tree that is actually on disk and print it, every skill by its address and kind: `discover` reads the folders alone, and `tree` takes each node's kind from the manifest or the mask beside the tree when there is one |
-| `cohere <root>` | report where a tree has drifted from its recorded shape — in a mask, a skill moved, renamed or gone, or a skill no node points at; exits 1 on any drift |
+| `discover <root>` · `tree <root>` | read the tree that is actually on disk and print it, every skill by its address and kind: `discover` reads the folders alone, and `tree` takes from the manifest or the mask beside the tree, when there is one, each node's kind and which folders are nodes |
+| `cohere <root>` | report where a tree has drifted from its recorded shape — in a mask, a skill moved, renamed or gone, a skill no node points at, or a plugin beside it that no row points at; exits 1 on any drift |
 | `emit <root> [--root-forest] [--name N] [--localize]` | a tree in folders: rewrite addresses and breadcrumbs in place; `--root-forest` turns a flat folder into a tree of folders, moving each skill whole and recording every move |
-| `unemit <root>` | a tree in folders: undo the last journaled step — a tree-making `emit` or a `place` — exactly; run again, the step before |
+| `unemit <root>` | a tree in folders: undo the last journaled step — a tree-making `emit` or a `place` — exactly; what you wrote or put there since the step is kept in `.skilltree-kept` in that folder, and named; run again, the step before |
 | `place <skill> --into <node> --tree <root> [--name N] [--kind K] [--description D] [--localize]` | put a skill under a node: a new name becomes a new child, a name the node has becomes that child's next version, the earlier kept and the newest the one entered; in a mask a pointer, in folders a copy |
 | `relink <root> [--localize]` | a tree in folders: rewrite only the breadcrumb paths, relative (what you ship) or absolute for this machine |
-| `build <manifest> <root> [--localize]` | write a tree of folders from its manifest, then check it |
+| `build <manifest> <root> [--localize] [--keep-mine-beside]` | write a tree of folders from its manifest, then check it: into a new or empty folder, or over a tree of SkillTree's own; a folder that holds anything else, or a tree with a page changed by hand, is refused, and left as it was; with `--keep-mine-beside` each changed page is copied into `<root>/.skilltree-kept` first, and named |
 | `validate <root>` | check that every node loads and every breadcrumb, or in a mask every pointer, leads somewhere |
 | `map <folder> [--write]` | render any folder as one addressed index file |
 | `search <folder> <query> [--scope C] [--ext E] [--limit N] [--all-versions]` | ranked search over any folder, optionally inside one branch; a skill kept in several versions answers with its newest unless every version is asked for; each hit's `version` is the skill's `version` field when it is a whole number, and 1 otherwise |
@@ -271,18 +452,20 @@ The command line, `skilltree <command>`:
 | `adapt codex\|gemini <root> [<target>] [--node N]` | write the layer of a node — its skill and each child's, with their summaries — into the `.agents/skills/` folder Codex or Gemini reads, each skill saying how to descend under that agent; Gemini needs `<target>`, the folder it reads its skills from, and Codex's defaults to the node's own folder |
 | `detectors` | list the detectors installed: the Claude Code plugin detector SkillTree ships, and each kind a package has taught it |
 | `plugin <folder> [--json]` | read the Claude Code plugin in a folder — any plugin, not only SkillTree's — through Claude Code's own validator: its name, version and parts by kind, and every error and warning the validator gives; exits 1 on an error, or when the folder holds no plugin |
-| `project <root> <target> [--policy progressive\|flat] [--link absolute\|relative] [--node N]` | a tree in folders: surface it into a skills folder as links, the place recorded so a link removed is reported and restored |
+| `pack <folder>... <target> [--name N] [--version V] [--description D] [--author A] [--manifest F] [--parts P]` | make a Claude Code plugin in `<target>` of the tree or the skills in each folder: a tree is listed as its root and walked down from it, skills with no tree over them are listed each; read by Claude Code's validator before it is written, and refused, exit 1, on an error; `--name` defaults to the target folder's name |
+| `project <root> <target> [--policy progressive\|flat] [--link absolute\|relative] [--node N]` | a tree in folders: surface it into a skills folder as links, the place recorded so a link removed is reported and restored; a file, a folder or a link of yours under a link's name is refused, never replaced |
 | `unproject <root> <target>` | retire a place a tree was projected into: its links removed and its record dropped |
 | `position [<root>] [--node N] [--all] [--hook]` | write and show a node's positional map — where it is, the path down to it, every top-level branch and the siblings at each level; `--hook` is the hook the plugin installs, run after every Read |
 | `notify [<root>] [--every F] [--rules-dir D] [--remedy TEXT]` · `watch [<root>] [--every F] [--interval S] [--once] [--remedy TEXT]` | write the tree's health into one notice file, `00-system-notifications.md` in `~/.claude/rules` or `--rules-dir`, once or on a timer; `--every` names every folder under it whose skills no tree covers |
 | `demo` | build a small tree, walk it, check it, break it, and show the check catching the break |
 
-The library, `import skilltree`, by part (`skilltree.__all__` lists every name): `Skill` (one skill folder, read and written whole), `SkillTree`, `TreeNode`, `parse_identity`, `parse_version`, `version_identity`,
-`logical_name` and `newest` (the model), `materialize` and `validate` (write and
-check), `discover`, `cohere`, `emit`, `place`, `unemit` and `watch` (coherence), `project`, `link_tree` and `build_forest` (surfacing), `Detector`, `Problem`, `detectors`, `refresh_detectors`, `register`, `add_row` and `fold` (detectors and rows), `PluginDetector` and `read_plugin` (the Claude Code plugin), `build_map`, `build_index` and `search` (navigation), and `adapters`,
+The library, `import skilltree`, the names a program builds on, by part (`skilltree.__all__` lists every name the package gives, these and the smaller ones that serve them): `Skill` (one skill folder, read and written whole), `SkillTree`, `TreeNode`, `parse_identity`, `parse_version`, `version_identity`,
+`logical_name` and `newest` (the model), `placed` (where each node stands), `materialize`, `crumbs` and `validate` (write, read back and
+check), `discover`, `cohere`, `emit`, `place`, `unemit` and `watch` (coherence), `project`, `link_tree` and `build_forest` (surfacing), `Detector`, `Problem`, `detectors`, `refresh_detectors`, `register`, `add_row` and `fold` (detectors and rows), `PluginDetector`, `read_plugin` and `make_plugin` (the Claude Code plugin, read and made), `build_map`, `build_index`, `index_texts` and `search` (navigation), and `adapters`,
 `adapter` and `ADAPTERS` (other coding agents), `position`, `write_maps`, `register_section`, `refresh_sections`, `placements`,
 `missing_placements`, `restore_placements` and `unproject` (the positional map and the places a tree is projected into),
-and `mask`, `unmask`, `covered`, `view`, `enter`, `export` and `masks_over` (the mask).
+`written` (what SkillTree wrote in a tree and what somebody changed since: a `Written` for the manifest and for each page, its `how` one of `AS_WRITTEN`, `CHANGED` and `UNKNOWN`),
+and `mask`, `unmask`, `covered`, `view`, `listing`, `enter`, `export` and `masks_over` (the mask).
 
 </details>
 
@@ -332,8 +515,7 @@ hands it to the model the moment it Reads into a node. So a model deep in a tree
 Python 3.11 or later and the `click` package, which pip installs with it. Search uses SQLite's FTS5, which ships with
 Python. A mask is shown to the model by the plugin's mod, so it needs a Claude Code that runs a plugin's hooks
 module; without it, `skilltree view` and `enter` still print what the mod would show. Reading a Claude Code plugin needs
-Claude Code's `claude` command on the PATH, at a version whose `claude plugin validate --json` reports a plugin's parts
-(the detector is proven on Claude Code 2.1.337); without it the plugin detector says it could not read the plugin, and everything else works. Walking a tree by its breadcrumbs needs a coding
+Claude Code's `claude` command on the PATH, at a version whose `claude plugin validate --json` reports a plugin's parts, which `claude update` brings; without it the plugin detector says it could not read the plugin, and everything else works. Walking a tree by its breadcrumbs needs a coding
 agent whose file reader loads a folder's skills when it reads a file there, as Claude Code's does; Codex and Gemini,
 which load skills from an `.agents/skills/` folder instead, walk the same tree through `skilltree adapt`.
 
@@ -358,6 +540,14 @@ which load skills from an `.agents/skills/` folder instead, walk the same tree t
 | **1.2.0** | detectors read once: the installed detectors found once per process and held, with one name that finds them again, so a program measuring many folders pays for the entry points once; a manifest with no `skilltree` key refused in words; emit's message true for a folder of one skill. | reached |
 | **1.3.0** | the tree in place: a tree laid over a folder's skills where they are, nothing moved, and the plugin's mod showing Claude Code its top layer and opening each node as the model enters it; every folder of skills no tree covers announced; the folder form kept as what a mask is exported to. | reached |
 | **1.4.0** | the Claude Code plugin detector: SkillTree recognizes a plugin in a folder and reads its parts through Claude Code's own validator, for every program built on it; and every fault the reviews of 1.3.0 found, fixed. | reached |
+| **1.4.1** | nothing you wrote is lost and every hint works: `map --write` refuses to replace a `CLAUDE.md` it did not write, and `cohere`, `mask` and `emit --root-forest`, pointed at a skills folder, name the folder to point at. | reached |
+| **1.5.0** | the base plugin maker: a tree, or a folder of skills, packed into a Claude Code plugin with one command, listed as its root alone and checked by Claude Code's own validator before it is given out. | reached |
+| **1.6.0** | one list for every agent, and nothing you wrote lost anywhere: any program's list of skills shown through the tree, a mask shown before it is written, two skills whose names differ by `-v2` kept apart, notes under a node's page kept, and every step that is refused refused before anything changes. | reached |
+| **1.6.1** | only SkillTree's own lines are rewritten: `relink` leaves every sentence of yours as it stands, and a page saved with Windows line endings does not grow. | reached |
+| **1.6.2** | a command pointed at `.`, the folder you stand in, calls the folder by its own name, and `relink` leaves a sentence written beside its instruction alone. | reached |
+| **1.7.0** | a first use you can paste, and a program's own trees: every command of this page runs as it stands in a Mac's Terminal, from the install to the checked plugin; and a program built on SkillTree writes a tree over the one that stands there with nobody's file lost, asks where each node stands, keeps keys of its own in the manifest and reads a page's breadcrumbs back. | reached |
+| **1.7.1** | no slip of a folder's name loses your work: `build` writes only into a new or empty folder or over a tree of its own, `unemit` keeps what you did since the step it undoes, and `project`, `adapt` and `emit` take away only what SkillTree wrote. | reached |
+| **1.7.2** | a way on that keeps everything: where a tree was changed since SkillTree wrote it, `build --keep-mine-beside` copies each changed file aside, names it and goes on, and a program asks what SkillTree wrote in a tree, and what somebody changed since, with one call, `written`. | reached |
 
 ## Links
 

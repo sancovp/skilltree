@@ -7,19 +7,19 @@ import tempfile
 import click
 
 from .materialize import materialize, node_skill_md
-from .model import ManifestError, SkillTree, TreeNode
+from .model import ManifestError, Refused, SkillTree, TreeNode
 from .validate import validate
 from .skill import Skill
 
 
 class _Group(click.Group):
-    """The command group: a file read as a tree's manifest that is not one is refused in one line naming it, exit 1,
-    whichever command read it."""
+    """The command group: a file read as a tree's manifest that is not one, and a place that holds what is someone's,
+    are refused in one line naming it, exit 1, whichever command met it."""
 
     def invoke(self, ctx: click.Context):
         try:
             return super().invoke(ctx)
-        except ManifestError as e:
+        except (ManifestError, Refused) as e:
             click.echo(f"✗ {e}", err=True)
             raise SystemExit(1)
 
@@ -30,21 +30,21 @@ def main() -> None:
     """SkillTree — a nested tree of skill dirs wired by Read-breadcrumbs (validated)."""
 
 
+def _show(node: TreeNode, depth: int = 0) -> None:
+    """A node and everything beneath it, one line each: its identity and its kind."""
+    from .model import skill_name
+    click.echo("  " * depth + f"{skill_name(node)} ({node.kind})")
+    for c in node.children:
+        _show(c, depth + 1)
+
+
 @main.command(name="discover")
 @click.argument("root", type=click.Path(exists=True, file_okay=False, path_type=Path))
 def discover_cmd(root: Path) -> None:
     """Read the live filesystem and print the tree that is ACTUALLY there
     (every dir with a .claude/skills, nested by plain-dir path)."""
     from .cohere import discover
-    from .model import skill_name
-
-    tree = discover(root)
-
-    def show(node, depth=0):
-        click.echo("  " * depth + f"{skill_name(node)} ({node.kind})")
-        for c in node.children:
-            show(c, depth + 1)
-    show(tree.root)
+    _show(discover(root).root)
 
 
 @main.command(name="cohere")
@@ -83,6 +83,10 @@ def emit_cmd(root: Path, root_forest: bool, forest_name: str | None, localize: b
     moves = f", {report.get('moves')} moved" if report.get("moves") else ""
     restored = f", {report.get('restored')} placement link(s) restored" if report.get("restored") else ""
     click.echo(f"✓ emitted {report['nodes']} node(s) under {report['root']}{extra}{moves}{restored}")
+    for p in report["taken"]:
+        click.echo(f"  took in the description written in {p}")
+    for p in report["kept"]:
+        click.echo(f"  ⚠ kept, since someone may have written in it: {p}")
     if report.get("journal"):
         click.echo(f"  journal: {report['journal']}  (reverse with `skilltree unemit`)")
 
@@ -100,6 +104,10 @@ def relink_cmd(root: Path, localize: bool) -> None:
         raise SystemExit(1)
     form = "localized (absolute)" if localize else "portable (relative)"
     click.echo(f"✓ relinked {report['nodes']} node(s): {form}")
+    for p in report["taken"]:
+        click.echo(f"  took in the description written in {p}")
+    for p in report["kept"]:
+        click.echo(f"  ⚠ kept, since someone may have written in it: {p}")
 
 
 @main.command(name="unemit")
@@ -107,13 +115,16 @@ def relink_cmd(root: Path, localize: bool) -> None:
 def unemit_cmd(root: Path) -> None:
     """Reverse the last journaled step — a tree-making `emit` or a `place`: replay `.emit-journal.json`
     backwards — move every relocated skill dir back, restore its SKILL.md and every file the step
-    rewrote, drop what it created. Run it again to undo the step before. Lossless undo."""
+    rewrote, drop what it created. Run it again to undo the step before. What you wrote or put there since the step is
+    copied into ROOT/.skilltree-kept first."""
     from .cohere import unemit
     rep = unemit(root)
     if not rep.get("ok"):
         click.echo(f"✗ {rep.get('error')}")
         raise SystemExit(1)
     click.echo(f"✓ reversed: {rep['moved_back']} dir(s) moved back, {rep['removed']} folder(s) the step made removed")
+    if rep["kept"]:
+        click.echo(f"  ⚠ what was written there since the step is kept in {rep['kept_in']}: {', '.join(rep['kept'])}")
 
 
 _DEFAULT_RULES = Path.home() / ".claude" / "rules"
@@ -179,30 +190,24 @@ def watch_cmd(root: Path | None, rules_dir: Path | None, interval: float, once: 
 @click.argument("root", type=click.Path(exists=True, file_okay=False, path_type=Path))
 def tree_cmd(root: Path) -> None:
     """Show the coordinate tree on disk — every node with its `<coord>-<name>` address — read from the live
-    filesystem as `discover` reads it, each node's kind taken from the manifest's node at the same coordinate where
-    the root holds a `skilltree.json`, since the folders alone cannot say a node's kind. A mask shows its own tree."""
+    filesystem as `discover` reads it; where the root holds a `skilltree.json`, a folder it names is a node, and each node's
+    kind is taken from the manifest's node of the same path of names, since the folders alone cannot say a node's kind. A
+    mask shows its own tree."""
     from .cohere import discover
     from .mask import is_masked, load_mask
-    from .model import SkillTree, assign_coords, skill_name
+    from .model import SkillTree, placed, skill_name
     if is_masked(root):
-        def show_mask(node, depth: int = 0) -> None:
-            click.echo("  " * depth + f"{skill_name(node)} ({node.kind})")
-            for c in node.children:
-                show_mask(c, depth + 1)
-        show_mask(load_mask(root).root)
+        _show(load_mask(root).root)
         return
-    root_node = discover(root).root
-    kinds: dict[str, str] = {}
+    kinds: dict[Path, str] = {}
     if (root / "skilltree.json").is_file():
-        canon = SkillTree.load(root / "skilltree.json")
-        assign_coords(canon.root)
-        kinds = {n.coord: n.kind for n in canon.nodes() if n.coord is not None}
+        kinds = {p.folder: p.node.kind for p in placed(SkillTree.load_written(root / "skilltree.json"), root)}
 
-    def show(node, depth: int = 0) -> None:
-        click.echo("  " * depth + f"{skill_name(node)} ({kinds.get(node.coord, node.kind)})")
+    def show(node, folder: Path, depth: int = 0) -> None:
+        click.echo("  " * depth + f"{skill_name(node)} ({kinds.get(folder, node.kind)})")
         for c in node.children:
-            show(c, depth + 1)
-    show(root_node)
+            show(c, folder / c.name, depth + 1)
+    show(discover(root, nodes=frozenset(kinds)).root, root)
 
 
 @main.command(name="map")
@@ -249,7 +254,7 @@ def search_cmd(folder: Path, query: str, scope_coord: str | None, ext: str | Non
     click.echo(f"(top {len(hits)}{where} for: {query})\n")
     for i, h in enumerate(hits, 1):
         coord = f"[{h['coord']}] " if h["coord"] else ""
-        desc = f" — {h['description']}" if h["description"] else ""
+        desc = f" — {' '.join(h['description'].split())}" if h["description"] else ""
         click.echo(f"{i}. {coord}{h['name']}{desc}")
         click.echo(f"   {h['path']}")
 
@@ -259,20 +264,30 @@ def search_cmd(folder: Path, query: str, scope_coord: str | None, ext: str | Non
 @click.argument("root", type=click.Path(path_type=Path))
 @click.option("--localize", is_flag=True,
               help="write breadcrumbs absolute for THIS machine; default is portable")
-def build_cmd(manifest: Path, root: Path, localize: bool) -> None:
-    """Materialize a SkillTree from a JSON MANIFEST into ROOT, then validate."""
+@click.option("--keep-mine-beside", is_flag=True,
+              help="go on over pages or a manifest changed since: each is copied into ROOT/.skilltree-kept first, and named")
+def build_cmd(manifest: Path, root: Path, localize: bool, keep_mine_beside: bool) -> None:
+    """Materialize a SkillTree from a JSON MANIFEST into ROOT, then validate. ROOT is a new or an empty folder, or one that
+    holds a tree of SkillTree's and nothing else; any other is refused, and nothing in it is changed."""
     tree = SkillTree.load(manifest)
     if tree.is_mask:
         click.echo(f"✗ {manifest} is a mask: a mask is shown by the plugin where its skills are and shipped as folders "
                    f"by `skilltree export <folder> <target>`, never built")
         raise SystemExit(1)
+    import warnings
     try:
-        materialize(tree, root, localize=localize)
+        with warnings.catch_warnings(record=True) as told:
+            warnings.simplefilter("always")
+            materialize(tree, root, localize=localize, keep_changed=keep_mine_beside)
+    except Refused:                             # the folder's matter, not the manifest's
+        raise
     except ValueError as exc:                   # a row no table can draw: refused in a line, the root untouched
         raise ManifestError(manifest, str(exc)) from None
     issues = validate(root)
     errors = [v for v in issues if v.severity == "error"]
     click.echo(f"built {len(tree.nodes())} nodes at {root}")
+    for w in told:
+        click.echo(f"  ⚠ {w.message}")
     for v in issues:
         click.echo(f"  {'✗' if v.severity == 'error' else '⚠'} [{v.where}] {v.message}")
     if errors:
@@ -318,6 +333,10 @@ def fold_cmd(target: Path, into: str, tree_root: Path, kind: str | None, what_fo
     verb = "updated" if rep["updated"] else "added"
     click.echo(f"✓ {verb} row {rep['row']['name']!r} on node {rep['node']!r} "
                f"({rep['rows']} row(s) of kind {rep['kind']})")
+    for p in rep.get("taken") or ():
+        click.echo(f"  took in the description written in {p}")
+    for p in rep.get("kept") or ():
+        click.echo(f"  ⚠ kept, since someone may have written in it: {p}")
 
 
 @main.command(name="place")
@@ -343,6 +362,10 @@ def place_cmd(skill: Path, into: str, tree_root: Path, name: str | None, kind: s
         raise SystemExit(1)
     what = f"version {rep['version']} of" if rep.get("version") else "new node"
     click.echo(f"✓ placed {what} {rep['node']} under {rep['parent']}")
+    for p in rep.get("taken") or ():
+        click.echo(f"  took in the description written in {p}")
+    for p in rep.get("kept") or ():
+        click.echo(f"  ⚠ kept, since someone may have written in it: {p}")
     if rep.get("journal"):
         click.echo(f"  journal: {rep['journal']}  (reverse with `skilltree unemit`)")
     else:
@@ -371,6 +394,8 @@ def adapt_cmd(agent: str, root: Path, target: Path | None, node: str | None) -> 
     click.echo(f"✓ {agent}: layer of {rep['node']} written to {rep['folder']} ({len(rep['skills'])} skill(s))")
     for name in rep["skills"]:
         click.echo(f"  - {name}")
+    for p in rep["kept"]:
+        click.echo(f"  ⚠ kept, since someone may have written in it: {p}")
     if rep.get("start_in"):
         click.echo(f"  start Codex in {rep['start_in']}")
 
@@ -468,6 +493,50 @@ def plugin_cmd(folder: Path, as_json: bool) -> None:
         raise SystemExit(1)
 
 
+@main.command(name="pack")
+@click.argument("sources", nargs=-1, required=True, type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.argument("target", type=click.Path(file_okay=False, path_type=Path))
+@click.option("--name", default=None, help="the plugin's name (default: the manifest's, else TARGET's own)")
+@click.option("--version", "version_", default=None, help="the plugin's version")
+@click.option("--description", default=None, help="what the plugin is for, in a line")
+@click.option("--author", default=None, help="who made it")
+@click.option("--manifest", default=None, type=click.Path(exists=True, dir_okay=False, path_type=Path),
+              help="a JSON file of `plugin.json`'s keys; each option above stands in place of its key")
+@click.option("--parts", default=None, type=click.Path(exists=True, file_okay=False, path_type=Path),
+              help="a folder whose files are put in the plugin beside its skills: a README.md, agents/, hooks/")
+def pack_cmd(sources: tuple[Path, ...], target: Path, name: str | None, version_: str | None, description: str | None,
+             author: str | None, manifest: Path | None, parts: Path | None) -> None:
+    """Pack the skills or the tree in each of SOURCES into TARGET, a folder Claude Code installs as a plugin. A tree is
+    listed as its root alone and walked down from it. What Claude Code's validator refuses is never written; a TARGET
+    made before is made again, and a file there that this command did not write is kept."""
+    import json as _json
+    from .plugin_maker import make_plugin
+    keys = {}
+    if manifest is not None:
+        try:
+            keys = _json.loads(manifest.read_text(encoding="utf-8"))
+        except ValueError as exc:
+            keys = exc
+        if not isinstance(keys, dict):
+            raise SystemExit(f"✗ {manifest} is not a JSON object of plugin.json's keys")
+    said = {"name": name, "version": version_, "description": description, "author": author}
+    four = {k: v or keys.pop(k, None) for k, v in said.items()}
+    [keys.pop(k, None) for k in said]
+    rep = make_plugin(list(sources), target, name=four["name"] or target.resolve().name, version=four["version"],
+                      description=four["description"], author=four["author"], fields=keys,
+                      parts={p.name: p for p in sorted(parts.iterdir())} if parts else None)
+    for p in rep["findings"]:
+        click.echo(f"  {'✗' if p.level == 'error' else '⚠'} {p}")
+    if not rep["ok"]:
+        raise SystemExit(f"✗ {rep['error']}")
+    click.echo(f"✓ packed {rep['name']} {rep['version']} — {len(rep['files'])} file(s) in {rep['plugin']}; Claude Code lists "
+               f"{', '.join(rep['skills'])}")
+    if rep["hidden"]:
+        click.echo(f"  ⚠ files whose names begin with a dot are in it: {', '.join(rep['hidden'])}")
+    if rep["kept"]:
+        click.echo(f"  kept, not this command's: {', '.join(rep['kept'])}")
+
+
 @main.command(name="project")
 @click.argument("tree_root", type=click.Path(exists=True, file_okay=False, path_type=Path))
 @click.argument("target", type=click.Path(path_type=Path))
@@ -481,7 +550,11 @@ def project_cmd(tree_root: Path, target: Path, policy: str, link: str, node: str
     TREE_ROOT's breadcrumbs are localized (absolute) for this machine first."""
     from .forest import project
     _refuse_mask(tree_root)
-    links = project(tree_root, target, policy=policy, link=link, node=node)
+    try:
+        links = project(tree_root, target, policy=policy, link=link, node=node)
+    except ValueError as exc:
+        click.echo(f"✗ {exc}", err=True)
+        raise SystemExit(1)
     click.echo(f"✓ projected {len(links)} link(s) ({policy}, {link}) into {target}")
     for p in links:
         click.echo(f"  - {p.name} -> {p.readlink()}")
@@ -490,14 +563,21 @@ def project_cmd(tree_root: Path, target: Path, policy: str, link: str, node: str
 @main.command(name="mask")
 @click.argument("folder", type=click.Path(exists=True, file_okay=False, path_type=Path))
 @click.option("--name", default=None, help="the name the mask's root takes over two or more skills (default: the folder's)")
-def mask_cmd(folder: Path, name: str | None) -> None:
+@click.option("--skills", multiple=True, type=click.Path(exists=True, file_okay=False, path_type=Path),
+              help="a skills folder kept elsewhere than in a `.claude`, whose skills the mask takes in too")
+@click.option("--dry-run", is_flag=True, help="print the tree the mask would be, and write nothing")
+def mask_cmd(folder: Path, name: str | None, skills: tuple[Path, ...], dry_run: bool) -> None:
     """Lay the starting mask over FOLDER's skills where they are: FOLDER/skilltree-mask.json, every node a pointer to
     its skill. Nothing is moved, copied or written into any skill; `skilltree unmask` takes it away."""
     from .mask import mask
-    rep = mask(folder, name=name)
+    rep = mask(folder, name=name, skills=skills, write=not dry_run)
     if not rep.get("ok"):
         click.echo(f"✗ {rep['error']}")
         raise SystemExit(1)
+    if dry_run:
+        _show(rep["tree"].root)
+        click.echo(f"(nothing written: {rep['skills']} skill(s) would be masked by {rep['path']})")
+        return
     click.echo(f"✓ masked {rep['skills']} skill(s) under {rep['root']} ({rep['nodes']} node(s)) — {rep['path']}")
     click.echo(f"  arrange it with `skilltree place <skill> --into <node> --tree {folder}`; "
                f"`skilltree view {folder}` shows what Claude Code is shown")
@@ -537,17 +617,42 @@ def view_cmd(folder: Path, as_json: bool, extra: tuple[str, ...], also: tuple[st
         click.echo(u["line"])
 
 
+@main.command(name="listing")
+@click.argument("folder", type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.option("--mask", "extra", multiple=True, help="a mask beyond those found by walking up (a file or its folder)")
+@click.option("--also", multiple=True, help="a folder beyond FOLDER the agent's skills come from")
+@click.option("--remedy", default=None, help="the line that brings an unmasked folder under a tree (default: `skilltree mask <folder>`)")
+def listing_cmd(folder: Path, extra: tuple[str, ...], also: tuple[str, ...], remedy: str | None) -> None:
+    """The list of skills any program shows an agent standing at FOLDER, seen through the masks. Reads the skills the
+    program would show on standard input, a JSON list of objects with a `name` and, where known, a `path`; prints the
+    entries to show in their place, as JSON: each skill no mask covers as given, each mask's top layer where its first
+    skill stood (`node` true, entered by `skilltree enter`), and a `note` after a folder's skills no tree covers."""
+    import json as _json
+    import sys
+    from .mask import listing
+    try:
+        skills = _json.load(sys.stdin)
+        if not isinstance(skills, list) or not all(isinstance(s, dict) and "name" in s for s in skills):
+            raise ValueError("not a list of objects each with a `name`")
+    except ValueError as exc:
+        click.echo(f"✗ standard input is not a JSON list of skills: {exc}", err=True)
+        raise SystemExit(1)
+    click.echo(_json.dumps(listing(skills, folder, extra=extra, also=also, remedy=remedy), indent=2))
+
+
 @main.command(name="enter")
 @click.argument("node")
 @click.option("--tree", "tree", required=True, type=click.Path(exists=True, file_okay=False, path_type=Path),
               help="the mask's folder, or a session's folder whose masks are found by walking up")
 @click.option("--mask", "extra", multiple=True, help="a mask beyond those found by walking up (a file or its folder)")
 @click.option("--also", multiple=True, help="a folder whose skills Claude Code added after the session's start")
-def enter_cmd(node: str, tree: Path, extra: tuple[str, ...], also: tuple[str, ...]) -> None:
+@click.option("--tool", default="Skill", help="the tool by which the agent reading the page enters a node (default: Skill)")
+@click.option("--shell", is_flag=True, help="the agent enters a node by running this command: the page says so")
+def enter_cmd(node: str, tree: Path, extra: tuple[str, ...], also: tuple[str, ...], tool: str, shell: bool) -> None:
     """The page for entering NODE of a mask: its skill's body, read where it lives, its rows, its children and its
     positional map — what the plugin's mod answers a Skill call for the node with."""
     from .mask import enter
-    page = enter(node, tree=tree, extra=extra, also=also)
+    page = enter(node, tree=tree, extra=extra, also=also, tool=None if shell else tool)
     if page is None:
         click.echo(f"✗ no mask over {tree} holds a node {node!r}")
         raise SystemExit(1)

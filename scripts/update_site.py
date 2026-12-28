@@ -2,23 +2,31 @@
 """Regenerate the site's data from the design, the board and the changelog.
 
   DESIGN.md (## ITS VERSIONS)                          ─┐
-  .claude/rules/skilltree_dev_states.md (THE VERSIONS) ├─►  site/data.json   (what the site renders)
+  .claude/rules/*states*.md (the board)                ├─►  site/data.json   (what the site renders)
   CHANGELOG.md (each release's entry)                  ─┘
 
 The design's ITS VERSIONS is the one roadmap: the README is written from it, and the site shows it the same way,
-each version marked released, next or planned from the board's RELEASED column. Run after a version moves:
+each version marked released, next or planned from the board: a board of flows holds a version until it is released, and one
+with a THE VERSIONS table marks it in its RELEASED column. Run after a version moves:
 
     python3 scripts/update_site.py
+
+and, in the commit a version goes out from, with `--going-out`: the build file's version and every one before it read as
+released, though the board holds them until they are seen to be out.
 """
 from __future__ import annotations
 
+import argparse
 import json
 from pathlib import Path
 import re
+import sys
+import tomllib
 
 ROOT = Path(__file__).resolve().parent.parent
 DESIGN = ROOT / "DESIGN.md"
-BOARD = ROOT / ".claude" / "rules" / "skilltree_dev_states.md"
+BOARDS = ROOT / ".claude" / "rules"
+BUILD = ROOT / "pyproject.toml"
 CHANGELOG = ROOT / "CHANGELOG.md"
 DATA_OUT = ROOT / "site" / "data.json"
 
@@ -56,8 +64,73 @@ def design_versions(design_text: str) -> list[tuple[str, str]]:
     return [(m.group("v").strip(), m.group("text").strip()) for m in map(VERSION_ITEM.match, joined) if m]
 
 
-def released(board_text: str) -> dict[str, bool]:
-    """The board's THE VERSIONS table: each version and whether its RELEASED cell is marked."""
+def standing(board_text: str) -> list[str] | None:
+    """Every version that stands on a board of flows, once for each cell it stands in; None when the text is no such board.
+
+    Such a board says of one of its tables that it is `The base dev`. Each table is one flow with one row, whose cells hold
+    the ids of the things that stand in that phase now: a version is `V` and its number. What a mark's act names, in
+    `❌ (X: …)`, stands nowhere."""
+    if not re.search(r"^\W*The base dev\b", board_text, re.M):
+        return None
+    found, head = [], False
+    for line in board_text.splitlines():
+        if not line.startswith("|"):
+            head = False
+            continue
+        if not head:                       # a table's first line names its phases
+            head = True
+            continue
+        while (at := line.find("(X:")) >= 0:
+            depth, end = 0, len(line)
+            for i in range(at, len(line)):
+                depth += (line[i] == "(") - (line[i] == ")")
+                if not depth:
+                    end = i + 1
+                    break
+            line = line[:at] + line[end:]
+        found += [t[1:] for t in re.split(r"[\s|,`*]+", line) if re.fullmatch(r"V\d+(?:\.\d+)+", t)]
+    return found
+
+
+def not_beyond(version: str, made: str) -> bool:
+    """Whether a version is the one the build file states, or one before it. A version with no number is beyond it."""
+    a, b = ([int(x) for x in v.split(".")] if re.fullmatch(r"\d+(?:\.\d+)*", v) else None for v in (version, made))
+    return a is not None and b is not None and a <= b
+
+
+def released(boards: dict[str, str], versions: list[str], made: str) -> dict[str, bool]:
+    """Whether each of the design's versions is released, by the project's boards, given as {name: text}.
+
+    A board of flows holds a version from the run that begins it until it is released, and then no more: one that stands
+    there is not released; one that stands nowhere is when it is `made`, the version the build file states, or one before
+    it, and else is not begun. A board with a THE VERSIONS table says it by its rows. Where the project keeps both, they
+    have to say the same. What cannot be told raises a `ValueError` that says why."""
+    flows = {b: there for b, text in boards.items() if (there := standing(text)) is not None}
+    tables = {b: rows for b, text in boards.items() if b not in flows and (rows := table(text))}
+    if len(flows) > 1 or len(tables) > 1:
+        raise ValueError(f"more than one board tells the versions: {', '.join(flows if len(flows) > 1 else tables)}")
+    if not flows and not tables:
+        raise ValueError("no board tells the versions: none has a `## THE VERSIONS` table, and none is a board of flows "
+                         "with a base dev")
+    said = next(iter(tables.values()), {})
+    if not flows:
+        missing = [v for v in versions if v not in said]
+        if missing:
+            raise ValueError(f"the board's THE VERSIONS table has no row for {', '.join(missing)}")
+        return {v: said[v] for v in versions}
+    (board, there), = flows.items()
+    twice = sorted({v for v in there if there.count(v) > 1})
+    if twice:
+        raise ValueError(f"{board} holds {', '.join(twice)} in more than one cell, and a version stands in one place")
+    out = {v: v not in there and not_beyond(v, made) for v in versions}
+    apart = [v for v in versions if v in said and said[v] != out[v]]
+    if apart:
+        raise ValueError(f"{board} and {', '.join(tables)} disagree on whether {', '.join(apart)} is released")
+    return out
+
+
+def table(board_text: str) -> dict[str, bool]:
+    """The board's THE VERSIONS table: each version, its id `V` and the version, and whether its RELEASED cell holds anything."""
     rows, head, inside = {}, None, False
     for line in board_text.splitlines():
         if line.startswith("## "):
@@ -73,7 +146,7 @@ def released(board_text: str) -> dict[str, bool]:
             continue
         if all(re.fullmatch(r":?-+:?", c) for c in cells):
             continue
-        rows[cells[0].strip("`* ")] = "●" in cells[head.index("RELEASED")]
+        rows[re.sub(r"^V(?=\d)", "", cells[0].strip("`* "))] = bool(cells[head.index("RELEASED")])
     return rows
 
 
@@ -118,13 +191,20 @@ def changelog(changelog_text: str) -> list[dict]:
     return sorted({e["version"]: e for e in entries}.values(), key=key, reverse=True)
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="write site/data.json from the design, the board and the changelog")
+    ap.add_argument("--going-out", action="store_true", help="the build file's version goes out with this commit")
+    going_out = ap.parse_args(argv or []).going_out
     versions = design_versions(DESIGN.read_text(encoding="utf-8"))
-    reached = released(BOARD.read_text(encoding="utf-8"))
-    missing = [v for v, _ in versions if v not in reached]
-    if missing:
-        print(f"✗ the board's THE VERSIONS table has no row for {', '.join(missing)}")
+    boards = {p.name: p.read_text(encoding="utf-8") for p in sorted(BOARDS.glob("*states*.md"))}
+    made = tomllib.loads(BUILD.read_text(encoding="utf-8"))["project"]["version"]
+    try:
+        reached = released(boards, [v for v, _ in versions], made)
+    except ValueError as exc:
+        print(f"✗ {exc}", file=sys.stderr)
         return 1
+    if going_out:
+        reached = {v: there or not_beyond(v, made) for v, there in reached.items()}
     log = changelog(CHANGELOG.read_text(encoding="utf-8"))
     data = {"project": PROJECT, "tagline": TAGLINE, "updated": log[0]["date"] if log else "",
             "phases": phases(versions, reached), "changelog": log}
@@ -135,4 +215,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(sys.argv[1:]))

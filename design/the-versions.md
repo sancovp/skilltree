@@ -3,8 +3,8 @@
 REFERENCE DETAIL — READ when its topic is the active task; NOT deprecated, NOT skippable
 
 Details `DESIGN.md` ITS VERSIONS and §11. Each version is the highest version of the design reachable at its time:
-what SkillTree is at its end, what changes in which files, and what proves it. Whether a version is designed, built or
-released is the board's THE VERSIONS; every gap a version closes is a row of the board's THE GAPS. A version is built
+what SkillTree is at its end, what changes in which files, and what proves it. Where a version stands
+is the board's; the faults a version mends are said in its stage. A version is built
 and released by `.claude/rules/22-seq-release-skilltree.md`. The numbers follow semantic versioning: a patch changes
 no interface, a minor version adds one.
 
@@ -440,3 +440,212 @@ warning naming Claude Code, no parts, no error; the broken plugin: the validator
 plugin` exiting 1; `discover` over a folder of plugins giving each plugin's node its row, and `validate` running the
 check on each; `skilltree detectors` naming `claude-code-plugin` with no package but SkillTree installed; each gap
 row's named run, failing on 1.3.0 and passing on 1.4.0; the suite; and the release flow's checks.
+
+## 1.4.1 — nothing you wrote is lost, and every hint works
+
+**At its end:** `skilltree map <folder> --write` writes its map between two marks, each a line of its own, and replaces only what
+is between them, so notes above and below it stay; any file there that does not hold the two marks once each and in order — a
+hand-written one, an empty one, one that is not text, one that only quotes them, one with other words between them, a map of an earlier version — is refused by
+name, exit 1, with what to do, and is left byte for byte as it was. `cohere` pointed at a skills folder (`<folder>/.claude/skills`) gives
+the remedy that works, `skilltree mask <folder>`, and for the user's own `~/.claude/skills` it gives `skilltree mask
+~/.claude`, never the whole home; `mask` pointed at one is refused with the same line, and so is `emit --root-forest`,
+which made a tree of no skill inside it; and any other folder in which no skill is
+found, one reached through a link among them, is refused by `emit --root-forest`, and is told by it and by `cohere` where a
+folder's skills are read from. `validate` gives one finding for
+a row whose name is not one path segment, its line in the table no second one. A map says of a folder with no `SKILL.md` the
+first line of its `README.md`'s text, never its title, which only names the folder again. FIRST USE says which folder a command is
+pointed at, the library's list says what it leaves out, and the plugin's skill says what `map --write` writes and refuses.
+
+**What changes:** `mapper.py`'s `write_map`, its `read_description` through the new `_first_line`, `MAP_LINE`, the words a map says of itself, and `BEGINS` and `ENDS`, the two marks; `mask.py`'s new `holder_of`,
+which gives the folder a skills folder belongs to, and its `mask`; `cohere.py`'s `cohere`, whose bare forest gives its
+remedy through `holder_of` and `remedy_line`, and its `emit`; `validate.py`'s `_check_rows`; a test of each in `tests/test_mapper.py`,
+`tests/test_mask.py` and `tests/test_detect.py`; the rows of every changed range in `navigation.md`, `the-mask.md`,
+`coherence.md`, `the-tree.md` and `the-tests.md`; `DESIGN.md`'s FIRST USE, ITS INTERFACE, §3 and §5; the plugin's skill, its `map` row; both build files at
+1.4.1, `CHANGELOG.md`, the README and the site's data. No name the library gives, no command and no signature changes; a map written into a folder gains the two marks. A script that
+relied on `map --write` replacing a hand-written `CLAUDE.md` is refused, and so, once, is one that writes over a map of an
+earlier version, which is deleted first.
+
+**Proof:** each new test failing on 1.4.0; the suite; `map --write`, `cohere`, `mask` and `emit` run from the installed command on a
+folder with a hand-written `CLAUDE.md` and on a skills folder; and the release flow's checks.
+
+## 1.5.0 — the base plugin maker
+
+**At its end:** SkillTree makes a Claude Code plugin as it reads one, so every layer above it that ships a plugin makes it
+through this maker and none through one of its own (`DESIGN.md` §4; `surfacing-and-rows.md`, the base plugin maker).
+`make_plugin(source, out, name=, version=, description=, author=, fields=, parts=)`, and `skilltree pack <folder>...
+<target>` on the command line, pack a masked folder, a tree in folders, a folder of skills, one skill or a list of these. A
+folder of skills is packed as its skills, each byte for byte. A tree is packed as one skill, its root's, with the whole
+tree in folders inside that skill's folder, so a session with the plugin lists the root alone; the root's breadcrumbs
+name their paths beneath `${CLAUDE_SKILL_DIR}`, and its `allowed-tools` lets its reader read the tree beneath it. What a layer
+adds that is no skill it hands in as `parts`. The plugin is made beside its target and read there through the plugin detector: an error, or a skill packed that the
+validator does not list, refuses it with the target untouched; with no `claude` it is made and said to be unchecked. No
+file of a plugin names the place it was made from, a link that leads out of a skill's folder refuses the plugin, and the report names every file
+whose name begins with a dot, since each skill's whole folder goes along. A record at the plugin's root names every file the maker wrote with its checksum, so a plugin made again
+replaces those, keeps every other file, and refuses to write over a file changed by hand, a file it did not write, a link, or a
+folder it did not make. And a row that points at a skill carries the skill's whole folder wherever a tree is written
+from a mask, where `export` copied its `SKILL.md` alone.
+
+**What changes:** a new module `plugin_maker.py`; `mask.py`'s `export`, its placing of rows' targets moved into the new
+`row_copies`, which copies a skill's whole folder for a row that points at its `SKILL.md`; `cli.py`'s `pack`; `__init__.py`
+exporting `make_plugin`; `tests/test_plugin_maker.py`; the plugin's skill, its `pack` row, its description and its library
+table; the pages of each changed file, `surfacing-and-rows.md` gaining `plugin_maker.py` line by line; `DESIGN.md`'s FIRST USE, ITS INTERFACE, ITS VERSIONS and
+§4; the architecture map; both build files at 1.5.0, `CHANGELOG.md`, the README and the site's data. The library gains one name and one
+command and loses none, and no signature changes; a plugin made holds one new file, `.skilltree-plugin.json`, and no
+format of a tree on disk changes.
+
+**Proof:** first, the base primitive: a packed tree walked in a Claude Code session that was allowed the Skill tool
+alone — the root listed and no other skill, its breadcrumbs handed over with the plugin's own folder filled in, and a Read of each page down to
+the deepest answered; then each new test; the suite; `pack` run from the installed command on FIRST USE's project; and
+the release flow's checks.
+
+## 1.6.0 — one list for every agent, and nothing you wrote lost anywhere
+
+**At its end:** any program that shows an agent its skills shows them through the tree. `listing` takes the list the program would
+draw and gives the one to draw (`the-mask.md`, Any other program); `mask` takes in skills folders kept elsewhere
+(`--skills`), and shows the tree it would lay without writing it (`--dry-run`); `enter` words a node's page for the tool its
+reader has (`--tool`, `--shell`). A description of several lines is one line of a list, and the plugin's mod takes a covered
+skill out with all the lines of its description. Pieces of text in no folder are searched by the one engine (`index_texts`).
+
+And every fault the late reviews found is mended. *Names:* a folder ending in `-v<N>` is a version only
+when the skill says so or another version stands beside it, so `deploy` and `deploy-v2` are two skills, and `place` keeps
+the name an author wrote. *Steps:* `place` keeps a tree in the form it is in, refuses before it changes anything, and its undoing
+leaves a folder that was there before; `fold` leaves an installed tree's paths absolute. *Places:* a node that left the tree
+takes its flat placement with it at the next `emit`; a ledger that cannot be read is one finding, and is written whole or not at all.
+*What someone wrote:* every line a person wrote on a node's page is kept by every `emit`, one beneath the list of children, one among them and a
+heading of SkillTree's inside a fenced block among them; an adapter writes over nothing it did
+not write, and names a marker it cannot read; a tree with no addresses is adapted by its names. *Detectors:* two things of one name
+keep a row each; one that fails stops nothing and is named; a plugin put beside a masked folder is named by `cohere`, and
+`fold --kind` gives it the row its detector gives. *What is written:* a table's cell holds a bar and a line break without ending; a header's
+value is quoted wherever any YAML reader would take it for something else; a header never closed is said to be that. The home page shows the mask first, and the design says
+nowhere on which Claude Code a part was tried.
+
+**What changes:** `mask.py` (`listing`, `skills_of`, `top_layer`; `mask`'s `skills` and `write`; `enter`'s `tool`), `model.py`
+(`folder_identity`, `own_name`, `table_cell`, `SkillTree.load_written`, a mask's `skills`), `cohere.py`, `forest.py`, `detect.py`,
+`rows.py`, `validate.py`, `search.py` (`index_texts`; `search`'s `texts`, and a facet with no query), `skill.py` (`headerless`, for a
+program that reads a file with no header as a skill), `position.py`, `adapters/__init__.py`, `cli.py` and `hooks/register.ts`; their pages; new
+tests in `tests/test_late_findings.py`, `tests/test_listing.py` and beside the older ones, and
+`tests/fixtures/header-cases.json`, the cases any reader of a skill's header is held to; the plugin's skill; `site/index.html`;
+both build files at 1.6.0, `CHANGELOG.md`, the README and the site's data. The library gains `listing` and `index_texts` and
+loses no name; every new argument has a default that keeps what a call did; one command is added; a mask's manifest may hold `skills`, a list of paths
+relative to it, which an older version reads past. What a program built on SkillTree may meet: `discover` gives two nodes where
+it gave one for skills named `x` and `x-v2` that no version field joins, and `cohere` may exit 1 for a plugin beside a mask it did not name before.
+
+**Proof:** each fault's run of `workspace/records/2026-12-23-faults-found/`, made on 1.4.1, giving the design's answer; each new test; the mod's tests; the suite; and the
+release flow's checks.
+
+## 1.6.1 — only SkillTree's own lines are rewritten
+
+**At its end:** `relink`, and `project`, which relinks the tree it installs, rewrite the paths and the note in a node's descend section and touch no other line, so an
+author's own sentence that holds the instruction's words, or a list line shaped as a breadcrumb, stands as written, and a page taken to
+absolute paths and back is byte for byte what it was. A page saved with Windows line endings is read as any other: its
+generated sections are known for what they are, so `emit` writes them again in their place and the page does not grow.
+
+**What changes:** `cohere.py`'s `relink`, through the new `_relinked`, and `_HEADING`; two tests in `tests/test_late_findings.py`; the rows of
+the changed ranges; both build files at 1.6.1, `CHANGELOG.md`, the README and the site's data. No name, command or signature changes, and no format on disk.
+
+**Proof:** each new test failing on 1.6.0; the suite; and the release flow's checks.
+
+## 1.6.2 — the folder you stand in keeps its name
+
+**At its end:** `cohere`, `discover`, `map` and `emit --root-forest` pointed at `.` name the folder by its own name, as they do for its path
+written out, so a tree made of the folder one stands in is rooted at `0-<folder>` and a finding names what it is about; and `validate` refuses a tree that an
+earlier version rooted at a node with no name, saying how to root it again. And `relink` writes its note
+into the instruction's own line alone: a sentence of the author's in the descend section that holds the same words stands as written.
+
+**What changes:** `cohere.py`'s `discover` and `_relinked`; `mapper.py`'s `build_map`; `validate.py`'s `validate`; two new tests and one widened in
+`tests/test_late_findings.py`; the rows of the changed ranges; both build files at 1.6.2, `CHANGELOG.md`, the README and the site's data. No name,
+command or signature changes, and no format on disk.
+
+**Proof:** each test failing on 1.6.1; the suite; a fresh agent on a real model, given only the plugin and the installed command, that puts a flat pile
+of skills under a tree and makes a plugin of it; and the release flow's checks.
+
+## 1.7.0 — a first use you can paste, and a program's own trees
+
+**At its end:** a person with an empty home goes from the README's first line to a plugin Claude Code's own check passes by pasting each block that
+stands there whole, in the page's order, and nothing else, in macOS's Terminal as anywhere: every file a command needs is made by a block of the page, the
+example's three skills, the Python lines and the example plugin among them; a form to fill in is marked as one; the answers that show where one stands are
+shown; the messages that look like faults and are none are explained where they come; and the mask is taken off last. No command carries a remark on its line, since zsh, macOS's shell, takes `#` on a typed line for a part of
+the command and an apostrophe after it for an open quotation; the install makes an environment of its own first, which works where there is no `pip`
+command and where a Python refuses an install outside one; `--dry-run` is
+shown before the mask is made; and Claude Code's check of a packed plugin is a command of the page. The plugin's skill installs with the Python it has,
+and says what to do where there is no `pip`, where the Python is too old and where it refuses.
+
+And a program that keeps a tree of its own reaches everything it needs through the library: it writes the tree over the one that stands there with every
+remaining folder the same folder and nobody's file lost (`materialize(…, in_place=True, keep=…)`), asks where each node stands (`placed`), keeps keys of its
+own on a node and beside the tree (`extra`), gives and takes a manifest whose paths are relative to a folder it names, and reads a page's breadcrumbs back
+(`crumbs`).
+
+And the site's program tells what is released from a board of either form: a board of flows, where a version stands in a cell until it is released and
+then leaves the board, or a THE VERSIONS table; the publisher's README program reads both the same way.
+
+**What changes:** `DESIGN.md`'s FIRST USE, §2, and the README written from it; the publisher's entry for SkillTree, whose Install lines are the three of
+the environment (`readme.install`); `skills/skilltree/SKILL.md`'s setup and its library table; `materialize.py` (`_write_node` becomes `_page`, which gives a
+page and writes nothing; `crumbs`, `Crumb`, and the writing in place); `model.py` (`placed`, `Placed`, `TreeNode.extra`, `SkillTree.extra`); `cohere.py`'s
+`_sections`; `__init__.py`; `scripts/update_site.py`; `scripts/walk_readme.py` (new), the README's test; `tests/test_in_place.py`, `tests/test_readme.py` and
+`tests/test_update_site.py` (new).
+
+**What a program built on SkillTree reads:** new names `placed`, `Placed`, `crumbs`, `Crumb`; `materialize` takes `in_place` and `keep`;
+`SkillTree.to_manifest` takes `relative_to` and `SkillTree.from_manifest` takes `base`, each doing without it what it did; a key of a manifest that is not
+SkillTree's, dropped by every earlier version, is kept. The form on disk is unchanged. `.skilltree-writing.json` stands in a tree's folder only while it is
+written in place.
+
+**Proof:** the suite; a tree written over another in a folder that holds a person's files, named in `keep` and not, broken off before each change to the
+disk in turn; and the README walked from its first line to the checked plugin, by `scripts/walk_readme.py`: every block taken
+out of the page and pasted whole into an interactive zsh in an empty home.
+
+## 1.7.1 — no slip of a folder's name loses your work
+
+**At its end:** whatever folder a command of SkillTree is pointed at, what a person wrote or put there stands afterwards, or is
+kept beside it and named. `materialize`, and `build` with it, writes into a new or an empty folder or over a tree of
+SkillTree's own, and refuses any other before anything is changed; what it takes away it takes file by file, each one
+SkillTree's, and never by emptying a folder. `unemit` keeps what was done since the step it undoes in `.skilltree-kept`.
+`project` refuses to replace what is no link of a tree's. `adapt` and `emit` take away the pages they wrote and leave what
+stands beside them; a map someone wrote in is kept beside the new one. `unmask`, `notify` and `build_forest` leave a file of a
+person's that has the name of one of theirs. No link is followed into deleting. And `skilltree tree` shows a tree whole: a folder its manifest names is a
+node, whatever an installed detector takes it for.
+
+What someone changed is known by the sum of each file as SkillTree wrote it, kept in the tree; a description changed in a page is
+taken into the tree; a tree of an older version, which holds no sums, stops nobody, and what may be someone's in it is copied aside.
+
+**What changes:** `wrote.py` (new); `materialize.py` (`_strangers`, `_changed_there`, `_ask`; `materialize` writes through `_rewrite` whether
+in place or not); `model.py` (`Refused`); `cohere.py` (`_take_map`, `_held`, `_words`, `_sum`, `_since`, `_set_aside`, `unemit`,
+`_write_journal`); `forest.py` (`_projected`, `_not_ours`, `_symlink`, `project`, `missing_placements`); `adapters/__init__.py`
+(`_digest`, `write_layer`); `position.py` (`map_changed`, `keep_changed`, `write_map`); `mask.py` (`unmask`); `cli.py`; `tests/test_nothing_lost.py` (new).
+
+**What a program built on SkillTree reads:** `materialize` without `in_place` raises `ValueError` where it emptied the folder
+before; a call into a new or empty folder, or over a tree SkillTree wrote and nobody touched, does what it did, but that the
+folder stays the same folder. A program that keeps files of its own in the tree's folder calls it with `in_place=True`, which
+is unchanged. `discover` takes `nodes`, the folders a manifest names. `project` raises `ValueError` where it replaced a file or a person's link. `unemit`'s answer has `kept_in` and
+`kept`, `emit`'s, `place`'s and an adapter's `kept`; `write_notifications` and `build_forest` raise `ValueError` over a file that is not
+theirs. A map's mark holds the sum of its page.
+A tree in folders holds one file more, `.skilltree-wrote.json`; an older SkillTree leaves it as it is, and a tree written in place
+gets none. `materialize` over an older version's tree may give a warning that names what it kept. A journal's entries say what their step made under `made`, and a layer's marker the sums of its pages under `sums`; a
+journal or a marker without them, an older version's, is read as before, and for such a journal a file touched since it was
+written is kept.
+
+**Proof:** the suite, with every command run on a folder that holds a letter, a photo and a `CLAUDE.md`, or a page a person
+wrote in, the folder's bytes compared before and after.
+
+## 1.7.2 — a way on that keeps everything
+
+**At its end:** whoever is told that a tree was changed since SkillTree wrote it can go on at once and lose nothing: each
+changed file is copied into the tree's `.skilltree-kept`, named, and the new tree is written. The refusal itself stands as in
+1.7.1, no case of it loosened, and says one thing more, that the change may be the work of an older SkillTree at work beside
+this one, since nothing tells the two apart. A remark a person wrote beneath a page's name or description, and a version they
+wrote into its head, stay theirs through `emit` and `unemit`. And a program asks what SkillTree wrote in a tree, and what
+somebody changed since, with one call.
+
+**What changes:** `materialize.py` (`keep_changed`, the refusal's words); `cli.py` (`build --keep-mine-beside`); `wrote.py` (`written`,
+`Written`, `AS_WRITTEN`, `numbered`; `said` counts a head's remarks and a person's version); `skill.py` (`remarks`; `set` keeps a remark);
+`cohere.py` (`_put_back`); `__init__.py`; `tests/test_written.py` (new).
+
+**What a program built on SkillTree reads:** new names `written`, `Written`, `AS_WRITTEN`, `CHANGED` and `UNKNOWN`. `written(root)`
+gives a list, empty where no tree in folders stands: the manifest, then each node's page, the root's first, each with its
+`path`, `how` it stands (`AS_WRITTEN`; `CHANGED`, by hand or by an older SkillTree; `UNKNOWN`, where no record tells), its `node`
+(the node's folder below the tree's, None for the manifest), the description SkillTree gave it and the one it holds now.
+`materialize(..., keep_changed=True)` copies aside where it would refuse a changed page or manifest; every other refusal stands. The record
+`.skilltree-wrote.json` is 1.7.1's, unchanged. `standing`, `CHANGED`, `key_of` and `described` stay in `skilltree.wrote` for the programs
+that took them there.
+
+**Proof:** the suite, a person's change of every kind in a page or in the manifest with a step of this or of an older SkillTree after it
+among its tests: each stops a build, and is kept, byte for byte, by the way on.

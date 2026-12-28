@@ -23,11 +23,19 @@ _BLOCK = re.compile(r"([|>])([+-]?)[1-9]?([+-]?)\Z")
 _INT = re.compile(r"\d+\Z")
 
 
+# a bare value some YAML reader takes for a truth value, nothing, a number or a date
+_NOT_TEXT = re.compile(r"(?i:y|n|yes|no|on|off|true|false|null|~|[-+]?(\d[\d_,]*(\.[\d_]*)?|\.\d[\d_]*)(e[-+]?\d+)?|0x[\da-f_]+|0o?[0-7_]+"
+                       r"|0b[01_]+|[-+]?\d+(:[0-5]?\d)+(\.\d*)?|[-+]?\.inf|\.nan|\d{4}-\d\d?-\d\d?([t ].*)?)\Z")
+
+
 def _yaml_scalar(v: str) -> str:
-    """A frontmatter value as it is written: quoted (a JSON string, which is a YAML double-quoted scalar) when bare YAML
-    would misread it — one opening with `[` because it carries a coordinate, one holding `: `, one opening a list."""
-    if re.match(r"[\[\{&*!|>%@`'\"]", v) or ": " in v or v.startswith("- ") or v != v.strip() or "\n" in v:
-        return json.dumps(v)
+    """A frontmatter value as it is written: quoted (a JSON string, which is a YAML double-quoted scalar) where any YAML
+    reader would take the bare value for something else — a list or a mapping, a comment, a number, a truth value, a date —
+    one opening with `[` because it carries a coordinate and one holding `: ` or ` #` among them."""
+    if (re.match(r"[\[\]\{\},&*!|>%@`'\"#]|[-?:]( |\Z)|---|\.\.\.", v) or re.search(r":(\s|\Z)|\s#", v)
+            or v in ("=", "<<") or _NOT_TEXT.match(v) or v != v.strip() or any(not c.isprintable() for c in v)):
+        # a sign past U+FFFF as itself: JSON's two halves for it are two broken signs to a YAML reader
+        return '"' + "".join(c if ord(c) > 0xFFFF else json.dumps(c)[1:-1] for c in v) + '"'
     return v
 
 
@@ -99,6 +107,18 @@ def _line(text: str) -> str:
     return text.rstrip("\r\n")
 
 
+def _remarks(raw: str) -> tuple[str, str]:
+    """The remarks in a one-value field as written: the one after its value on the first line, with the spaces before it, and
+    the lines of remark beneath it."""
+    value = raw.partition(":")[2]
+    quoted = re.match(r"""\s*(?:"(?:\\.|[^"\\])*"|'(?:''|[^'])*')""", value, re.S)      # over several lines too
+    first, *rest = (value[quoted.end():] if quoted else value).splitlines() or [""]
+    found = re.search(r"\s+#.*$", first)
+    block = value.strip()[:1] in ("|", ">")               # an indented `#` is text there
+    beneath = [ln for ln in rest if (ln if block else ln.lstrip()).startswith("#")]
+    return found[0] if found else "", "".join(f"{ln}\n" for ln in beneath)
+
+
 class _Field:
     """One field of the frontmatter as written: its key (None for a line that is no field — a comment, or a line
     before the first key) and its lines, line endings included."""
@@ -164,22 +184,30 @@ class Skill:
     says what keeps the skill from loading."""
 
     def __init__(self, *, folder: str | Path | None = None, head: str = "", fields: list[_Field] | None = None,
-                 close: str = "", body: str = ""):
+                 close: str = "", body: str = "", loose: dict[str, str] | None = None, unclosed: bool = False):
         self.folder = Path(folder) if folder is not None else None
         self._head = head                  # the opening `---` line ("" when the file has no frontmatter)
         self._fields = list(fields or [])
         self._close = close                # the closing `---` line
+        self._loose = dict(loose or {})    # `name` and `description` read from a file with no frontmatter, when asked for
+        self._unclosed = unclosed          # the file opens a frontmatter and never closes it
         self.body = body
 
     # ── reading and writing ──────────────────────────────────────────────────
     @classmethod
-    def parse(cls, text: str, folder: str | Path | None = None) -> "Skill":
-        """A skill from the text of its `SKILL.md`."""
+    def parse(cls, text: str, folder: str | Path | None = None, *, headerless: bool = False) -> "Skill":
+        """A skill from the text of its `SKILL.md`. With `headerless`, a file with no `---` line at its start gives the
+        `name:` and `description:` lines it holds as its name and description, for a program that reads such files as
+        skills; its text stays all body, so it is written back as it was."""
         lines = text.splitlines(keepends=True)
         start = 1 if lines and _line(lines[0]).lstrip("\ufeff") == "---" else 0
         end = next((i for i in range(1, len(lines)) if _line(lines[i]) == "---"), None) if start else None
-        if end is None:                   # no frontmatter: the whole text is the body
-            return cls(folder=folder, body=text)
+        if end is None:                   # no frontmatter, or one never closed: the whole text is the body
+            loose = {}
+            for m in (_KEY.match(_line(ln)) for ln in (lines if headerless and not start else [])):
+                if m and m.group(1) in ("name", "description") and m.group(2).strip():
+                    loose.setdefault(m.group(1), _read_scalar(m.group(2)))
+            return cls(folder=folder, body=text, loose=loose, unclosed=bool(start))
         fields: list[_Field] = []
         for line in lines[1:end]:
             m = None if line[:1] in (" ", "\t", "#") else _KEY.match(_line(line))
@@ -192,11 +220,11 @@ class Skill:
         return cls(folder=folder, head=lines[0], fields=fields, close=lines[end], body="".join(lines[end + 1:]))
 
     @classmethod
-    def read(cls, folder: str | Path, *, errors: str = "strict") -> "Skill":
-        """The skill in `folder`, from its `SKILL.md`."""
+    def read(cls, folder: str | Path, *, errors: str = "strict", headerless: bool = False) -> "Skill":
+        """The skill in `folder`, from its `SKILL.md`; `headerless` as `parse` takes it."""
         path = Path(folder) / SKILL_FILE
         with open(path, encoding="utf-8", errors=errors, newline="") as fh:
-            return cls.parse(fh.read(), folder)
+            return cls.parse(fh.read(), folder, headerless=headerless)
 
     @classmethod
     def new(cls, name: str, description: str, content: str = "", *, version: int | None = None,
@@ -241,12 +269,24 @@ class Skill:
         """A field's value as YAML reads a scalar (`default` when the skill has no such field; None for a field holding
         a list or a mapping)."""
         f = self._field(key)
-        return default if f is None else f.value()
+        return self._loose.get(key, default) if f is None else f.value()
 
     def raw(self, key: str) -> str | None:
         """A field's lines exactly as written, or None."""
         f = self._field(key)
         return None if f is None else f.raw
+
+    def remarks(self) -> str:
+        """Every remark in the head: those that stand in no field, beneath the name or the description, and beside the name
+        (one beside a bare description is read as part of it)."""
+        out = []
+        for f in self._fields:
+            if f.key is None:
+                out.append(f.raw)
+            elif f.key in ("name", "description"):
+                beside, beneath = _remarks(f.raw)
+                out.append((beside if f.key == "name" else "") + beneath)
+        return "".join(out)
 
     def set(self, key: str, value: str | None, *, after: tuple[str, ...] = ()) -> None:
         """Give a field a value: unchanged when it already holds that value, written again when it holds another, added
@@ -258,10 +298,11 @@ class Skill:
             return
         if not self._head:                # a skill written with no frontmatter gets one
             self._head, self._close = "---\n", "---\n"
-        line = f"{key}: {_yaml_scalar(value)}\n"
+        # SkillTree's version is a number, and is written as one
+        line = f"{key}: {value if key == 'version' and _INT.match(value) else _yaml_scalar(value)}\n"
         if f is not None:
-            if f.value() != value:
-                f.raw = line
+            if f.value() != value:                        # a remark beneath the name or the description is its author's
+                f.raw = line + (_remarks(f.raw)[1] if key in ("name", "description") else "")
             return
         at = len(self._fields)
         keys = [g.key for g in self._fields]
@@ -279,7 +320,7 @@ class Skill:
 
     @name.setter
     def name(self, value: str | None) -> None:
-        if value is None or value.strip() != self.name:   # the name it already holds keeps its lines
+        if value is None or self._field("name") is None or value.strip() != self.name:   # a name it holds keeps its lines
             self.set("name", value)
 
     @property
@@ -289,7 +330,8 @@ class Skill:
 
     @description.setter
     def description(self, value: str | None) -> None:
-        if value is None or value.strip() != self.description:   # a block scalar's last newline is no change
+        # compared stripped: a block scalar's last newline is no change
+        if value is None or self._field("description") is None or value.strip() != self.description:
             self.set("description", value, after=("name",))
 
     @property
@@ -322,11 +364,14 @@ class Skill:
 
     # ── the gate ─────────────────────────────────────────────────────────────
     def problems(self) -> list[str]:
-        """What keeps the skill from loading: no `name`, or no `description`, in its frontmatter."""
+        """What keeps the skill from loading: a frontmatter opened and never closed, which leaves it with no field at
+        all, or no `name`, or no `description`, in its frontmatter."""
+        if self._unclosed:
+            return ["its frontmatter is opened with `---` and never closed"]
         out = []
-        if not self.name:
+        if not self._field("name") or not self.name:
             out.append("no `name` in its frontmatter")
-        if not self.description:
+        if not self._field("description") or not self.description:
             out.append("no `description` in its frontmatter")
         return out
 

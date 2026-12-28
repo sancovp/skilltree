@@ -15,7 +15,9 @@ rooted at that skill, with no root made), 1.3.0 (the plugin's mod `hooks/registe
 `.claude-plugin/plugin.json`; the plugin skill teaching the mask first, every command in its table and its description,
 and its setup line naming Python 3.11 and a Python that refuses a system-wide install), 1.4.0 (`pyproject.toml`'s entry
 point registering the Claude Code plugin detector; the plugin skill's `plugin` row, its `detectors` row naming the
-detector SkillTree ships, and its description naming `plugin` and when a plugin must be read).
+detector SkillTree ships, and its description naming `plugin` and when a plugin must be read), 1.5.0 (the plugin skill's
+`pack` row, `make_plugin` in its library table, and its description naming `pack` and when a plugin is to be made), 1.6.0 (the plugin skill's `listing` row, `mask`'s and `enter`'s new options, and the home page's
+code showing a mask).
 
 ## The design of this group
 
@@ -58,8 +60,7 @@ paper cites; it writes `figure1_crossover.svg` and `.png` beside itself.
 half, the runtime facts with their picture, self-management, the roadmap and changelog from `data.json`, and the call
 to install), `site/blog.html` with `site/blog.js` (the Dev Log, rendered from `site/blog.json`), `site/app.js` (renders
 the home page's roadmap and changelog) and `site/style.css`. `scripts/update_site.py` writes `site/data.json` from the
-design's ITS VERSIONS, the board's THE VERSIONS and the release entries of `CHANGELOG.md`, so the site and the README
-show one roadmap.
+design's ITS VERSIONS, the board and the release entries of `CHANGELOG.md`, so the site and the README show one roadmap.
 
 **The header image**, `assets/header.svg`, is the home page's first picture — the flat pile, every box lit at once,
 beside the tree whose one lit layer moves down as it is Read — and heads the README.
@@ -76,21 +77,43 @@ reads, so that test runs from the source distribution (the licence goes in by it
 workflow: the suite runs in the release flow on our own machine. `.gitignore`: Python's build and cache output, virtual environments, a tree's runtime files (the search index, the emit
 journal, a manifest), a local preview configuration, and the operating system's folder files. `LICENSE`: MIT.
 
-## `scripts/update_site.py` — 138 lines
+## `scripts/update_site.py` — 218 lines
 
-Run by hand after a version moves (the release dev flow's step 5). It reads the design, the board and the changelog,
-and writes `site/data.json`, which `site/app.js` reads.
+Run by hand after a version moves (the release dev flow's step 5). It reads the design, the board, the build file and the
+changelog, and writes `site/data.json`, which `site/app.js` reads. The publisher's README program reads a board by the
+same rules, in code of its own, since neither program is built on the other. A version nobody put on a board of flows reads as released once the build file
+states it: such a board alone cannot tell it from one that was released and left. With `--going-out` it writes the data a version goes out
+with: the build file's version and every one before it read as released, though the board holds them until they are seen to be out.
 
 | lines | what it is | what it does | called by | calls |
 |---|---|---|---|---|
-| 1-12 | the shebang and docstring | the three sources and the one output, and when to run it | — | — |
-| 13-30 | imports and constants | the paths of the design, the board, the changelog and the output; the project's name and tagline; the patterns of a version item, a release entry and an earlier release | the functions below | — |
-| 31-47 | `section` | the body of one `##` section of the design, code blocks not read for headings | `design_versions` | — |
-| 48-58 | `design_versions` | each version ITS VERSIONS lists, a wrapped item joined | `main` | `section` |
-| 59-79 | `released` | each row of THE VERSIONS and whether RELEASED is marked | `main` | — |
-| 80-94 | `phases` | the roadmap the site renders: released done, the first unreleased next, the rest planned; each title without its closing full stop | `main` | — |
-| 95-120 | `changelog` | each release the changelog records, newest first, an earlier release's first note joined across its wrapped lines | `main` | — |
-| 121-138 | `main` | refuses a version the board has no row for, then writes the data and reports the counts | the person or agent releasing | the four above |
+| 1-17 | the shebang and docstring | the three sources and the one output, and when to run it | — | — |
+| 18-39 | imports and constants | the paths of the design, the boards' folder, the build file, the changelog and the output; the project's name and tagline; the patterns of a version item, a release entry and an earlier release | the functions below | — |
+| 40-55 | `section` | the body of one `##` section of the design, code blocks not read for headings | `design_versions` | — |
+| 56-66 | `design_versions` | each version ITS VERSIONS lists, a wrapped item joined | `main` | `section` |
+| 67-94 | `standing` | every version standing on a board of flows, which says of one of its tables that it is the base dev: the ids in the cells of each flow's one row, a phase's name and what a mark's act names left out; nothing for any other board | `released` | — |
+| 95-100 | `not_beyond` | whether a version is the one the build file states or one before it | `released`, `main` | — |
+| 101-131 | `released` | whether each version of the design is released: on a board of flows one that stands there is not, one that stands nowhere is when the build file has reached it, since a released thing leaves the board, and is not begun when it has not; on a board with a THE VERSIONS table by its row; refused in words where no board tells, more than one of a form does, a version stands twice, a table lacks a row, or a board of each form disagree | `main` | `standing`, `not_beyond`, `table` |
+| 132-152 | `table` | each version of THE VERSIONS, read from its row's id (`V` and the version), and whether its RELEASED cell holds what shows it, an empty cell being a step not done | `released` | — |
+| 153-167 | `phases` | the roadmap the site renders: released done, the first unreleased next, the rest planned; each title without its closing full stop | `main` | — |
+| 168-193 | `changelog` | each release the changelog records, newest first, an earlier release's first note joined across its wrapped lines | `main` | — |
+| 194-218 | `main` | refuses what the boards cannot tell, saying why, reads the build file's version as released with `--going-out`, then writes the data and reports the counts | the person or agent releasing | the ones above |
+
+## `scripts/walk_readme.py` — 198 lines
+
+Run by hand before a version leaves (the release dev flow's THE PROOF): the README's own test. It types nothing the page
+does not give, so a page that lacks something a newcomer needs fails here. It needs Claude Code, PyPI and GitHub, so the
+suite does not run it; `tests/test_readme.py` holds what can be held without them.
+
+| lines | what it is | what it does | called by | calls |
+|---|---|---|---|---|
+| 1-14 | the shebang and docstring | what a walk is, what it passes on, what it leaves out | — | — |
+| 15-42 | imports and constants | a fenced block; a block that opens a session of Claude Code, any `claude` command but `claude plugin`; the one command the page says ends otherwise than well; the words of Claude Code's check; the shell's trap and hook, by which each command of a block, its answer and its end are told apart | the functions below | — |
+| 43-49 | `blocks` | the page's blocks in order, each to paste or to read | `walk`, the tests | — |
+| 50-79 | `plain` | what a terminal shows of the bytes a command wrote: each sign put where the cursor stands and the cursor moved as they say, since a program that draws its answer writes no spaces | `Shell` | — |
+| 80-119 | `Shell` | an interactive zsh in the home given, each block handed to it as a terminal hands a paste, whole, then entered: each command as zsh took it, its answer, its exit code; a block that leaves something open, or gives no answer, stops the walk | `walk` | zsh |
+| 120-156 | `walk` | pastes every block and says what was answered; gives a line for each command that ended otherwise than the page says, each answer the page shows that no command of the block above gave, and a page whose plugin was never checked | `main` | `blocks`, `Shell` |
+| 157-198 | `main` | makes the home with `python3` and `claude` in it, lets pip take a wheel when one is given, walks, writes the log with the home's path left out, takes the home away; exit 1 when anything went otherwise | the person or agent releasing | `walk` |
 
 ## `site/app.js` — 63 lines
 
@@ -128,7 +151,7 @@ The Dev Log's page.
 | 16-20 | the main part | the list and the post, filled by the script | — | — |
 | 21-27 | the footer and the script | where the posts come from | — | `blog.js` |
 
-## `site/index.html` — 295 lines
+## `site/index.html` — 297 lines
 
 The home page.
 
@@ -138,13 +161,13 @@ The home page.
 | 12-23 | the top bar | the brand and links to each part, the Dev Log and the repository | — | — |
 | 24-38 | the hero | what SkillTree is in two lines, the calls to act, the proof line | — | — |
 | 39-153 | the problem | the flat pile beside the walked tree, animated, with the three levers | — | — |
-| 154-175 | the front half | discover, cohere, emit and the exact undo, with the commands | — | — |
-| 176-238 | the runtime facts | the three observations and the Read-versus-`cat` picture | — | — |
-| 239-258 | self-management | the watch and its notice | — | — |
-| 259-270 | the roadmap | the cards, filled from the data | — | `app.js` |
-| 271-277 | the changelog | the entries, filled from the data | — | `app.js` |
-| 278-286 | the last call | install, and the Dev Log | — | — |
-| 287-295 | the footer and the script | the project, the licence, the links | — | `app.js` |
+| 154-177 | the front half | a mask laid over the skills where they are, seen and taken off again, with the commands, and the folder form named for an agent with no plugin | — | — |
+| 178-240 | the runtime facts | the three observations and the Read-versus-`cat` picture | — | — |
+| 241-260 | self-management | the watch and its notice | — | — |
+| 261-272 | the roadmap | the cards, filled from the data | — | `app.js` |
+| 273-279 | the changelog | the entries, filled from the data | — | `app.js` |
+| 280-288 | the last call | install, and the Dev Log | — | — |
+| 289-297 | the footer and the script | the project, the licence, the links | — | `app.js` |
 
 ## `site/style.css` — 151 lines
 

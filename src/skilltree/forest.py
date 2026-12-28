@@ -22,7 +22,7 @@ import json
 import os
 from pathlib import Path
 
-from .model import SkillTree, find_node, is_row_name, node_skills_dir, row_kinds, row_path, skill_name
+from .model import TREE_FILE, ManifestError, Refused, SkillTree, find_node, is_row_name, node_skills_dir, row_kinds, row_path, skill_name
 
 _CRUMB = "- {name} ({kind}): Read `{path}`"     # the Read TOOL injects the layer, not `cat`
 
@@ -34,14 +34,16 @@ def _skill_dir(node_dir: Path, name: str) -> Path:
 def _symlink(link: Path, target: Path, *, relative: bool = False) -> Path | None:
     """Idempotently (re)create `link` → `target` (a dir). Self-clobber guard: if the
     link path IS the target (same path, symlinks not followed), do nothing and return
-    None — never unlink the source onto itself. `relative` makes the pair portable
-    when moved together."""
+    None — never unlink the source onto itself. Only a link is replaced: a file or a folder
+    of that name is someone's, and is refused. `relative` makes the pair portable when moved together."""
     target_abs = Path(os.path.abspath(target))
     if Path(os.path.abspath(link)) == target_abs:
         return None
     link.parent.mkdir(parents=True, exist_ok=True)
-    if link.is_symlink() or link.exists():
+    if link.is_symlink():
         link.unlink()
+    elif link.exists():
+        raise Refused(f"{link} is no link, and a tree is projected as links: move it away, or project into another folder")
     dst = os.path.relpath(target_abs, os.path.abspath(link.parent)) if relative else target_abs
     link.symlink_to(dst, target_is_directory=True)
     return link
@@ -98,11 +100,19 @@ def project(tree_dir: str | Path, target: str | Path, *,
     link="absolute"|"relative"  symlink form (relative = portable-if-moved-together).
 
     The tree stays the source of truth; the target holds only symlinks. Re-running
-    overwrites cleanly (idempotent). Self-clobber-guarded skips return no link. The
+    overwrites cleanly (idempotent), and a link another tree was projected as gives way. A
+    file, a folder or any other link of that name is refused before anything is changed. Self-clobber-guarded skips return no link. The
     projection is recorded in the tree's ledger of placements. `spare` names links not
     to make (a restore spares a link another tree holds).
     """
     tree_dir = Path(tree_dir)
+    first = SkillTree.load(manifest or tree_dir / "skilltree.json")
+    names = _plan(tree_dir, first, Path(target), policy=policy, node=node, include_root=include_root, branches=branches)
+    theirs = [n for n in _not_ours(tree_dir, Path(target), names, _ledger(tree_dir))
+              if n not in spare and not _projected(Path(target) / n)]
+    if theirs:
+        raise Refused(f"{', '.join(theirs)} in {target} is not this tree's, and nothing there was changed: move it away, or "
+                      "project into another folder")
     # A projected tree is read THROUGH a symlink, where only an absolute breadcrumb resolves —
     # so projecting is an install: the tree's breadcrumbs and maps are localized for this machine first.
     if (tree_dir / "skilltree.json").is_file():
@@ -129,14 +139,29 @@ LEDGER = ".skilltree-placements.json"     # beside the manifest; this machine's 
 
 
 def _ledger(tree_dir: Path) -> list[dict]:
+    """The entries of a tree's ledger. A file that is no ledger — cut short, or another shape — is refused with a
+    `ManifestError` naming it and what to do."""
     p = Path(tree_dir) / LEDGER
-    return json.loads(p.read_text(encoding="utf-8")) if p.is_file() else []
+    if not p.is_file():
+        return []
+    try:
+        entries = json.loads(p.read_text(encoding="utf-8"))
+    except ValueError:
+        entries = None
+    if not isinstance(entries, list) or not all(
+            isinstance(e, dict) and isinstance(e.get("target"), str) and e.get("policy") in ("progressive", "flat")
+            and isinstance(e.get("links"), dict) for e in entries):
+        raise ManifestError(p, "the ledger of the places this tree is projected into cannot be read — delete it, then "
+                               "`skilltree project` the tree again into each place")
+    return entries
 
 
 def _save_ledger(tree_dir: Path, entries: list[dict]) -> None:
     p = Path(tree_dir) / LEDGER
-    if entries:
-        p.write_text(json.dumps(entries, indent=2) + "\n", encoding="utf-8")
+    if entries:                            # written beside it and put in its place, so a write cut short leaves the old one
+        new = p.with_name(p.name + ".new")
+        new.write_text(json.dumps(entries, indent=2) + "\n", encoding="utf-8")
+        os.replace(new, p)
     elif p.exists():
         p.unlink()
 
@@ -163,11 +188,32 @@ def _inside(path: str, folder: Path) -> bool:
     return os.path.realpath(path).startswith(os.path.realpath(folder) + os.sep)
 
 
+def _projected(link: Path) -> bool:
+    """True when a link leads into a tree in folders: it is some tree's projection, made again by projecting that tree."""
+    return link.is_symlink() and any((d / TREE_FILE).is_file() for d in Path(os.path.realpath(link)).parents)
+
+
+def _not_ours(tree_dir: Path, target: Path, plan: dict[str, Path], entries: list[dict]) -> list[str]:
+    """The names of a projection whose place in `target` holds something this tree did not put there: a file, a folder, or
+    a link that leads neither where the tree would lead it, nor into the tree, nor where its ledger says it led."""
+    led = {(name, to) for e in entries if e["target"] == str(Path(os.path.abspath(target))) for name, to in e["links"].items()}
+    out = []
+    for name, to in plan.items():
+        ln = target / name
+        if Path(os.path.abspath(ln)) == Path(os.path.abspath(to)) or not (ln.is_symlink() or ln.exists()):
+            continue                                   # the very folder it would point at, which is never replaced; or free
+        at = os.path.realpath(ln)
+        if not ln.is_symlink() or not (at == os.path.realpath(to) or _inside(str(ln), tree_dir) or (name, at) in led):
+            out.append(name)
+    return out
+
+
 def missing_placements(tree_dir: str | Path) -> list[dict]:
     """Each recorded placement measured against what the tree projects NOW: `missing`, the links it should have that
     are absent, dangling or point elsewhere in the tree; `stale`, the links it made before that the tree no longer
-    projects (a node removed or readdressed), still there; `taken`, the links its place holds that point into another
-    tree. Only placements with any of the three are returned."""
+    projects (a node removed or readdressed), still there; `taken`, the names whose place holds what is not this
+    tree's; `node_gone`, True for a node placed flat that the tree no longer holds, every link it left then stale. Only
+    placements with any of the four are returned."""
     tree_dir = Path(tree_dir)
     out: list[dict] = []
     entries = _ledger(tree_dir)
@@ -176,34 +222,35 @@ def missing_placements(tree_dir: str | Path) -> list[dict]:
     tree = SkillTree.load(tree_dir / "skilltree.json")
     for e in entries:
         target = Path(e["target"])
-        plan = _plan(tree_dir, tree, target, policy=e["policy"], node=e.get("node"),
-                     include_root=e.get("include_root", True), branches=e.get("branches", True))
-        missing, taken = [], []
-        for name, to in plan.items():
-            ln = target / name
-            if ln.is_symlink() and ln.exists() and not _inside(str(ln), tree_dir):
-                taken.append(name)
-            elif not (ln.is_symlink() and ln.exists() and os.path.realpath(ln) == os.path.realpath(to)):
-                missing.append(name)
+        gone = e["policy"] == "flat" and find_node(tree.root, e.get("node") or tree.root.name) is None
+        plan = {} if gone else _plan(tree_dir, tree, target, policy=e["policy"], node=e.get("node"),
+                                     include_root=e.get("include_root", True), branches=e.get("branches", True))
+        taken = _not_ours(tree_dir, target, plan, entries)
+        missing = [name for name, to in plan.items() if name not in taken
+                   and not ((ln := target / name).is_symlink() and ln.exists() and os.path.realpath(ln) == os.path.realpath(to))]
         stale = [name for name in e["links"]
                  if name not in plan and (target / name).is_symlink() and _inside(str(target / name), tree_dir)]
-        if missing or stale or taken:
+        if missing or stale or taken or gone:
             out.append({"target": e["target"], "policy": e["policy"], "node": e.get("node"),
-                        "missing": missing, "stale": stale, "taken": taken})
+                        "missing": missing, "stale": stale, "taken": taken, "node_gone": gone})
     return out
 
 
 def restore_placements(tree_dir: str | Path) -> list[Path]:
     """Make every recorded placement what the tree projects now: its stale links removed, its missing links made,
-    a link another tree holds left as it is; returns the links made."""
+    what is not this tree's left as it is, and the place of a node the tree no longer holds retired; returns the links
+    made."""
     tree_dir = Path(tree_dir)
     made: list[Path] = []
     gone = {(g["target"], g["policy"], g["node"]): g for g in missing_placements(tree_dir)}
     for e in _ledger(tree_dir):
         g = gone.get((e["target"], e["policy"], e.get("node")))
-        if not g or not (g["missing"] or g["stale"]):
+        if not g or not (g["missing"] or g["stale"] or g["node_gone"]):
             continue
         unlink(e["target"], *g["stale"])
+        if g["node_gone"]:
+            _save_ledger(tree_dir, [k for k in _ledger(tree_dir) if k != e])
+            continue
         made += project(tree_dir, e["target"], policy=e["policy"], link=e.get("link", "absolute"),
                         node=e.get("node"), include_root=e.get("include_root", True),
                         branches=e.get("branches", True), spare=frozenset(g["taken"]))
@@ -244,6 +291,9 @@ def build_forest(name: str, members: list[str | Path], *, user_skills_dir: str |
     breadcrumbs to each tree's root; one top-level entry, progressive descent.
     """
     fdir = _skill_dir(Path(forest_dir), name)
+    from .skill import Skill
+    if (fdir / "SKILL.md").exists() and not Skill.read(fdir, errors="replace").content.startswith(f"Forest **{name}** — "):
+        raise Refused(f"{fdir / 'SKILL.md'} is no forest's page, and nothing was changed: give the forest another name")
     fdir.mkdir(parents=True, exist_ok=True)
     crumbs, roots = [], []
     for tdir in members:
@@ -257,7 +307,6 @@ def build_forest(name: str, members: list[str | Path], *, user_skills_dir: str |
     body = (f"Forest **{name}** — {len(members)} skill tree(s). "
             "Pick one and **Read** (the Read tool) into its root to load it, then follow its "
             "breadcrumbs down (`cat` won't load it — only the Read tool does):\n\n" + "\n".join(crumbs))
-    from .skill import Skill
     Skill.new(name, desc, body).write(fdir)
     return _symlink(Path(user_skills_dir) / name, fdir)
 

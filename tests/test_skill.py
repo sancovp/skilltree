@@ -2,6 +2,10 @@
 inverse of the other, and the gate that names what keeps a skill from loading."""
 from __future__ import annotations
 
+from pathlib import Path
+
+import pytest
+
 import skilltree
 from skilltree.skill import Skill
 
@@ -215,3 +219,22 @@ def test_problems_name_what_keeps_a_skill_from_loading():
     assert Skill.parse("---\nname: a\ndescription:\n---\n").problems() == [
         "no `description` in its frontmatter"]
     assert len(Skill.parse("no frontmatter").problems()) == 2
+
+
+# ── the cases every reader of a header is held to ─────────────────────────────
+def _header_cases() -> list[dict]:
+    import json
+    return json.loads((Path(__file__).parent / "fixtures" / "header-cases.json").read_text(encoding="utf-8"))["cases"]
+
+
+@pytest.mark.parametrize("case", _header_cases(), ids=lambda c: c["case"])
+def test_a_header_is_read_as_the_shared_cases_say_and_its_text_kept(case):
+    skill = Skill.parse(case["text"], headerless=case.get("headerless", False))
+    assert (skill.name, skill.description, skill.problems()) == (case["name"], case["description"], case["problems"])
+    assert skill.text() == case["text"]
+
+
+def test_a_name_read_from_a_file_with_no_header_is_written_when_it_is_set():
+    skill = Skill.parse("name: a\ndescription: d\n", headerless=True)
+    skill.name, skill.description = "a", "d"
+    assert skill.text() == "---\nname: a\ndescription: d\n---\nname: a\ndescription: d\n" and skill.problems() == []

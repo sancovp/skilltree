@@ -653,3 +653,38 @@ def test_a_mask_holding_a_row_path_that_is_not_text_is_written_without_a_traceba
     assert r.exit_code == 0 and r.exception is None, r.output                  # the mask written, no TypeError
     r = runner.invoke(main, ["validate", str(proj)])
     assert r.exit_code == 1 and "'odd'" in r.output and "holds no `skill_path`" in r.output, r.output
+
+
+def test_cohere_mask_and_emit_on_a_skills_folder_name_the_folder_it_belongs_to(tmp_path: Path, monkeypatch):
+    from skilltree.cohere import cohere
+    home, proj = tmp_path / "home", tmp_path / "proj"
+    monkeypatch.setattr(Path, "home", lambda: home)
+    for base in (home, proj):
+        for n in ("alpha", "beta"):
+            d = base / ".claude" / "skills" / n
+            d.mkdir(parents=True)
+            (d / "SKILL.md").write_text(f"---\nname: {n}\ndescription: {n}\n---\nbody\n")
+    for skills, holder in ((proj / ".claude" / "skills", proj), (home / ".claude" / "skills", home / ".claude")):
+        line = f"`skilltree mask {holder}`"
+        bare = [f for f in cohere(skills) if f.kind == "bare_forest"]
+        assert len(bare) == 1 and line in str(bare[0]), bare
+        refused = mask(skills)
+        assert not refused["ok"] and line in refused["error"], refused
+        before = sorted(p.name for p in skills.iterdir())
+        refused = emit(skills, root_forest=True)       # rooted here, it would be a tree of no skill
+        assert not refused["ok"] and f"`skilltree emit {holder} --root-forest`" in refused["error"], refused
+        assert sorted(p.name for p in skills.iterdir()) == before
+        assert mask(holder)["ok"]                      # the line given is one that works
+    # a folder that finds no skill is refused whoever it belongs to: an empty one, and a skills folder reached through a link
+    linked, none = tmp_path / "linked", tmp_path / "skills"
+    linked.symlink_to(proj / ".claude" / "skills")
+    none.mkdir()
+    for folder in (linked, none):
+        refused = emit(folder, root_forest=True)
+        assert not refused["ok"] and f"no skill is found in {folder}" in refused["error"], refused
+        assert not (folder / "skilltree.json").exists() and not (folder / ".claude").exists()
+    monkeypatch.chdir(proj)
+    assert "`skilltree mask " in str(cohere(".claude/skills")[0]) and str(proj) in str(cohere(".claude/skills")[0])
+    empty = tmp_path / "plain"
+    empty.mkdir()
+    assert "skilltree mask" not in str(cohere(empty)[0]) and ".claude/skills" in str(cohere(empty)[0])

@@ -13,13 +13,15 @@ held, as the detectors are; `refresh_sections` drops what is held.
 """
 from __future__ import annotations
 
+import hashlib
 import json
+import re
 import os
 import sys
 from importlib.metadata import entry_points
 from pathlib import Path
 
-from .model import (MASK_FILE, TREE_FILE, SkillTree, TreeNode, assign_coords, base_identity, compose_summary,
+from .model import (MASK_FILE, TREE_FILE, ManifestError, SkillTree, TreeNode, base_identity, compose_summary,
                     crumb_path, node_skills_dir, skill_name, version_identity)
 from .skill import Skill
 
@@ -38,6 +40,39 @@ _load_errors: list[str] = []             # the failures of the held read and of 
 def is_map_dir(d: Path) -> bool:
     """True when the skill folder `d` is a positional map SkillTree wrote."""
     return (Path(d) / MAP_MARK).is_file()
+
+
+# every line SkillTree itself writes in a map's page, for a map whose mark holds no sum: an older SkillTree's
+_MAP_LINE = re.compile(r"\s*$|You are at \*\*|Every (node|path) below |## (The path down to here|The top-level branches|"
+                       r"Around you at each level|Below you)$|- (\S+ \([^)]*\)|under \S+: |\()")
+
+
+def map_changed(folder: Path) -> bool:
+    """True when someone wrote in a map's page: it is not the one SkillTree wrote last, by the sum its mark holds; where the
+    mark of an older SkillTree holds none, a line of it before any section a package adds is none SkillTree writes."""
+    md, held = Path(folder) / "SKILL.md", (Path(folder) / MAP_MARK).read_text(encoding="utf-8", errors="replace")
+    if not md.is_file():
+        return False
+    if "\nsum: " in held:
+        return held.rsplit("\nsum: ", 1)[1].strip() != _page_sum(md)
+    lines = Skill.read(folder, errors="replace").content.splitlines()
+    if not lines or not lines[0].startswith("You are at **"):
+        return False                                     # no page of this kind: a mark put on something else
+    return not all(_MAP_LINE.match(ln) for ln in lines) and not sections()
+
+
+def _page_sum(md: Path) -> str:
+    return hashlib.sha256(md.read_bytes()).hexdigest()
+
+
+def keep_changed(folder: Path) -> Path | None:
+    """Before a map's page is written again or taken away: the page someone wrote in stays beside it, under a name nothing
+    writes over; that file, or None when nobody wrote in it."""
+    if not is_map_dir(folder) or not map_changed(folder):
+        return None
+    to = next(p for n in range(1, 10**6) if not (p := Path(folder) / f"changed-by-hand-{n}.md").exists())
+    os.replace(Path(folder) / "SKILL.md", to)
+    return to
 
 
 def map_identity(node: TreeNode) -> str:
@@ -96,7 +131,7 @@ def section_errors() -> list[str]:
 
 # ── the map ───────────────────────────────────────────────────────────────────
 def _desc(node: TreeNode) -> str:
-    return node.description or compose_summary(node, full=False)
+    return " ".join((node.description or compose_summary(node, full=False)).split())     # one line of a map
 
 
 def _node_dir(root: Path, path: list[TreeNode]) -> Path:
@@ -133,51 +168,59 @@ def _desc_at(n: TreeNode, here: TreeNode | None, version: int | None) -> str:
         own = Skill.read(src).description if src else ""
     except (OSError, ValueError):
         own = ""
-    return own or _desc(n)
+    return " ".join((own or "").split()) or _desc(n)
+
+
+def how_to_enter(tool: str | None, tree_root: str | Path) -> str:
+    """How an agent enters a node of a mask: by the tool of its program that answers for one, or, with none, by the
+    command line."""
+    return (f"calling the {tool} tool with its identity" if tool else
+            f"running `skilltree enter <identity> --shell --tree {tree_root}`")
 
 
 def _line(n: TreeNode, here: TreeNode | None, root: Path, trail: list[TreeNode], at: Path, localize: bool,
-          brief: bool = False, mask: bool = False, version: int | None = None) -> str:
+          brief: bool = False, mask: bool = False, version: int | None = None, tool: str | None = "Skill") -> str:
     mark = " ← you are here" if n is here else ""
     what = "" if brief else f": {_desc_at(n, here, version)}"
     ident = _ident(n, here, version)
     if mask:                               # a mask's node is entered by its identity, or by a Read where its skill lives
         src = n.version_srcs.get(version) if n is here and version is not None else None
         src = src or n.skill_src
-        how = f"Skill `{ident}`" + (f" · Read `{(Path(src) / 'SKILL.md').resolve()}`" if src else "")
-        return f"- {ident} ({n.kind}){what} — {how}{mark}"
+        ways = ([f"{tool} `{ident}`"] if tool else []) + ([f"Read `{(Path(src) / 'SKILL.md').resolve()}`"] if src else [])
+        return f"- {ident} ({n.kind}){what}{' — ' if ways else ''}{' · '.join(ways)}{mark}"
     md = node_skills_dir(_node_dir(root, trail)) / ident / "SKILL.md"
     return f"- {ident} ({n.kind}){what} — Read `{crumb_path(md, at, localize=localize)}`{mark}"
 
 
 def render(tree_root: str | Path, tree: SkillTree, path: list[TreeNode], *, localize: bool = False,
-           version: int | None = None) -> str:
+           version: int | None = None, tool: str | None = "Skill") -> str:
     """The map body for the node at the end of `path`: where it is, the path down, the top-level branches, the
     siblings at each level of the path, what lies below, then each installed section. Paths are relative to the
     node's folder, or absolute with `localize` — the form of a tree read through a link. In a mask each node is
     named by its identity, the Skill call that enters it, and the absolute path of its skill where it lives; each
     section is handed the mask's folder as the tree's root. `version` names one version of the node's skill as where
     the agent is, in place of its newest, in every line that names the node — its own, the path's and its level's — with
-    that version's own description."""
+    that version's own description; `tool` the tool that enters a mask's node, None for the command line."""
     root = Path(tree_root)
     node = path[-1]
     at = _node_dir(root, path)
     mask = tree.is_mask
     localize = localize or mask
-    where = ("Every node below is entered by calling the Skill tool with its identity, or by a Read of its skill "
+    where = (f"Every node below is entered by {how_to_enter(tool, root)}, or by a Read of its skill "
              "where it lives; every path is absolute." if mask else
              "Every path below is absolute." if localize else
              "Every path below is relative to this node's folder, the folder that holds this file's `.claude/`.")
     here = _ident(node, node, version)
     out = [f"You are at **{here}** ({node.kind}), address `{node.coord or '-'}`: {_desc_at(node, node, version)}",
            "", where, "", "## The path down to here"]
-    out += [_line(n, node, root, path[:i + 1], at, localize, mask=mask, version=version) for i, n in enumerate(path)]
+    out += [_line(n, node, root, path[:i + 1], at, localize, mask=mask, version=version, tool=tool)
+            for i, n in enumerate(path)]
     out += ["", "## The top-level branches"]
     top = path[1] if len(path) > 1 else None
     brief = len(path[0].children) > FULL_BRANCHES
     for c in path[0].children:
         line = _line(c, node, root, [path[0], c], at, localize, brief=brief and c is not top, mask=mask,
-                     version=version)
+                     version=version, tool=tool)
         out.append(line + (" ← your branch" if c is top and c is not node else ""))
     if not path[0].children:
         out.append("- (the tree has no branches)")
@@ -190,7 +233,7 @@ def render(tree_root: str | Path, tree: SkillTree, path: list[TreeNode], *, loca
     if len(path) == 1:
         out.append("- (you are at the root)")
     out += ["", "## Below you"]
-    out += ([_line(c, None, root, path + [c], at, localize, mask=mask) for c in node.children]
+    out += ([_line(c, None, root, path + [c], at, localize, mask=mask, tool=tool) for c in node.children]
             or ["- (a leaf — nothing below)"])
     for section in sections():
         try:
@@ -220,9 +263,7 @@ def _load(tree_root: Path) -> SkillTree:
             from .mask import load_mask
             return load_mask(tree_root)
         raise ValueError(f"no skilltree.json manifest at {tree_root}")
-    tree = SkillTree.load(manifest)
-    assign_coords(tree.root)
-    return tree
+    return SkillTree.load_written(manifest)
 
 
 def write_map(tree_root: str | Path, node: str | None = None, *, tree: SkillTree | None = None,
@@ -238,10 +279,10 @@ def write_map(tree_root: str | Path, node: str | None = None, *, tree: SkillTree
         raise ValueError(f"no node {node!r} in the tree at {root}")
     folder = node_skills_dir(_node_dir(root, path)) / map_identity(path[-1])
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / MAP_MARK).write_text("SkillTree's positional map for this node; rewritten by emit and the position "
-                                   "hook, never edited by hand.\n", encoding="utf-8")
-    md = folder / "SKILL.md"
-    Skill.parse(map_text(root, tree, path, localize=localize)).write(folder)
+    keep_changed(folder)
+    md = Skill.parse(map_text(root, tree, path, localize=localize)).write(folder)
+    (folder / MAP_MARK).write_text("SkillTree's positional map for this node; rewritten by emit and the position hook, and a "
+                                   f"page someone wrote in kept beside it.\nsum: {_page_sum(md)}\n", encoding="utf-8")
     return md
 
 
@@ -297,9 +338,13 @@ def stale_maps(tree_root: str | Path, tree: SkillTree | None = None) -> list[Pat
 
 
 def installed(tree_root: str | Path) -> bool:
-    """True when the tree has a place recorded in its ledger: it is installed, and its paths are written absolute."""
+    """True when the tree has a place recorded in its ledger: it is installed, and its paths are written absolute. A
+    ledger that cannot be read was written for a place, so its tree is installed too."""
     from .forest import placements
-    return bool(placements(tree_root))
+    try:
+        return bool(placements(tree_root))
+    except ManifestError:
+        return True
 
 
 def tree_of(path: str | Path, cwd: str | Path | None = None) -> tuple[Path, str] | None:

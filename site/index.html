@@ -100,7 +100,7 @@
 
         <!-- ── divider ── -->
         <path class="edge" d="M362 150 h36" marker-end="url(#arr)"/>
-        <text class="cap" x="360" y="142" font-weight="700">emit</text>
+        <text class="cap" x="360" y="142" font-weight="700">mask</text>
 
         <!-- ── TREE panel ── -->
         <rect class="panel" x="414" y="16" width="330" height="270"/>
@@ -155,21 +155,23 @@
     <section class="feat">
       <div class="feat-text">
         <p class="kicker">The front half</p>
-        <h2>Discover. Cohere. Emit.<br/>And undo it exactly.</h2>
+        <h2>Cohere. Mask. Walk.<br/>And take it off again.</h2>
         <p>
-          Point it at any flat <code>.claude/skills</code>. It reads the tree that's actually there,
-          reports where it drifted, and tree-ifies it <b>in place</b> — moving each skill <i>whole</i>
-          (every file kept), journaling every move so <code>unemit</code> restores it byte-for-byte.
+          Point it at the folder your skills belong to. It lays the tree <b>over</b> them where they are:
+          one file beside them, no skill moved, copied or changed. Claude Code is shown the tree's top layer,
+          and opens each branch as the model enters it; take the file away and everything is as it was.
         </p>
-        <p class="benefit-tag">→ Nothing is destroyed. Every change is a move with a receipt.</p>
+        <p class="benefit-tag">→ Nothing is moved. For an agent with no plugin, <code>export</code> writes the same tree as folders.</p>
       </div>
       <div class="feat-code">
 <pre><code>skilltree cohere ~/.claude
-<span class="cmt"># ⚠ bare_forest: 132 top skills, no root</span>
-skilltree emit ~/.claude --root-forest
-<span class="cmt"># tree-ified, lossless, journaled</span>
-skilltree unemit ~/.claude
-<span class="cmt"># ...and back, byte-for-byte</span></code></pre>
+<span class="cmt"># bare_forest: your skills have no root</span>
+skilltree mask ~/.claude
+<span class="cmt"># one file; nothing moved</span>
+skilltree view ~/.claude
+<span class="cmt"># what Claude Code's list shows now</span>
+skilltree unmask ~/.claude
+<span class="cmt"># ...and as it was</span></code></pre>
       </div>
     </section>
 
@@ -246,7 +248,7 @@ skilltree unemit ~/.claude
           watches itself. A scheduled check writes its verdict into a single managed rule, so a
           decohered tree announces itself in every session: <i>"you drifted — here's the shape, recohere it."</i>
         </p>
-        <p class="benefit-tag">→ Detection is automatic; the fix is one command (<code>emit</code>).</p>
+        <p class="benefit-tag">→ Detection is automatic; the notice names the command that fixes it.</p>
       </div>
       <div class="feat-code">
 <pre><code>skilltree watch ~/.claude --interval 300

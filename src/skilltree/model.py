@@ -11,11 +11,15 @@ by the filesystem — it must be validated programmatically (see validate.py).
 """
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass, field
 import json
 import os
 from pathlib import Path
 import re
+from typing import NamedTuple
+
+from .skill import Skill
 
 KINDS = ("ac", "cor", "sc", "skill")
 TREE_FILE = "skilltree.json"             # a tree written in folders, rooted at the folder that holds it
@@ -34,6 +38,11 @@ class ManifestError(ValueError):
     def __init__(self, path: str | Path, reason: str):
         self.path, self.reason = str(path), reason
         super().__init__(f"{path}: {reason}")
+
+
+class Refused(ValueError):
+    """What a step would write over or take away is someone's: the step is not taken, nothing has changed, and the message
+    names what stands there and what to do, so a command refuses in a line instead of a traceback."""
 
 
 @dataclass
@@ -55,6 +64,8 @@ class TreeNode:
     versions: list[int] = field(default_factory=list)
     # in a mask, where each version's skill folder lives, by number; `skill_src` is the newest's. Empty elsewhere.
     version_srcs: dict[int, str] = field(default_factory=dict)
+    # the keys a manifest gives this node that are not SkillTree's: a program's own, kept and written back as given
+    extra: dict = field(default_factory=dict)
 
     @property
     def frameworks(self) -> list[dict]:
@@ -126,6 +137,32 @@ def parse_full(ident: str) -> tuple[str | None, str, int | None]:
 def logical_name(ident: str) -> str:
     """A skill's name with its coordinate and its version removed — the name every version shares."""
     return parse_full(ident)[1]
+
+
+def folder_identity(skill_dir: Path) -> tuple[str | None, str, int | None]:
+    """A skill folder's `(coord, name, version)`. A folder named `<identity>-v<N>` is that version of a skill when the
+    skill says `version: N`, as SkillTree writes it, or when another version of the same identity stands beside it — and
+    never when a folder of the identity with no version stands there, since they are then two skills. Any other name
+    ending in `-v<N>` is the skill's whole name."""
+    d = Path(skill_dir)
+    base, version = parse_version(d.name)
+    if version is not None and not (d.parent / base / "SKILL.md").is_file():
+        try:
+            if Skill.read(d, errors="replace").version == version or any(
+                    o != d and parse_version(o.name)[0] == base and (o / "SKILL.md").is_file()
+                    for o in d.parent.glob("*-v*")):
+                return (*parse_identity(base), version)
+        except OSError:
+            pass
+    return (*parse_identity(d.name), None)
+
+
+def own_name(skill: Skill, skill_dir: Path) -> str:
+    """The name a skill is placed under: its frontmatter `name`, else its folder's, its coordinate left out, and its
+    `-v<N>` too when the skill says it is that version; a `-v<N>` its author wrote stays."""
+    name = parse_identity(skill.name or Path(skill_dir).name)[1]
+    base, version = parse_version(name)
+    return base if version is not None and skill.version == version else name
 
 
 def node_skills_dir(node_dir: Path) -> Path:
@@ -209,6 +246,11 @@ def row_kinds(node: "TreeNode") -> list[str]:
     return [k for k in [PLAIN] + sorted(k for k in node.rows if k != PLAIN) if node.rows.get(k)]
 
 
+def table_cell(value) -> str:
+    """A value as one cell of a table: text on one line, a bar in it escaped so it ends no cell."""
+    return " ".join(("" if value is None else str(value)).split()).replace("|", "\\|")
+
+
 def rows_table(node: "TreeNode", kind: str = PLAIN) -> str:
     """Render one kind's pointer table from the model.
 
@@ -230,9 +272,9 @@ def rows_table(node: "TreeNode", kind: str = PLAIN) -> str:
     lines = [f"## {kind_heading(node, kind)}", "",
              "| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     for r in rows:
-        name = "" if r.get("name") is None else str(r["name"])     # a name of any type written as text; `validate`
-        cells = [name, str(r.get("what_for") or "")] + [str(r.get(c, "")) for c in extra]   # refuses one not a segment
-        lines.append("| " + " | ".join(cells) + f" | {name} ({r['skill_path']}) |")
+        name = table_cell(r.get("name"))   # a name of any type is written; `validate` refuses one not a segment
+        cells = [name, table_cell(r.get("what_for") or "")] + [table_cell(r.get(c, "")) for c in extra]
+        lines.append("| " + " | ".join(cells) + f" | {name} ({table_cell(r['skill_path'])}) |")
     return "\n".join(lines)
 
 
@@ -278,17 +320,84 @@ def assign_coords(root: "TreeNode", base: str = "0") -> "TreeNode":
     return root
 
 
+class Placed(NamedTuple):
+    """Where one node of a tree stands: the node, the node it is under (None for the root), how many steps below the root
+    it is, its folder, and the folder of its skill (None for a mask's node that has none)."""
+    node: TreeNode
+    parent: TreeNode | None
+    depth: int
+    folder: Path
+    skill_folder: Path | None
+
+
+def placed(tree: "SkillTree", root: str | Path) -> list[Placed]:
+    """Every node with its place in the tree written at `root`, the root first and each branch before what is beneath it:
+    worked out from the tree alone, by the coordinates its nodes hold, so the folders need not be there. In a mask a node's
+    skill folder is the one it points at, and its folder the one it stands for."""
+    if tree.is_mask:
+        from .mask import stands_for
+    out: list[Placed] = []
+
+    def walk(n: TreeNode, parent: TreeNode | None, depth: int, folder: Path) -> None:
+        if tree.is_mask:
+            out.append(Placed(n, parent, depth, stands_for(n, root), Path(n.skill_src) if n.skill_src else None))
+        else:
+            out.append(Placed(n, parent, depth, folder, node_skills_dir(folder) / skill_name(n)))
+        for c in n.children:
+            walk(c, n, depth + 1, folder / c.name)
+    walk(tree.root, None, 0, Path(root))
+    return out
+
+
+# the keys SkillTree writes for a node, and beside the tree: any other key of a manifest is a program's own
+_NODE_KEYS = frozenset({"name", "kind", "skill_src", "description", "coord", "frameworks", "rows", "versions", "newest",
+                        "version_srcs", "children"})
+_TREE_KEYS = frozenset({"skilltree", "form", "skills"})
+
+
+def _others(d: dict, known: frozenset) -> dict:
+    """The entries of a manifest's mapping under keys that are not SkillTree's, a copy of their own."""
+    return copy.deepcopy({k: v for k, v in d.items() if k not in known})
+
+
+def _each_path(data: dict, turn) -> None:
+    """Give each path a manifest holds to `turn` and keep what it gives back: every `skill_src`, and in a mask the skills
+    folders taken in, every version's path and every row's."""
+    mask = data.get("form") == MASK_FORM
+
+    def walk(d: dict) -> None:
+        if d.get("skill_src"):
+            d["skill_src"] = turn(d["skill_src"])
+        if mask:
+            if d.get("version_srcs"):
+                d["version_srcs"] = {v: turn(p) for v, p in d["version_srcs"].items()}
+            for r in d.get("frameworks", []) + [r for v in d.get("rows", {}).values() for r in v.get("items", [])]:
+                if row_path(r):
+                    r["skill_path"] = turn(r["skill_path"])
+        for c in d.get("children", []):
+            walk(c)
+    walk(data["skilltree"])
+    if data.get("skills"):
+        data["skills"] = [turn(p) for p in data["skills"]]
+
+
 @dataclass
 class SkillTree:
     root: TreeNode
     form: str | None = None           # MASK_FORM for a mask; None for a tree written in folders
+    # in a mask, the skills folders it takes in beside the `.claude/skills` it is laid over
+    skills: list[str] = field(default_factory=list)
+    # the keys a manifest holds beside the tree that are not SkillTree's: a program's own, kept and written back as given
+    extra: dict = field(default_factory=dict)
 
     @property
     def is_mask(self) -> bool:
         return self.form == MASK_FORM
 
     # ---- manifest (source of truth for validation) ----
-    def to_manifest(self) -> dict:
+    def to_manifest(self, relative_to: str | Path | None = None) -> dict:
+        """The tree as a manifest's data. With `relative_to`, a folder, every absolute `skill_src` — and, in a mask, every
+        version's path and every row's — is given relative to it, so the data names no machine's path."""
         def enc(n: TreeNode) -> dict:
             return {"name": n.name, "kind": n.kind, "skill_src": n.skill_src,
                     "description": n.description, "coord": n.coord,
@@ -302,11 +411,24 @@ class SkillTree:
                     **({"versions": sorted(n.versions), "newest": newest(n)} if n.versions else {}),
                     **({"version_srcs": {str(v): s for v, s in sorted(n.version_srcs.items())}}
                        if n.version_srcs else {}),
+                    **_others(n.extra, _NODE_KEYS),
                     "children": [enc(c) for c in n.children]}
-        return {"skilltree": enc(self.root), **({"form": self.form} if self.form else {})}
+        data = {"skilltree": enc(self.root), **({"form": self.form} if self.form else {}),
+                **({"skills": list(self.skills)} if self.skills else {}), **_others(self.extra, _TREE_KEYS)}
+        if relative_to is not None:
+            base = os.path.abspath(relative_to)
+            _each_path(data, lambda s: Path(os.path.relpath(os.path.abspath(s), base)).as_posix()
+                       if isinstance(s, str) and os.path.isabs(s) else s)          # a path that is not text kept as given
+        return data
 
     @staticmethod
-    def from_manifest(data: dict) -> "SkillTree":
+    def from_manifest(data: dict, base: str | Path | None = None) -> "SkillTree":
+        """The tree a manifest's data holds, the data left as it is. With `base`, the folder its paths are relative to,
+        every relative `skill_src` — and, in a mask, every version's path and every row's — is made absolute."""
+        if base is not None:
+            data, at = copy.deepcopy(data), os.path.abspath(base)
+            _each_path(data, lambda s: os.path.normpath(os.path.join(at, s)))
+
         def dec(d: dict) -> TreeNode:
             rows = {k: [dict(r) for r in v.get("items", [])] for k, v in d.get("rows", {}).items()}
             if d.get("frameworks"):
@@ -319,35 +441,15 @@ class SkillTree:
                             coord=d.get("coord"), rows=rows, row_meta=meta,
                             versions=sorted(int(v) for v in d.get("versions", [])),
                             version_srcs={int(v): s for v, s in d.get("version_srcs", {}).items()},
-                            children=[dec(c) for c in d.get("children", [])])
-        return SkillTree(dec(data["skilltree"]), form=data.get("form"))
+                            extra=_others(d, _NODE_KEYS), children=[dec(c) for c in d.get("children", [])])
+        return SkillTree(dec(data["skilltree"]), form=data.get("form"), skills=list(data.get("skills") or []),
+                         extra=_others(data, _TREE_KEYS))
 
     def save(self, path: str | Path) -> Path:
-        """Write the manifest. Every `skill_src` — and, in a mask, every version's path and every row's path — is
-        stored RELATIVE to the manifest's own folder, so a committed manifest names no machine's path; `load`
-        resolves it back."""
+        """Write the manifest, its paths stored relative to the manifest's own folder, so a committed manifest names no
+        machine's path; `load` resolves them back."""
         p = Path(path)
-        data = self.to_manifest()
-        base = os.path.abspath(p.parent)
-        mask = self.is_mask
-
-        def relp(s: str) -> str:
-            return (Path(os.path.relpath(os.path.abspath(s), base)).as_posix()
-                    if isinstance(s, str) and s and os.path.isabs(s) else s)      # a path that is not text kept as given
-
-        def rel(d: dict) -> None:
-            if d.get("skill_src"):
-                d["skill_src"] = relp(d["skill_src"])
-            if mask:
-                if d.get("version_srcs"):
-                    d["version_srcs"] = {v: relp(s) for v, s in d["version_srcs"].items()}
-                for r in d.get("frameworks", []) + [r for v in d.get("rows", {}).values() for r in v["items"]]:
-                    if r.get("skill_path"):
-                        r["skill_path"] = relp(r["skill_path"])
-            for c in d.get("children", []):
-                rel(c)
-        rel(data["skilltree"])
-        p.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        p.write_text(json.dumps(self.to_manifest(relative_to=p.parent), indent=2), encoding="utf-8")
         return p
 
     @staticmethod
@@ -364,23 +466,18 @@ class SkillTree:
             raise ManifestError(p, "not a SkillTree manifest: it holds no `skilltree` key")
         if not isinstance(data["skilltree"], dict):
             raise ManifestError(p, "not a SkillTree manifest: its `skilltree` value is not a mapping")
-        base = os.path.abspath(p.parent)
-
-        def absp(s: str) -> str:
-            return os.path.normpath(os.path.join(base, s)) if s and not os.path.isabs(s) else s
         try:                                   # a node not in a tree's shape, or a path of it that is not text
-            tree = SkillTree.from_manifest(data)
-            for n in tree.root.walk():
-                if n.skill_src:
-                    n.skill_src = absp(n.skill_src)
-                if tree.is_mask:
-                    n.version_srcs = {v: absp(s) for v, s in n.version_srcs.items()}
-                    for held in n.rows.values():
-                        for r in held:
-                            if row_path(r):
-                                r["skill_path"] = absp(r["skill_path"])
+            return SkillTree.from_manifest(data, base=p.parent)
         except (KeyError, TypeError, AttributeError, ValueError) as exc:
             raise ManifestError(p, f"not a SkillTree manifest: a node is not in a tree's shape ({exc!r})") from None
+
+    @staticmethod
+    def load_written(path: str | Path) -> "SkillTree":
+        """Read the manifest of a tree in folders with each node addressed as the tree was written: by its coordinate
+        where the root holds one, every coordinate given again, and by its plain name where the tree was written with none."""
+        tree = SkillTree.load(path)
+        if tree.root.coord:
+            assign_coords(tree.root)
         return tree
 
     def nodes(self) -> list[TreeNode]:

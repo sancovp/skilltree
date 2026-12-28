@@ -184,3 +184,29 @@ test('a name listed with a prefix is read whole, and taken out when a mask cover
   const listing = '- lib/deep:helper: a helper\n- myplugin:tool: a tool\n- other: x'
   assert.equal(rewriteListing(listing, view, false), VIEW.text + '\n- other: x')
 })
+
+test('a description that runs over several lines goes whole with its skill, and a line for a folder stands under one', () => {
+  const text = [
+    'Skills:',
+    '- alpha: the alpha skill',
+    'TRIGGER: when alpha',
+    '',
+    '  and more',
+    '- loose: a loose skill',
+    'over two lines',
+    '- gamma: the gamma skill',
+    'its second line',
+    '',
+    'What follows the list.',
+  ].join('\n')
+  const got = rewriteListing(text, VIEW, true).split('\n')
+  assert.deepEqual(got, [
+    'Skills:',
+    ...VIEW.layers[0].lines,
+    '- loose: a loose skill',
+    'over two lines',
+    VIEW.unmasked[0].line,
+    '',
+    'What follows the list.',
+  ])
+})

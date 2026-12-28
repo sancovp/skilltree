@@ -29,20 +29,33 @@ export function isNodeIdentity(name: string): boolean {
   return /^\d+(\.\d+)*-\S/.test(name)
 }
 
+// where the entry that starts at line `i` ends: the next line that lists a skill, or, for the last one listed, the first
+// empty line, since what follows a gap there is no skill's description
+export function entryEnd(lines: string[], i: number): number {
+  let gap = -1
+  for (let k = i + 1; k < lines.length; k++) {
+    if (listedName(lines[k]!) !== null) return k
+    if (gap === -1 && lines[k] === '') gap = k
+  }
+  return gap === -1 ? lines.length : gap
+}
+
 // the list rewritten: every covered line out, the masks' top layer where the first of them stood (or at the end of the
 // session's first list, when none of them is listed), and each unmasked folder's line beneath its last listed skill
 export function rewriteListing(text: string, view: View, first: boolean): string {
   const covered = new Set(view.covered)
   const layer = view.layers.flatMap(l => l.lines)
+  const lines = text.split('\n')
   const out: string[] = []
   let at = -1
-  for (const line of text.split('\n')) {
-    const name = listedName(line)
+  for (let i = 0; i < lines.length; i++) {
+    const name = listedName(lines[i]!)
     if (name !== null && covered.has(name)) {
       if (at === -1) at = out.length
+      i = entryEnd(lines, i) - 1 // a description that runs over several lines goes whole
       continue
     }
-    out.push(line)
+    out.push(lines[i]!)
   }
   if (layer.length) {
     if (at !== -1) out.splice(at, 0, ...layer)
@@ -58,7 +71,7 @@ export function rewriteListing(text: string, view: View, first: boolean): string
       const name = listedName(line)
       if (name !== null && names.has(name)) last = i
     })
-    if (last !== -1) out.splice(last + 1, 0, u.line)
+    if (last !== -1) out.splice(entryEnd(out, last), 0, u.line)
   }
   return out.join('\n')
 }
