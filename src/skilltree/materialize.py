@@ -23,7 +23,7 @@ import warnings
 
 from .model import (PORTABLE_NOTE, TREE_FILE, ManifestError, Placed, Refused, SkillTree, TreeNode, assign_coords, compose_summary,
                     crumb_path, newest, node_skills_dir, pathless_rows, placed, rows_tables, skill_name)
-from .wrote import (CHANGED, KEPT, LEAF as _LEAF, UNKNOWN, WROTE, described, digest, entry, key_of, note, said, set_aside, standing, Standing,
+from .wrote import (CHANGED, KEPT, LEAF as _LEAF, UNKNOWN, WROTE, described, digest, entry, key_of, note, only_folded, said, set_aside, standing, Standing,
                     write as write_record)
 from .skill import Skill, _read_scalar, _yaml_scalar   # the scalar rules live with the type; named here for importers
 
@@ -198,12 +198,14 @@ def _strangers(root: Path, ours: set[str]) -> list[str]:
 def _changed_there(root: Path, ours: set[str], pages: dict[str, str], manifest: str, beside: bool) -> tuple[list[str], list[Path]]:
     """What someone changed in the tree standing at `root` that the new tree would not hold: a line for each that stops the
     writing, and the files to copy aside before it — those of a tree an older SkillTree wrote, whose maker nothing tells,
-    and, with `beside`, each changed one."""
+    each map somebody wrote in, which goes with the old tree, and, with `beside`, each changed page."""
+    from .position import is_map_dir, map_changed
     if not (root / TREE_FILE).is_file():
         return [], []
     now = standing(root, also=_broken_off(root))
     own = {i for rel in ours if (i := _file_id(root / rel))}
-    refused, aside, changed = [], [], False
+    refused, changed = [], False
+    aside = [root / rel for rel in sorted(ours) if rel.endswith("/SKILL.md") and is_map_dir((root / rel).parent) and map_changed((root / rel).parent)]
     for p in _folders(SkillTree.load_written(root / TREE_FILE), root):
         md, how = p.skill_folder / "SKILL.md", now.pages.get(key_of(p, root))
         if not md.is_file():
@@ -250,16 +252,17 @@ def _broken_off(root: Path) -> list[str]:
         return []
 
 
-def _ask(tree: SkillTree, root: Path, overwrite: bool, localize: bool, beside: bool) -> list[Path]:
+def _ask(tree: SkillTree, root: Path, overwrite: bool, localize: bool, beside: bool) -> tuple[list[Path], list[str]]:
     """Refuse, before anything is changed, to write a tree where something of a person's would be lost by it; else give
-    what is to be copied aside first."""
+    what is to be copied aside first, and the rows a `fold` put there that the new tree does not hold, which only the manifest
+    standing there tells of."""
     root = Path(os.path.abspath(root))
     if root.is_symlink():
         raise Refused(f"{root} is a link to {os.readlink(root)}: name the folder itself, and nothing was changed")
     if not root.is_dir():
         if root.exists():
             raise Refused(f"{root} is not a folder")
-        return []
+        return [], []
     ours = _standing(root)
     if overwrite and (theirs := _strangers(root, ours)):
         named = ", ".join(theirs[:5]) + (f" and {len(theirs) - 5} more" if len(theirs) > 5 else "")
@@ -269,11 +272,11 @@ def _ask(tree: SkillTree, root: Path, overwrite: bool, localize: bool, beside: b
     pages = {(p.skill_folder / "SKILL.md").relative_to(root).as_posix(): _page(p, localize).text()
              for p in _folders(tree, root)}
     refused, aside = _changed_there(root, ours, pages, json.dumps(tree.to_manifest(relative_to=root)), beside)
-    if not overwrite:                             # nothing is taken away: only a page's own place is asked about
-        refused += _in_the_way(root, {**pages, TREE_FILE: ""} if TREE_FILE not in ours else pages, ours, [], tree)
+    if not refused:                               # asked again by the writer; here before anything is copied aside
+        refused = _in_the_way(root, {**pages, TREE_FILE: ""} if TREE_FILE not in ours else pages, ours, [], tree)
     if refused:
         raise Refused(f"the tree is not written at {root}, and nothing there was changed: " + "; ".join(refused))
-    return aside
+    return aside, only_folded(root, standing(root, also=_broken_off(root)), tree) if (root / TREE_FILE).is_file() else []
 
 
 def _link_on(root: Path, rel: str) -> Path | None:
@@ -392,12 +395,15 @@ def materialize(tree: SkillTree, root: str | Path, *, overwrite: bool = True, co
     write, a page or a manifest changed by hand since, a page whose words stand nowhere else, and a link in the folder's
     place are refused with a `ValueError` that names them, before anything changes: no call empties a folder of a person's.
     A tree an older SkillTree wrote does not say what was changed in it: what may be someone's is copied into its
-    `.skilltree-kept` first, and a warning names it. With `keep_changed=True` so is each page and manifest changed by hand, in
+    `.skilltree-kept` first, and a warning names it; so is the tree's own manifest where a `fold` put a row there that the new
+    tree does not hold. With `keep_changed=True` so is each page and manifest changed by hand, in
     place of the refusal; every other refusal stands.
 
     With `in_place=True` the tree is written among whatever stands there: each page is written again from its node's
-    skill, whole, and what is taken away, last, is only what SkillTree wrote for the tree that stood there. A file it did
-    not write stays; under a name in `keep` — paths below `root` — nothing is written or taken away. A tree that would
+    skill, whole. One somebody changed, and a map somebody wrote in, is written over or taken away with no copy and no word.
+    That is meant so: this form is for a program that keeps the skills itself, and such a program asks `written(root)` first,
+    which names every page changed since. What is taken away, last, is only what SkillTree wrote for the tree that stood there.
+    A file it did not write stays; under a name in `keep` — paths below `root` — nothing is written or taken away. A tree that would
     need a place such a file has is refused with a `ValueError` before anything changes.
 
     Either way every folder the tree still has stays the same folder."""
@@ -412,10 +418,20 @@ def materialize(tree: SkillTree, root: str | Path, *, overwrite: bool = True, co
     if pathless:                                  # refused before the folder is removed or anything is written
         raise ValueError(f"{'; '.join(pathless)} — holds no `skill_path`; give each row the path it points at, or "
                          "remove it from the manifest")
-    aside = [] if in_place else _ask(tree, root, overwrite, localize, keep_changed)
-    if (into := set_aside(root, aside)):
-        warnings.warn(("" if keep_changed else f"an older SkillTree wrote the tree at {root}, so nothing tells what of it "
-                       "someone changed: ") + f"{', '.join(Path(os.path.relpath(a, root)).as_posix() for a in aside)} kept in {into}", stacklevel=2)
+    aside, folded = ([], []) if in_place else _ask(tree, root, overwrite, localize, keep_changed)
+    manifest = Path(os.path.abspath(root)) / TREE_FILE
+    if (into := set_aside(root, aside + ([manifest] if folded and manifest not in aside else []))):
+        from .position import is_map_dir
+        rel = lambda files: ", ".join(Path(os.path.relpath(a, root)).as_posix() for a in files)
+        if (maps := [a for a in aside if is_map_dir(a.parent)]):
+            warnings.warn(f"someone wrote in a map of the tree at {root}, and the maps go with the old tree: {rel(maps)} kept in {into}", stacklevel=2)
+        if (pages := [a for a in aside if a not in maps]):
+            warnings.warn(("" if keep_changed else f"an older SkillTree wrote the tree at {root}, so nothing tells what of it "
+                           "someone changed: ") + f"{rel(pages)} kept in {into}", stacklevel=2)
+        if folded:
+            warnings.warn(f"not in the manifest this tree is written from, though the tree held it: {', '.join(folded)}. The tree's "
+                          f"own manifest, which has it, is kept in {into / TREE_FILE}; `fold` it again, or copy it into the manifest you build "
+                          "from, to have it in the tree", stacklevel=2)
     if in_place or overwrite:                     # one writer: what is taken away is taken file by file, each SkillTree's
         _rewrite(tree, root, keep, localize, record=not in_place)
         return root
@@ -423,5 +439,5 @@ def materialize(tree: SkillTree, root: str | Path, *, overwrite: bool = True, co
     for place in _folders(tree, root):            # root node's dir IS the tree root; a child's stands beside its .claude
         _page(place, localize).write(place.skill_folder)
     tree.save(root / TREE_FILE)
-    note(root, tree, Standing())
+    note(root, tree, Standing(record={"folded": []}))
     return root

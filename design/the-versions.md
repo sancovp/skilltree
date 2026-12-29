@@ -649,3 +649,36 @@ that took them there.
 
 **Proof:** the suite, a person's change of every kind in a page or in the manifest with a step of this or of an older SkillTree after it
 among its tests: each stops a build, and is kept, byte for byte, by the way on.
+
+## 1.7.3 — nothing lost where nothing told
+
+**At its end:** three things a person puts into a tree or a map, which every earlier version wrote over without a word, are kept
+and named. Words written between the two marks of a `map --write`: the file as it was is copied into the folder's
+`.skilltree-kept` before the map is written again. A row a `fold` put on a node, where the tree is built again from a manifest that
+does not know of it: the tree's own manifest, which holds the row, is copied into the tree's `.skilltree-kept`, the row and its node
+are named, and the build goes on. And a version that is no plain number, such as `9.9-mine`, written into an emitted page: `unemit`
+puts it back into the skill, as it does a number. A build that is refused is refused before anything is copied aside.
+
+Three more are copied aside whole and named, the first two by whichever of `emit`, `place` and `fold` writes the page. A page whose version somebody wrote over
+SkillTree's number, or whose author's version goes when the skill placed so far becomes version 1. A page with a line of somebody's
+among those SkillTree writes at its end, a row in a table or a breadcrumb in other words, which writing them again drops. And a
+map somebody wrote in, which a `build` takes away with the old tree. The keeping comes before anything is moved, so one that
+fails leaves the tree as it was. `search` finds none of the copies.
+
+And two answers are true. `cohere`, and with it the notice, names a branch whose breadcrumb brings nobody to the child: its path leads
+to no file; before, only `validate` saw that. One that only says another address than it leads to still brings a reader there: `validate` warns of
+it, and it is no drift. And
+`build` from the manifest of a tree that stands elsewhere gives each row the path to what it led to there, where every such
+build ended in rows that lead nowhere.
+
+**What changes:** `mapper.py` (`_SUM`, `_sum`, `_written_in`, `write_map`); `cohere.py` (`_astray`); `rows.py` (`lead_on`), called by `cli.py`'s `build`; `wrote.py` (`note` and `write` take the folded rows;
+`folded_in`, `only_folded`, `free_place`, `own_versions`, `_written_among`, `take_in`); `search.py`; `validate.py` (`walkable`); `rows.py` (`add_row` names its row to the record); `materialize.py` (`_ask`,
+`materialize`); `cohere.py` (`_put_back`); `cli.py` (`map --write` names what was kept); `tests/test_kept_too.py` (new).
+
+**What a program built on SkillTree reads:** one name is new, `walkable`: whether a model can walk a tree. `validate` asks the same in this version, and from 2.0.0 on also what the tree means, so a program that wants only the first calls `walkable` from here on. No other name, command or signature changes. `cohere` may give a `stale_breadcrumb` where it gave nothing. A map's last line before its end mark is
+`<!-- sum: … -->`, the sum of the lines above it; a map without one, an older version's, is copied aside where it says other than the
+new one, and an older SkillTree writes over a map with one as before. The record `.skilltree-wrote.json` holds one key more,
+`folded`, a list of `[node's folder, kind, row's name]`; a record without it does not say, and every row the new tree lacks is
+named then. `materialize` and `write_map` may give a warning that names what they kept.
+
+**Proof:** the suite, with a test of each of the five that fails on 1.7.2.

@@ -7,7 +7,7 @@ import tempfile
 import click
 
 from .materialize import materialize, node_skill_md
-from .model import ManifestError, Refused, SkillTree, TreeNode
+from .model import ManifestError, Refused, SkillTree, TreeNode, skill_name
 from .validate import validate
 from .skill import Skill
 
@@ -32,7 +32,6 @@ def main() -> None:
 
 def _show(node: TreeNode, depth: int = 0) -> None:
     """A node and everything beneath it, one line each: its identity and its kind."""
-    from .model import skill_name
     click.echo("  " * depth + f"{skill_name(node)} ({node.kind})")
     for c in node.children:
         _show(c, depth + 1)
@@ -182,7 +181,7 @@ def watch_cmd(root: Path | None, rules_dir: Path | None, interval: float, once: 
         click.echo("✗ ROOT or --every is needed")
         raise SystemExit(1)
     rd = rules_dir or _DEFAULT_RULES
-    click.echo(f"[SKILLTREE] watching {root or every} every {interval:.0f}s → {rd}")
+    click.echo(f"[SKILLTREE] checking {root or every} once → {rd}" if once else f"[SKILLTREE] watching {root or every} every {interval:.0f}s → {rd}")
     watch(root, rules_dir=rd, interval=interval, iterations=1 if once else None, remedy=remedy, every=every)
 
 
@@ -195,7 +194,7 @@ def tree_cmd(root: Path) -> None:
     mask shows its own tree."""
     from .cohere import discover
     from .mask import is_masked, load_mask
-    from .model import SkillTree, placed, skill_name
+    from .model import placed
     if is_masked(root):
         _show(load_mask(root).root)
         return
@@ -212,18 +211,24 @@ def tree_cmd(root: Path) -> None:
 
 @main.command(name="map")
 @click.argument("folder", type=click.Path(exists=True, file_okay=False, path_type=Path))
-@click.option("--write", is_flag=True, help="write CLAUDE.md into the folder (default: print to stdout)")
+@click.option("--write", is_flag=True, help="write it into the folder's CLAUDE.md, between two marks; words of yours around them stay, a file with "
+                                          "words between them is copied into FOLDER/.skilltree-kept first (default: print to stdout)")
 def map_cmd(folder: Path, write: bool) -> None:
     """Render a flat folder into ONE coordinate-addressed CLAUDE.md — a Folder Map + an
     addressable Index + branch summaries — for progressive disclosure (open a branch, descend
     to the coordinate you need). Uses skilltree's own coordinate scheme."""
     from .mapper import build_map, write_map
     if write:
+        import warnings
         try:
-            click.echo(f"wrote {write_map(folder)}")
+            with warnings.catch_warnings(record=True) as told:
+                warnings.simplefilter("always")
+                click.echo(f"wrote {write_map(folder)}")
         except ValueError as exc:
             click.echo(f"✗ {exc}")
             raise SystemExit(1)
+        for w in told:
+            click.echo(f"  ⚠ {w.message}")
     else:
         click.echo(build_map(folder))
 
@@ -268,13 +273,16 @@ def search_cmd(folder: Path, query: str, scope_coord: str | None, ext: str | Non
               help="go on over pages or a manifest changed since: each is copied into ROOT/.skilltree-kept first, and named")
 def build_cmd(manifest: Path, root: Path, localize: bool, keep_mine_beside: bool) -> None:
     """Materialize a SkillTree from a JSON MANIFEST into ROOT, then validate. ROOT is a new or an empty folder, or one that
-    holds a tree of SkillTree's and nothing else; any other is refused, and nothing in it is changed."""
+    holds a tree of SkillTree's and nothing else; any other is refused, and nothing in it is changed. A row a `fold` put in
+    that tree and MANIFEST lacks is named, and the tree's own manifest, which holds it, kept in ROOT/.skilltree-kept."""
     tree = SkillTree.load(manifest)
     if tree.is_mask:
         click.echo(f"✗ {manifest} is a mask: a mask is shown by the plugin where its skills are and shipped as folders "
                    f"by `skilltree export <folder> <target>`, never built")
         raise SystemExit(1)
     import warnings
+    from .rows import lead_on
+    lead_on(tree, manifest.parent, root)
     try:
         with warnings.catch_warnings(record=True) as told:
             warnings.simplefilter("always")
@@ -292,7 +300,7 @@ def build_cmd(manifest: Path, root: Path, localize: bool, keep_mine_beside: bool
         click.echo(f"  {'✗' if v.severity == 'error' else '⚠'} [{v.where}] {v.message}")
     if errors:
         raise SystemExit(f"✗ INVALID — {len(errors)} error(s)")
-    click.echo(f"✓ valid — root: Read {node_skill_md(root, tree.root.name)}")
+    click.echo(f"✓ valid — root: Read {node_skill_md(root, skill_name(tree.root))}")
 
 
 @main.command(name="validate")

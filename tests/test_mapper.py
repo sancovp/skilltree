@@ -89,7 +89,8 @@ def test_write_map_keeps_what_a_person_wrote_around_its_map(tmp_path):
     root = tmp_path / "s"
     _skill(root / "a", "a", "x")
     mine = write_map(root)
-    assert mine.read_text() == f"{BEGINS}\n{build_map(root)}{ENDS}\n"
+    text = mine.read_text()
+    assert text.startswith(f"{BEGINS}\n{build_map(root)}<!-- sum: ") and text.endswith(f" -->\n{ENDS}\n")
     for above, below in (("", "\n## My notes\nkept\n"), ("# mine\n\n", "\n"), ("# mine\r\n", "\r\n\\1 \\g<0> kept"), ("caf\udce9\n", "\n")):
         inside = mine.read_bytes().split(BEGINS.encode())[1].split(ENDS.encode())[0]
         mine.write_bytes(above.encode("utf-8", "surrogateescape") + BEGINS.encode() + inside + ENDS.encode() + below.encode())
@@ -101,7 +102,8 @@ def test_write_map_keeps_what_a_person_wrote_around_its_map(tmp_path):
     # a person puts the two marks into a file of their own, and the map goes between them
     mine.write_text(f"# mine\n{BEGINS}\n{ENDS}\nafter\n")
     write_map(root)
-    assert mine.read_text() == f"# mine\n{BEGINS}\n{build_map(root)}{ENDS}\nafter\n"
+    text = mine.read_text()
+    assert text.startswith(f"# mine\n{BEGINS}\n{build_map(root)}<!-- sum: ") and text.endswith(f" -->\n{ENDS}\nafter\n")
 
 
 def test_the_map_says_what_a_readme_says_not_its_title(tmp_path):

@@ -102,6 +102,10 @@ def _walk(node: TreeNode, node_dir: Path, out: list[Violation]) -> None:
                 out.append(Violation("error", node.name, f"dead breadcrumb: `{p}` does not resolve"))
             elif p not in expected:
                 out.append(Violation("warning", node.name, f"breadcrumb `{p}` is not a declared child"))
+        from .materialize import crumbs
+        for crumb in crumbs(skill_md.parent):
+            if crumb.path.resolve() in expected and crumb.name != crumb.path.parent.name:
+                out.append(Violation("warning", node.name, f"the breadcrumb called {crumb.name} leads to {crumb.path.parent.name}; `emit` writes it again"))
 
     for kind in row_kinds(node):
         _check_rows(node, kind, skill_md, node_dir, out)
@@ -223,6 +227,13 @@ def _walk_mask(node: TreeNode, mask_dir: Path, out: list[Violation]) -> None:
 
 
 def validate(root: str | Path, tree: SkillTree | None = None) -> list[Violation]:
+    """What is wrong with a tree. In this version that is what `walkable` finds and no more; a later one also asks what a tree
+    means, so a program that wants only to know whether a tree can be walked calls `walkable`."""
+    return walkable(root, tree)
+
+
+def walkable(root: str | Path, tree: SkillTree | None = None) -> list[Violation]:
+    """Can a model walk the tree: does every node load, and does every breadcrumb, pointer and row lead somewhere."""
     root = Path(root)
     if tree is None:
         manifest = root / "skilltree.json"

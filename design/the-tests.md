@@ -53,26 +53,29 @@ The lossless round trip (`cohere.emit`, `cohere.unemit`, `cohere.cohere`).
 | 20-33 | `_snapshot` | every file's bytes, every link's target, every folder |
 | 34-82 | `test_emit_then_unemit_is_byte_identical` | a forest with extra files and a symlinked skill is tree-made — extra files carried, the link copied, the root synthesized, the tree coherent, Read breadcrumbs — and undone to a byte-identical snapshot, the link a link again |
 
-## `tests/test_cohere.py` — 266 lines
+## `tests/test_cohere.py` — 299 lines
 
 Discover, cohere and emit (`cohere.py`).
 
 | lines | what it is | what it proves |
 |---|---|---|
-| 1-15 | docstring and imports | — |
-| 16-23 | `_flat_forest` | writes a flat skills folder |
-| 24-44 | `test_bare_forest_is_flagged_then_rooted` | a flat folder is a bare, uncoordinated forest; rooted, its skills move into nested folders with their bodies, and it is coherent |
-| 45-60 | `test_discover_reconstructs_a_nested_tree` | a written tree read back has its shape and coordinates, and is coherent |
-| 61-76 | `test_cohere_catches_drift` | a skill dropped into a coherent tree's root is a stray |
-| 77-91 | `test_emit_in_place_refreshes_breadcrumbs` | a branch stripped of its breadcrumbs is stale; `emit` restores coherence |
-| 92-105 | `test_mixed_coord_flat_forest_is_still_a_bare_forest` | a flat folder where a few skills carry coordinates is still a bare forest |
-| 106-135 | `test_emit_is_lossless_and_reversible` | moves are journaled, extra files carried, and undone with `SKILL.md` restored verbatim and the scaffold pruned |
-| 136-171 | `test_emit_handles_symlinked_skills` | a symlinked skill is copied with its extra files and its link restored exactly on undo, the link's target never touched |
-| 172-187 | `test_breadcrumbs_instruct_the_read_tool_not_cat` | the descend block says Read and never a literal `cat` |
-| 188-203 | `test_emit_reads_a_quoted_description_back_and_quotes_it_once` | a forest whose skills carry quoted descriptions is rooted with each read back as its text and quoted once |
-| 204-219 | `test_cohere_reports_extra_node_not_in_manifest` | an undeclared node folder on disk is reported as `extra_node` |
-| 220-244 | `test_emit_on_uncoordinated_tree_moves_without_strays_and_reverses` | giving an uncoordinated tree its coordinates moves folders in place leaving no strays, and `unemit` restores it |
-| 245-266 | `test_emit_and_cohere_on_dotclaude_root_use_skills_dir_not_nested_dotclaude` | rooting a `.claude` folder places the root skill in `.claude/skills/`, never `.claude/.claude/skills/`, and round-trips |
+| 1-17 | docstring and imports | — |
+| 18-26 | `_flat_forest` | writes a flat skills folder |
+| 27-47 | `test_bare_forest_is_flagged_then_rooted` | a flat folder is a bare, uncoordinated forest; rooted, its skills move into nested folders with their bodies, and it is coherent |
+| 48-63 | `test_discover_reconstructs_a_nested_tree` | a written tree read back has its shape and coordinates, and is coherent |
+| 64-79 | `test_cohere_catches_drift` | a skill dropped into a coherent tree's root is a stray |
+| 80-94 | `test_emit_in_place_refreshes_breadcrumbs` | a branch stripped of its breadcrumbs is stale; `emit` restores coherence |
+| 95-108 | `test_mixed_coord_flat_forest_is_still_a_bare_forest` | a flat folder where a few skills carry coordinates is still a bare forest |
+| 109-138 | `test_emit_is_lossless_and_reversible` | moves are journaled, extra files carried, and undone with `SKILL.md` restored verbatim and the scaffold pruned |
+| 139-174 | `test_emit_handles_symlinked_skills` | a symlinked skill is copied with its extra files and its link restored exactly on undo, the link's target never touched |
+| 175-191 | `test_breadcrumbs_instruct_the_read_tool_not_cat` | the descend block says Read and never a literal `cat` |
+| 192-206 | `test_emit_reads_a_quoted_description_back_and_quotes_it_once` | a forest whose skills carry quoted descriptions is rooted with each read back as its text and quoted once |
+| 207-222 | `test_cohere_reports_extra_node_not_in_manifest` | an undeclared node folder on disk is reported as `extra_node` |
+| 223-247 | `test_emit_on_uncoordinated_tree_moves_without_strays_and_reverses` | giving an uncoordinated tree its coordinates moves folders in place leaving no strays, and `unemit` restores it |
+| 248-270 | `test_emit_and_cohere_on_dotclaude_root_use_skills_dir_not_nested_dotclaude` | rooting a `.claude` folder places the root skill in `.claude/skills/`, never `.claude/.claude/skills/`, and round-trips |
+| 271-283 | `test_a_breadcrumb_that_brings_nobody_to_the_child_is_a_drift_and_emit_mends_it` | its path leads to no file, by the folder or by the address |
+| 284-293 | `test_a_breadcrumb_that_says_another_name_and_leads_to_the_child_is_a_notice_and_no_drift` | `cohere` says nothing, `validate` warns, `emit` keeps the page aside and writes it again |
+| 294-299 | `test_a_line_of_a_persons_that_looks_like_a_breadcrumb_is_no_drift` | a line of the same form that names no child is left alone |
 
 ## `tests/test_notifications.py` — 74 lines
 
@@ -108,30 +111,32 @@ Portable and localized trees (`model.crumb_path`, `SkillTree.save`/`load`, `mate
 | 87-97 | `test_project_localizes_the_projected_tree` | a projected tree read through its link has absolute breadcrumbs that resolve |
 | 98-109 | `test_relink_switches_paths_and_touches_nothing_else` | `relink` changes only paths, both ways |
 
-## `tests/test_rows.py` — 232 lines
+## `tests/test_rows.py` — 260 lines
 
 Rows of the plain kind (`rows.fold`, `model.rows_table`, `validate._check_rows`, `forest.project`, `cohere.emit`).
 
 | lines | what it is | what it proves |
 |---|---|---|
-| 1-19 | docstring and imports | — |
-| 20-27 | `_framework` | writes a skill folder a row will point at |
-| 28-36 | `_volume_tree` | a root with one node that will hold rows |
-| 37-54 | `test_fold_adds_row_and_emits_table` | the row in the manifest and the generated table, the gate passing |
-| 55-65 | `test_fold_is_idempotent_one_row_per_framework` | a second `fold` of the same skill folder updates its one row |
-| 66-74 | `test_fold_bad_targets_are_reported` | an unknown node and a folder with no skill are refused |
-| 75-87 | `test_every_writer_quotes_a_coordinate_description` | after `fold` and `emit`, every coordinate-prefixed description is a quoted scalar that reads back as its text |
-| 88-101 | `test_emit_regenerates_table_from_model` | a re-cohere keeps one table, regenerated |
-| 102-118 | `test_validate_round_trip_catches_drift` | a vanished target and a stripped table fail the gate |
-| 119-127 | `test_validate_warns_on_undeclared_table_row` | a table row the manifest lacks is a warning |
-| 128-143 | `test_project_flat_symlinks_rows_and_holder` | a flat projection links every row and the node that holds them, as links to the originals |
-| 144-155 | `test_project_flat_relative_links_and_reruns_cleanly` | relative links, and a clean re-run |
-| 156-165 | `test_project_flat_self_clobber_guard` | projecting into the node's own folder never links it onto itself |
-| 166-188 | `test_relative_fold_survives_relocation` | a tree with relative rows, moved whole, re-coheres, passes and projects |
-| 189-197 | `test_project_progressive_matches_link_tree` | the progressive projection and `link_tree` link the same |
-| 198-210 | `test_a_manifest_of_the_plain_kind_loads_and_saves_equal` | a manifest holding plain rows alone carries no key a 0.3.0 reader lacks, and loads and saves equal |
-| 211-218 | `test_the_rows_module_answers_to_its_earlier_name` | importing the module by the name 0.3.0 gave it returns the rows module |
-| 219-232 | `test_fold_writes_the_manifest_only_once_the_nodes_page_is_written` | `fold` onto a node holding a row with no `skill_path` is refused naming that row, and the manifest is byte for byte as it was (1.4.0) |
+| 1-22 | docstring and imports | — |
+| 23-30 | `_framework` | writes a skill folder a row will point at |
+| 31-39 | `_volume_tree` | a root with one node that will hold rows |
+| 40-57 | `test_fold_adds_row_and_emits_table` | the row in the manifest and the generated table, the gate passing |
+| 58-68 | `test_fold_is_idempotent_one_row_per_framework` | a second `fold` of the same skill folder updates its one row |
+| 69-77 | `test_fold_bad_targets_are_reported` | an unknown node and a folder with no skill are refused |
+| 78-90 | `test_every_writer_quotes_a_coordinate_description` | after `fold` and `emit`, every coordinate-prefixed description is a quoted scalar that reads back as its text |
+| 91-104 | `test_emit_regenerates_table_from_model` | a re-cohere keeps one table, regenerated |
+| 105-121 | `test_validate_round_trip_catches_drift` | a vanished target and a stripped table fail the gate |
+| 122-130 | `test_validate_warns_on_undeclared_table_row` | a table row the manifest lacks is a warning |
+| 131-146 | `test_project_flat_symlinks_rows_and_holder` | a flat projection links every row and the node that holds them, as links to the originals |
+| 147-158 | `test_project_flat_relative_links_and_reruns_cleanly` | relative links, and a clean re-run |
+| 159-168 | `test_project_flat_self_clobber_guard` | projecting into the node's own folder never links it onto itself |
+| 169-191 | `test_relative_fold_survives_relocation` | a tree with relative rows, moved whole, re-coheres, passes and projects |
+| 192-200 | `test_project_progressive_matches_link_tree` | the progressive projection and `link_tree` link the same |
+| 201-213 | `test_a_manifest_of_the_plain_kind_loads_and_saves_equal` | a manifest holding plain rows alone carries no key a 0.3.0 reader lacks, and loads and saves equal |
+| 214-221 | `test_the_rows_module_answers_to_its_earlier_name` | importing the module by the name 0.3.0 gave it returns the rows module |
+| 222-236 | `test_fold_writes_the_manifest_only_once_the_nodes_page_is_written` | `fold` onto a node holding a row with no `skill_path` is refused naming that row, and the manifest is byte for byte as it was (1.4.0) |
+| 237-254 | `test_a_tree_built_from_another_trees_manifest_keeps_its_rows_leading_to_their_targets` | built at another depth, a row leads to the very file it led to; built over itself it is as it was; a target that is gone is still said |
+| 255-260 | `test_build_names_the_page_of_the_root_that_stands_there` | the page `build` ends by naming is there, its address in its name |
 
 ## `tests/test_forest.py` — 59 lines
 
@@ -145,7 +150,7 @@ Surfacing (`forest.link_tree`, `build_forest`, `list_links`, `unlink`).
 | 38-49 | `test_build_forest_makes_one_top_entry_over_many_trees` | one forest root breadcrumbs, by Read, into each tree |
 | 50-59 | `test_list_and_unlink` | links listed as resolving, then removed |
 
-## `tests/test_mapper.py` — 113 lines
+## `tests/test_mapper.py` — 115 lines
 
 The map (`mapper.py`).
 
@@ -158,8 +163,8 @@ The map (`mapper.py`).
 | 44-51 | `test_write_map_creates_one_claude_md` | one `CLAUDE.md` written |
 | 52-60 | `test_write_map_refuses_loaded_dotclaude_skills_folder` | `write_map` refuses a loaded `.claude/skills` folder |
 | 61-86 | `test_write_map_refuses_a_claude_md_it_did_not_write_and_rewrites_its_own` | `write_map` and `map --write` refuse a hand-written, an empty and an unreadable `CLAUDE.md`, one that quotes the map's line and marks, one with a mark missing, doubled or out of order, and a map of an earlier version, each left byte for byte, and bring a map of their own up to date (1.4.1) |
-| 87-106 | `test_write_map_keeps_what_a_person_wrote_around_its_map` | what stands above and below the marks comes back byte for byte when the map is written again, text that is not UTF-8 and lines that end in CRLF among it; the two marks put into a person's own file take the map (1.4.1) |
-| 107-113 | `test_the_map_says_what_a_readme_says_not_its_title` | a folder's `README.md` gives the map its first line of text, and its title only when it holds nothing else (1.4.1) |
+| 87-108 | `test_write_map_keeps_what_a_person_wrote_around_its_map` | what stands above and below the marks comes back byte for byte when the map is written again, text that is not UTF-8 and lines that end in CRLF among it; the two marks put into a person's own file take the map (1.4.1) |
+| 109-115 | `test_the_map_says_what_a_readme_says_not_its_title` | a folder's `README.md` gives the map its first line of text, and its title only when it holds nothing else (1.4.1) |
 
 ## `tests/test_search.py` — 81 lines
 
@@ -752,3 +757,37 @@ What SkillTree wrote and what somebody changed since; the way on that keeps it a
 | 175-192 | `test_a_remark_and_a_version_of_a_persons_outlive_emit_and_unemit` | a remark in the head or beneath the name, and a version, there after `emit`, changed there, and back in the skill after `unemit` |
 | 193-202 | `test_a_remark_in_a_tree_with_no_record_is_kept_aside_by_a_build` | the same in a tree an older SkillTree wrote: copied aside, and said |
 | 203-212 | `test_what_is_a_remark_and_what_is_text` | a `#` in quotes, in a block scalar or with no space before it is text; a remark beneath a field outlives a new value |
+
+## `tests/test_kept_too.py` — 289 lines
+
+What a person put where SkillTree writes again and nothing told: between the marks of a map, on a node by a `fold`, in a page's version (`mapper.py`, `wrote.py`, `materialize.py`, `cohere.py`).
+
+| lines | what it is | what it proves |
+|---|---|---|
+| 1-28 | the docstring, the imports, `_skill` and `_told` | a made-up skill; the warnings a call gave |
+| 29-37 | `mapped` | a folder with its map written |
+| 38-48 | `test_words_between_the_marks_of_a_map_are_kept_and_named` | the file as it was, byte for byte, below `.skilltree-kept`, named by `map --write`; said once |
+| 49-54 | `test_a_line_taken_out_of_a_map_counts_too` | a line someone took out is a change |
+| 55-63 | `test_a_map_nobody_wrote_in_is_written_again_without_a_word` | a skill added, and an editor's line endings, are nobody's words |
+| 64-73 | `test_an_older_map_says_no_sum_and_is_kept_only_where_it_differs` | a map with no sum in it is kept where it says other than the new one, and only there |
+| 74-79 | `test_nothing_between_the_marks_is_nothing_to_keep` | two marks a person put into their file take the map, nothing kept |
+| 80-92 | `made` | a tree, a skill beside it, and the call that makes the tree anew |
+| 93-102 | `test_a_folded_row_the_new_tree_lacks_is_kept_and_named` | the tree's manifest with the row, byte for byte, below `.skilltree-kept`; the row and its node named; said once |
+| 103-115 | `test_a_folded_row_the_new_tree_holds_is_no_loss` | the same row, by the same path or another to the same file, is no loss; other words in it are |
+| 116-122 | `test_a_row_of_the_built_manifest_taken_out_there_is_nobodys_loss` | a row a person took out of the manifest they build from is not kept for them |
+| 123-130 | `test_a_fold_is_remembered_through_the_steps_after_it` | `relink` after `fold` leaves the row known |
+| 131-142 | `test_a_record_of_an_older_skilltree_does_not_say_which_rows_were_folded` | every row the new tree lacks is named there, also after a `fold` of this version |
+| 143-154 | `test_a_build_refused_leaves_nothing_behind` | a refused build makes no `.skilltree-kept` |
+| 155-166 | `test_a_version_someone_wrote_comes_back_by_unemit` | a version written into an emitted page, a number or not, stands in the skill after `unemit` |
+| 167-177 | `versioned` | a tree whose node has two versions, a third beside it |
+| 178-184 | `_own` | somebody's version in a page |
+| 185-192 | `_kept` | every kept copy, one text |
+| 193-201 | `test_a_version_someone_wrote_over_skilltrees_number_is_kept_and_named` | by `emit` in both versions and by `fold`; said once |
+| 202-208 | `test_a_version_of_the_skill_placed_so_far_is_kept_when_it_becomes_version_1` | an author's `1.4.0`, when a second version is placed |
+| 209-216 | `test_placing_touches_no_older_version_and_keeps_nothing_it_does_not_write_over` | no copy where nothing is written over |
+| 217-230 | `test_a_map_someone_wrote_in_is_kept_by_a_build_and_named` | one nobody wrote in goes without a word |
+| 231-239 | `test_search_finds_no_kept_copy` | the tree is searched, its kept copies are not |
+| 240-252 | `test_a_keeping_that_fails_stops_the_step_before_anything_is_moved` | a full disk: every byte as it was |
+| 253-269 | `test_a_line_of_yours_among_the_lines_skilltree_writes_is_kept_and_named` | a row added to the table, a breadcrumb in other words |
+| 270-277 | `test_walkable_asks_what_validate_asks` | on a whole tree and on a broken one |
+| 278-289 | `test_in_a_tree_with_no_record_a_row_and_a_breadcrumb_under_a_name_of_yours_are_kept` | an older SkillTree's tree; its own older words are nobody's |

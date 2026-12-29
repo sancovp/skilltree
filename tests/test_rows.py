@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from click.testing import CliRunner
+
 from skilltree import (
     SkillTree,
     TreeNode,
@@ -15,6 +17,7 @@ from skilltree import (
     project,
     validate,
 )
+from skilltree.cli import main
 from skilltree.cohere import emit
 from skilltree.materialize import node_skill_md
 
@@ -230,3 +233,28 @@ def test_fold_writes_the_manifest_only_once_the_nodes_page_is_written(tmp_path: 
     rep = fold(_framework(tmp_path, "beta"), into="patterns", tree_root=root)
     assert not rep["ok"] and "'old'" in rep["error"] and "skill_path" in rep["error"]
     assert manifest.read_bytes() == before                         # the page failed, so the manifest is as it was
+
+
+def test_a_tree_built_from_another_trees_manifest_keeps_its_rows_leading_to_their_targets(tmp_path):
+    """A row's path is relative to its node's folder: built elsewhere, at another depth, the row leads to the same thing, or the
+    build says that it leads nowhere."""
+    target = tmp_path / "kit" / "x"
+    target.mkdir(parents=True)
+    (target / "SKILL.md").write_text("---\nname: x\ndescription: d\n---\n\nb\n")
+    first = materialize(SkillTree(TreeNode("work", "sc", children=[TreeNode("a")])), tmp_path / "first", coords=True)
+    fold(target, into="a", tree_root=first)
+    r = CliRunner().invoke(main, ["build", str(first / "skilltree.json"), str(tmp_path / "far" / "away")])
+    assert r.exit_code == 0, r.output
+    row = SkillTree.load(tmp_path / "far" / "away" / "skilltree.json").root.children[0].rows["frameworks"][0]
+    holder = tmp_path / "far" / "away" / "a" / ".claude" / "skills" / "0.1-a"
+    assert (holder / row["skill_path"]).resolve() == (target / "SKILL.md").resolve()
+    assert CliRunner().invoke(main, ["build", str(first / "skilltree.json"), str(first)]).exit_code == 0      # over itself: as it was
+    (target / "SKILL.md").unlink()
+    r = CliRunner().invoke(main, ["build", str(first / "skilltree.json"), str(tmp_path / "third")])
+    assert r.exit_code == 1 and "does not resolve" in r.output
+
+
+def test_build_names_the_page_of_the_root_that_stands_there(tmp_path):
+    first = materialize(SkillTree(TreeNode("work", "sc", children=[TreeNode("a")])), tmp_path / "first", coords=True)
+    r = CliRunner().invoke(main, ["build", str(first / "skilltree.json"), str(tmp_path / "again")])
+    assert Path(r.output.rsplit("root: Read ", 1)[1].strip()).is_file()

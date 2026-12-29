@@ -110,7 +110,7 @@ def test_cli_notify_watch_remedy_and_map_refusal(tmp_path: Path):
     assert remedy in (rules / "00-system-notifications.md").read_text()
 
     r = runner.invoke(main, ["watch", str(proj), "--rules-dir", str(rules), "--once", "--remedy", remedy])
-    assert r.exit_code == 0
+    assert r.exit_code == 0 and "once" in r.output and "every" not in r.output
     assert remedy in (rules / "00-system-notifications.md").read_text()
 
     # map prints stdout, writes to a plain folder, and refuses a loaded .claude/skills folder

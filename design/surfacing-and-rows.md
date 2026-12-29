@@ -130,7 +130,7 @@ placements) and `position.installed`. It imports the model, and coherence's `rel
 | 314-324 | `list_links` | every link in a skills folder and whether it resolves | the tests | — |
 | 325-334 | `unlink` | removes named links, never a real folder | `restore_placements`, `unproject`, the tests | — |
 
-## `src/skilltree/rows.py` — 138 lines
+## `src/skilltree/rows.py` — 153 lines
 
 The one operation that adds a row by hand. Imported by `__init__.py` — which also answers `skilltree.tome`, the name 0.3.0 gave this module, with it — and by the command line's `fold`; the programs outside SkillTree that import it are found by the release flow's search and are written nowhere in this design.
 
@@ -139,7 +139,8 @@ The one operation that adds a row by hand. Imported by `__init__.py` — which a
 | 1-13 | the module's docstring | what a row is, the plain kind and a detector's kind, `add_row` as the operation that adds one, and `fold` as `add_row` with the plain kind | — | — |
 | 14-23 | imports | the detectors' `for_kind` and `heading_of`; the model, the mask's file name `MASK_FILE` among it | — | — |
 | 24-133 | `add_row` | on a folder that holds a mask and no `skilltree.json`, reads the mask, selects the node by its identity, coordinate or name as `place` does (`mask.node_path`), stores the row's path absolute (the mask keeps it relative to itself) and saves the mask, writing nothing into any skill; otherwise refuses a missing manifest, a plain-kind target with no `SKILL.md`, a target that does not exist and an unknown node (selected by name or coordinate); points the row at the target's `SKILL.md` when it has one, else at the target; a row of a kind a detector speaks for is the row that detector gives for the target, with whatever is named here in place of its own; names it from the skill's `name`, read through the skill type, else its folder (a file's folder), and refuses a name that is not one path segment; stores its path relative to the node's skill folder unless asked for absolute; records the kind's heading and columns from its defining detector, or the extra keys given when none is installed, keeping every column the kind already had (`model.set_kind_meta`); upserts by name; rewrites only the node's `SKILL.md`, its paths absolute where the tree is written so, and only then saves the manifest, so a page that cannot be written — a row with no `skill_path` on the node — is refused in words and leaves the manifest as it was; reports the row and whether it replaced one; a description someone changed in that page taken into the node first (`wrote.take_in`), and the record brought up to it (`wrote.note`) | `fold`, `cli fold_cmd`, callers of the library, the tests | `Skill.read`, `cohere._rewrite_node_md`, `find_node`, `mask.load_mask`, `mask.node_path`, `SkillTree.load`, `SkillTree.save`, `detect.for_kind`, `detect.detect_found`, `cohere.is_localized`, `model.set_kind_meta` |
-| 134-138 | `fold` | `add_row` with the plain kind | callers of the library, the tests | `add_row` |
+| 134-139 | `fold` | `add_row` with the plain kind | callers of the library, the tests | `add_row` |
+| 140-153 | `lead_on` | before a tree read from another tree's manifest is written elsewhere: each row whose relative path would lead nowhere from its new node, and leads to something from where the manifest stands, given the path to that same thing | `cli build_cmd` | `placed` |
 
 ## `src/skilltree/detect.py` — 180 lines
 

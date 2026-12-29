@@ -51,7 +51,7 @@ from .cohere import (
     Finding, cohere, discover, emit, place, unemit,
     render_notifications, write_notifications, watch, NOTIFY_RULE,
 )
-from .validate import Violation, is_valid, validate
+from .validate import Violation, is_valid, validate, walkable
 from .mask import covered, enter, export, listing, mask, masks_over, unmask, view
 from .wrote import AS_WRITTEN, CHANGED, UNKNOWN, Written, written
 from . import adapters
@@ -64,7 +64,7 @@ _sys.modules[__name__ + ".tome"] = _rows
 globals()["tome"] = _rows
 
 __all__ = [
-    "Skill", "SkillTree", "TreeNode", "materialize", "validate", "is_valid", "Violation",
+    "Skill", "SkillTree", "TreeNode", "materialize", "validate", "walkable", "is_valid", "Violation",
     "placed", "Placed", "crumbs", "Crumb",
     "link_tree", "build_forest", "list_links", "unlink", "project",
     "placements", "missing_placements", "restore_placements", "unproject",

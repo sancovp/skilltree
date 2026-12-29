@@ -10,7 +10,9 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from skilltree import materialize, SkillTree, TreeNode
+import pytest
+
+from skilltree import is_valid, materialize, SkillTree, TreeNode, validate
 from skilltree.cohere import cohere, discover, emit, unemit
 
 
@@ -264,3 +266,34 @@ def test_emit_and_cohere_on_dotclaude_root_use_skills_dir_not_nested_dotclaude(t
     assert (dc / "skills" / "alpha" / "SKILL.md").is_file()
     assert not (dc / "skills" / "0-user-skills").exists()
 
+
+
+@pytest.mark.parametrize("was, now", [("Read `a/", "Read `gone/"), ("/0.1-a/SKILL.md`", "/0.9-a/SKILL.md`")])
+def test_a_breadcrumb_that_brings_nobody_to_the_child_is_a_drift_and_emit_mends_it(tmp_path, was, now):
+    """Its path leads nowhere, by the folder or by the address."""
+    root = materialize(SkillTree(TreeNode("work", "sc", children=[TreeNode("a"), TreeNode("b")])), tmp_path / "t", coords=True)
+    page = root / ".claude" / "skills" / "0-work" / "SKILL.md"
+    assert cohere(root) == [] and was in page.read_text()
+    page.write_text(page.read_text().replace(was, now))
+    (found,) = cohere(root)
+    assert found.kind == "stale_breadcrumb" and "astray" in found.detail
+    emit(root)
+    assert cohere(root) == []
+
+
+def test_a_breadcrumb_that_says_another_name_and_leads_to_the_child_is_a_notice_and_no_drift(tmp_path):
+    root = materialize(SkillTree(TreeNode("work", "sc", children=[TreeNode("a"), TreeNode("b")])), tmp_path / "t", coords=True)
+    page = root / ".claude" / "skills" / "0-work" / "SKILL.md"
+    page.write_text(page.read_text().replace("- 0.1-a (", "- 0.9-a ("))
+    assert cohere(root) == [] and is_valid(root)
+    (told,) = validate(root)
+    assert told.severity == "warning" and "0.9-a" in told.message and "0.1-a" in told.message
+    assert emit(root)["kept"] and validate(root) == []
+
+
+def test_a_line_of_a_persons_that_looks_like_a_breadcrumb_is_no_drift(tmp_path):
+    src = tmp_path / "s"
+    src.mkdir()
+    (src / "SKILL.md").write_text("---\nname: s\ndescription: d\n---\n\n- my notes (doc): Read `notes/SKILL.md`\n")
+    root = materialize(SkillTree(TreeNode("work", "sc", skill_src=str(src), children=[TreeNode("a")])), tmp_path / "t", coords=True)
+    assert not [f for f in cohere(root) if "astray" in f.detail]

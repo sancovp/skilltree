@@ -466,9 +466,9 @@ The command line, `skilltree <command>`:
 | `unemit <root>` | a tree in folders: undo the last journaled step — a tree-making `emit` or a `place` — exactly; what you wrote or put there since the step is kept in `.skilltree-kept` in that folder, and named; run again, the step before |
 | `place <skill> --into <node> --tree <root> [--name N] [--kind K] [--description D] [--localize]` | put a skill under a node: a new name becomes a new child, a name the node has becomes that child's next version, the earlier kept and the newest the one entered; in a mask a pointer, in folders a copy |
 | `relink <root> [--localize]` | a tree in folders: rewrite only the breadcrumb paths, relative (what you ship) or absolute for this machine |
-| `build <manifest> <root> [--localize] [--keep-mine-beside]` | write a tree of folders from its manifest, then check it: into a new or empty folder, or over a tree of SkillTree's own; a folder that holds anything else, or a tree with a page changed by hand, is refused, and left as it was; with `--keep-mine-beside` each changed page is copied into `<root>/.skilltree-kept` first, and named |
+| `build <manifest> <root> [--localize] [--keep-mine-beside]` | write a tree of folders from its manifest, or from that of a tree that stands elsewhere, then check it: into a new or empty folder, or over a tree of SkillTree's own; a folder that holds anything else, or a tree with a page changed by hand, is refused, and left as it was; with `--keep-mine-beside` each changed page is copied into `<root>/.skilltree-kept` first, and named; a row you added with `fold` that the manifest lacks is named, and the manifest that holds it kept there |
 | `validate <root>` | check that every node loads and every breadcrumb, or in a mask every pointer, leads somewhere |
-| `map <folder> [--write]` | render any folder as one addressed index file |
+| `map <folder> [--write]` | render any folder as one addressed index file; `--write` puts it into the folder's `CLAUDE.md` between two marks, and a file with words of yours between them is copied into `<folder>/.skilltree-kept` first, and named |
 | `search <folder> <query> [--scope C] [--ext E] [--limit N] [--all-versions]` | ranked search over any folder, optionally inside one branch; a skill kept in several versions answers with its newest unless every version is asked for; each hit's `version` is the skill's `version` field when it is a whole number, and 1 otherwise |
 | `fold <target> --into <node> --tree <root> [--kind K] [--what-for TEXT] [--name NAME] [--absolute]` | add a pointer row to a node's table; `--kind` names a kind a detector speaks for |
 | `adapt codex\|gemini <root> [<target>] [--node N]` | write the layer of a node — its skill and each child's, with their summaries — into the `.agents/skills/` folder Codex or Gemini reads, each skill saying how to descend under that agent; Gemini needs `<target>`, the folder it reads its skills from, and Codex's defaults to the node's own folder |
@@ -482,7 +482,7 @@ The command line, `skilltree <command>`:
 | `demo` | build a small tree, walk it, check it, break it, and show the check catching the break |
 
 The library, `import skilltree`, the names a program builds on, by part (`skilltree.__all__` lists every name the package gives, these and the smaller ones that serve them): `Skill` (one skill folder, read and written whole), `SkillTree`, `TreeNode`, `parse_identity`, `parse_version`, `version_identity`,
-`logical_name` and `newest` (the model), `placed` (where each node stands), `materialize`, `crumbs` and `validate` (write, read back and
+`logical_name` and `newest` (the model), `placed` (where each node stands), `materialize`, `crumbs`, `validate` and `walkable` (write, read back and
 check), `discover`, `cohere`, `emit`, `place`, `unemit` and `watch` (coherence), `project`, `link_tree` and `build_forest` (surfacing), `Detector`, `Problem`, `detectors`, `refresh_detectors`, `register`, `add_row` and `fold` (detectors and rows), `PluginDetector`, `read_plugin` and `make_plugin` (the Claude Code plugin, read and made), `build_map`, `build_index`, `index_texts` and `search` (navigation), and `adapters`,
 `adapter` and `ADAPTERS` (other coding agents), `position`, `write_maps`, `register_section`, `refresh_sections`, `placements`,
 `missing_placements`, `restore_placements` and `unproject` (the positional map and the places a tree is projected into),
@@ -566,6 +566,7 @@ which load skills from an `.agents/skills/` folder instead, walk the same tree t
 - **1.7.0** — a first use you can paste, and a program's own trees: every command of this page runs as it stands in a Mac's Terminal, from the install to the checked plugin; and a program built on SkillTree writes a tree over the one that stands there with nobody's file lost, asks where each node stands, keeps keys of its own in the manifest and reads a page's breadcrumbs back.
 - **1.7.1** — no slip of a folder's name loses your work: `build` writes only into a new or empty folder or over a tree of its own, `unemit` keeps what you did since the step it undoes, and `project`, `adapt` and `emit` take away only what SkillTree wrote.
 - **1.7.2** — a way on that keeps everything: where a tree was changed since SkillTree wrote it, `build --keep-mine-beside` copies each changed file aside, names it and goes on, and a program asks what SkillTree wrote in a tree, and what somebody changed since, with one call, `written`.
+- **1.7.3** — nothing lost where nothing told: words you wrote between the marks of a map, and a row you added with `fold` that the manifest you build from does not hold, are kept in `.skilltree-kept` and named, and a version of yours that is no plain number comes back with `unemit`; `cohere` names a breadcrumb that leads astray, and a tree built from another's manifest keeps its rows leading where they led. So are, each copied aside whole and named: a page whose version someone wrote over SkillTree's number, by `emit`, `place` and `fold`; a page with a line of yours among those SkillTree writes, a row in its table or a breadcrumb in other words; and a map you wrote in, by `build`.
 
 ## §1 What SkillTree ends as, and how it installs
 
@@ -647,7 +648,9 @@ one is written and the page copied into `.skilltree-kept`, and named. A tree tha
 Nobody is stopped for it: the first step that writes there takes in what someone wrote as a description, and what else differs from what this version would write there is copied into `.skilltree-kept` before it is
 written over, and named. Only what the record proves is SkillTree's counts as SkillTree's, never what looks like its work: an older SkillTree that works on
 a tree with a record leaves the record behind, so what it wrote counts as changed too. The refusal says so, and names the way
-on that keeps everything: each changed file copied into `.skilltree-kept` and named, and then the new tree written. A tree written in place gets no record, since the program that does so asks its own questions.
+on that keeps everything: each changed file copied into `.skilltree-kept` and named, and then the new tree written. In place, a changed page is written over with no copy: that form is for a program that keeps the skills itself and asks `written` first. A tree written in place gets no record, since the program that does so asks its own questions.
+The record names each row a `fold` put on a node, since the manifest the tree is built from does not know of it: a build whose tree
+lacks such a row copies the manifest standing there, which holds it, into `.skilltree-kept`, names the row, and goes on.
 
 With `in_place=True` the tree is written among whatever stands there: a file SkillTree did not write is never replaced or
 taken away. Either way every folder the tree still has stays the same folder, so a shell or a session standing in one keeps
@@ -672,7 +675,7 @@ SkillTree's is SkillTree's to write. `to_manifest(relative_to=…)` and `from_ma
 manifest's paths relative to a folder, as `save` and `load` do with the manifest's own, for a program that keeps the tree
 in a file of its own.
 
-**The gate.** `validate` refuses a tree a model could not walk: a node with no `SKILL.md`, one without `name` and
+**The gate.** `walkable` says whether a model can walk a tree, and `validate` asks the same in this version; a later one asks more, so a program that wants only this calls `walkable`. It refuses: a node with no `SKILL.md`, one without `name` and
 `description` frontmatter (it would never load), a branch missing a breadcrumb for a child, a breadcrumb that leads to
 no file, and two siblings with one name (their folders collide); it warns on an unknown kind and on a breadcrumb to
 something that is not a declared child. With no manifest it refuses outright, and a `skilltree.json` that is JSON but
@@ -696,7 +699,7 @@ a tree that ships as folders is rooted by `emit`'s moves.
 - **`cohere`** compares that reality with the manifest. With no manifest, a folder whose skills have no single root —
   two or more, or none — is a bare forest, and one holding a lone skill is a tree of one; either is said to be
   uncoordinated when its skills carry no coordinates. With one, it names each drift: a node missing, a node present
-  under another coordinate, a branch whose breadcrumbs name children it does not have or lack ones it has, a stray
+  under another coordinate, a branch whose breadcrumbs name children it does not have, lack ones it has, or lead to no file, a stray
   skill sitting in a node's own skills folder, a node on disk the manifest does not hold, a positional map no node
   holds (§13), and, for each place the tree was projected into, a link missing, a link left by an earlier shape, or a
   link another tree holds (§4). An empty list is coherence. A node's positional map is never read as a node or a
@@ -842,7 +845,8 @@ does, its path), and each branch's summary. It uses the tree's own coordinate co
 addresses a materialized tree would give. It writes only into a folder it is pointed at, and is never pointed at a
 folder of skills a platform loads, where a `CLAUDE.md` would seat an instruction file the folder's owner did not write;
 and it never replaces a word it did not write: the map stands in the file between two lines, `<!-- skilltree map begins -->`
-and `<!-- skilltree map ends -->`, only what is between them is written again, and a `CLAUDE.md` that does not hold the two
+and `<!-- skilltree map ends -->`, only what is between them is written again, a file in which someone wrote there being copied into the folder's
+`.skilltree-kept` first and named, and a `CLAUDE.md` that does not hold the two
 once each and in order, with a map or nothing between them, is refused, named, and left as it is.
 
 **`search`** is one engine for every folder: SQLite FTS5 ranked by BM25, over every `SKILL.md` of a tree — for a mask,

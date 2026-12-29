@@ -88,7 +88,22 @@ path can also be entered by Reading its `SKILL.md`; the position hook shows the 
 descriptions and go down one node at a time.
 
 **Keeping it true.** A skill renamed or moved by hand is `missing_node` in `cohere` and refused by `validate`; a skill
-added beside the masked ones is `unmasked_skill`, and `place` puts it under a node. `notify --every <folder>` writes one
+added beside the masked ones is `unmasked_skill`, and `place` puts it under a node. A renamed or moved skill is both at once:
+give its node the new name and folder in the mask, as above, and it keeps its place and its children:
+
+```python
+from pathlib import Path
+from skilltree import SkillTree
+
+tree = SkillTree.load("my-project/skilltree-mask.json")
+node = next(n for n in tree.nodes() if n.name == "rollback")
+node.name = "undo-a-release"
+node.skill_src = str(Path("my-project/.claude/skills/undo-a-release").resolve())   # its folder, absolute
+# node.description = "…"       # the mask holds its own copy: when the skill's description changed too
+tree.save("my-project/skilltree-mask.json")
+```
+
+`notify --every <folder>` writes one
 notice naming every folder under it whose skills no tree covers; the mod adds the same line under such a folder's
 skills in the list. The remedy the line gives is `skilltree mask <folder>`, or the line the user's settings name.
 
@@ -108,9 +123,9 @@ skills in the list. The remedy the line gives is `skilltree mask <folder>`, or t
 | `skilltree unemit <root>` | a tree in folders only: undo the last journaled step (an emit or a place), byte for byte; what was written or put there since is kept in `<root>/.skilltree-kept/<n>`, and named |
 | `skilltree place <skill> --into <node> --tree <root> [--name N] [--kind K] [--description D] [--localize]` | put a skill under a node: a new name a new child, a name the node has its next version; in a mask a pointer, in folders a copy |
 | `skilltree relink <root> [--localize]` | a tree in folders only: rewrite the breadcrumb paths, portable or absolute for this machine |
-| `skilltree build <manifest> <root> [--localize] [--keep-mine-beside]` | write a tree in folders from its `skilltree.json`, then check it; `<root>` is new or empty, or holds a tree of SkillTree's and nothing else. Any other is refused with nothing changed: give the tree a new folder. A page or manifest changed since is refused too: take the words over as the refusal says, or add `--keep-mine-beside`, which copies each changed file into `<root>/.skilltree-kept`, names it and goes on; tell the person which files those are |
+| `skilltree build <manifest> <root> [--localize] [--keep-mine-beside]` | write a tree in folders from its `skilltree.json`, then check it; `<root>` is new or empty, or holds a tree of SkillTree's and nothing else. Any other is refused with nothing changed: give the tree a new folder. A page or manifest changed since is refused too: take the words over as the refusal says, or add `--keep-mine-beside`, which copies each changed file into `<root>/.skilltree-kept`, names it and goes on; tell the person which files those are. A row a `fold` added that `<manifest>` lacks is named, the manifest that holds it kept there: `fold` it again |
 | `skilltree validate <root>` | the gate: every node loads, every breadcrumb or pointer leads somewhere, every row passes its detectors |
-| `skilltree map <folder> [--write]` | render any folder as one addressed index, printed; `--write` puts it in the folder's `CLAUDE.md` between two marks, keeps what you write around them, and refuses a file without them: put the two lines it names where the map belongs, or print it into another file |
+| `skilltree map <folder> [--write]` | render any folder as one addressed index, printed; `--write` puts it in the folder's `CLAUDE.md` between two marks, keeps what you write around them, copies a file with words of yours between them into `<folder>/.skilltree-kept` first and names it, and refuses a file without them: put the two lines it names where the map belongs, or print it into another file |
 | `skilltree search <folder> <query> [--scope C] [--ext E] [--limit N] [--all-versions]` | ranked search; on a mask or a tree, over its skills, each hit by its coordinate; `--scope` keeps one branch |
 | `skilltree fold <target> --into <node> --tree <root> [--kind K] [--what-for T] [--name N] [--absolute]` | add a pointer row to a node's table; in a mask the row is kept in the mask and shown when the node is entered |
 | `skilltree adapt codex\|gemini <root> [<target>] [--node N]` | write a node's layer into the `.agents/skills/` folder Codex or Gemini reads, each skill saying how to descend under that agent; Gemini needs `<target>`, the folder it reads its skills from, and Codex's defaults to the node's own folder |

@@ -26,7 +26,7 @@ import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .wrote import WROTE, description_of, note, set_aside, standing, take_in
+from .wrote import WROTE, description_of, note, own_versions, set_aside, standing, take_in
 from .skill import Skill                                     # every SKILL.md is read and written through the type
 from .detect import detect_found, heading_of
 from .position import MAP_MARK, MAP_SUFFIX, installed, is_map_dir, keep_changed, map_changed, map_identity, stale_maps, write_map
@@ -444,6 +444,10 @@ def cohere(root: str | Path) -> list[Finding]:
                         f"breadcrumbs {'missing ' + ','.join(sorted(missing)) if missing else ''}"
                         f"{' / ' if missing and extra else ''}"
                         f"{'dangling ' + ','.join(sorted(extra)) if extra else ''}".strip()))
+                astray = _astray(smd.parent, node, ndir)
+                if astray:
+                    findings.append(Finding("stale_breadcrumb", node.coord, node.name,
+                        f"breadcrumbs leading astray: {', '.join(f'{c.name} to {c.path}' for c in astray)} — `emit` writes them again"))
             # 3. extra strays sharing this node's root
             _, strays = _discover_node(ndir)
             for s in strays:
@@ -500,6 +504,19 @@ def cohere(root: str | Path) -> list[Finding]:
     return findings
 
 
+def _astray(skill_folder: Path, node: TreeNode, node_dir: Path) -> list:
+    """The breadcrumbs of a branch's page to a child of its that would not bring a reader there: their path leads to no file
+    while the child stands in its folder. One that only names another address than its path is `validate`'s to tell."""
+    from .materialize import crumbs
+    names = {c.name for c in node.children}
+    out = []
+    for crumb in crumbs(skill_folder):
+        child, there = _crumb_target(crumb.path.parent.name, node.children)[0], crumb.path.is_file()
+        if child in names and not there and _skill_dirs_in(node_dir / child):
+            out.append(crumb)
+    return out
+
+
 def _crumb_target(ident: str, children: list[TreeNode]) -> tuple[str, int | None]:
     """The child a breadcrumb's identity names, and the version it leads to: the child of that very identity, else one
     whose own name it is, ending in `-v<N>` or not; for any other, that ending is the version."""
@@ -513,6 +530,29 @@ def _crumb_target(ident: str, children: list[TreeNode]) -> tuple[str, int | None
 
 
 # ── emit: rewrite coords + breadcrumbs + index IN PLACE (non-destructive) ─────
+def _tail(node: TreeNode, node_dir: Path, localize: bool = False) -> str:
+    """What SkillTree writes at the end of a node's page: the index summary, the instruction and the breadcrumbs, and each
+    table of rows."""
+    if node.children:
+        crumbs = [_CRUMB.format(
+            name=skill_name(c), kind=c.kind,
+            path=crumb_path(_skills_dir(node_dir / c.name) / skill_name(c) / "SKILL.md",
+                            node_dir, localize=localize))
+            for c in node.children]
+        tail = (f"\n\n## Index summary\n{compose_summary(node, full=True)}\n\n"
+                f"## Descend — the next layer ({len(node.children)})\n"
+                "Only this layer is loaded now. To descend, use the **Read tool** on a child "
+                "below — that injects the child's layer. A Bash `cat` reads the bytes but loads "
+                "nothing; you must use the Read tool."
+                + ("" if localize else f" {PORTABLE_NOTE}") + "\n\n" + "\n".join(crumbs))
+    else:
+        tail = ""
+    tables = rows_tables(node)             # regenerate every row table from the model rows
+    if tables:
+        tail += f"\n\n{tables}"
+    return tail
+
+
 def _rewrite_node_md(smd: Path, node: TreeNode, node_dir: Path, localize: bool = False) -> None:
     """Refresh ONLY the coord prefix + Index/Descend sections of an existing
     SKILL.md, preserving the hand-written body above them. Creates the file (a
@@ -535,23 +575,7 @@ def _rewrite_node_md(smd: Path, node: TreeNode, node_dir: Path, localize: bool =
     if node.coord:
         desc = f"[{node.coord}] {desc}"
 
-    if node.children:
-        crumbs = [_CRUMB.format(
-            name=skill_name(c), kind=c.kind,
-            path=crumb_path(_skills_dir(node_dir / c.name) / skill_name(c) / "SKILL.md",
-                            node_dir, localize=localize))
-            for c in node.children]
-        tail = (f"\n\n## Index summary\n{compose_summary(node, full=True)}\n\n"
-                f"## Descend — the next layer ({len(node.children)})\n"
-                "Only this layer is loaded now. To descend, use the **Read tool** on a child "
-                "below — that injects the child's layer. A Bash `cat` reads the bytes but loads "
-                "nothing; you must use the Read tool."
-                + ("" if localize else f" {PORTABLE_NOTE}") + "\n\n" + "\n".join(crumbs))
-    else:
-        tail = ""
-    tables = rows_tables(node)             # regenerate every row table from the model rows
-    if tables:
-        tail += f"\n\n{tables}"
+    tail = _tail(node, node_dir, localize)
     skill.name, skill.description = sname, desc
     if node.versions:                      # SkillTree's number only where it versions; an author's field kept elsewhere
         skill.version = newest(node)
@@ -936,6 +960,7 @@ def place(skill_dir: str | Path, *, into: str, tree_root: str | Path, name: str 
         # a folder of that name already there is not the step's to remove: only the skill put into it is
         journal.append({"op": "create", "path": str(child_dir)} if not child_dir.exists() else
                        {"op": "create", "path": str(target), "keep": str(child_dir)})
+        taken, aside = take_in(root, tree, was, only=parent)
         version = None
     else:
         version = max(child.versions or [1]) + 1
@@ -944,6 +969,8 @@ def place(skill_dir: str | Path, *, into: str, tree_root: str | Path, name: str 
         for there in blocked:                 # refused before the skill placed so far is renamed or rewritten
             if there.exists():
                 return {"ok": False, "error": f"{there} already exists"}
+        # kept before anything is moved; the skill placed so far loses its author's version when it is numbered 1
+        taken, aside = take_in(root, tree, was, only=parent, also=own_versions(child_dir, child.name, not child.versions))
         if not child.versions:            # the skill placed so far becomes version 1
             child.versions = [1]
             first = _skills_dir(child_dir) / version_identity(child, 1)
@@ -953,7 +980,6 @@ def place(skill_dir: str | Path, *, into: str, tree_root: str | Path, name: str 
         if desc:
             child.description = desc
         journal.append({"op": "create", "path": str(target)})
-    taken, aside = take_in(root, tree, was, only=parent)
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copytree(src, target, symlinks=False)
     child.skill_src = str(target)
@@ -1054,8 +1080,8 @@ def _put_back(folder: Path, before: str, *, changed: bool) -> None:
         return
     from .wrote import LEAF, numbered
     page, was = Skill.read(folder, errors="replace"), Skill.parse(before)
-    if page.version is None or numbered(page):             # a version someone wrote in stays theirs
-        page.version = was.version
+    if "version" not in page.keys() or numbered(page):     # a version someone wrote in stays theirs, a number or not
+        page.set("version", was.get("version"), after=("name", "description"))
     page.name = was.name
     page.description = description_of(page) or was.description
     page.content = "\n".join(ln for ln in _strip_generated(page.body, TreeNode("")).splitlines() if ln.strip() != LEAF)

@@ -17,7 +17,7 @@ import os
 from pathlib import Path
 
 from .detect import detect_found, for_kind, heading_of
-from .model import (MASK_FILE, PLAIN, SkillTree, find_node, is_row_name, node_skills_dir, row_path, set_kind_meta,
+from .model import (MASK_FILE, PLAIN, SkillTree, find_node, is_row_name, node_skills_dir, placed, row_path, set_kind_meta,
                     skill_name)
 
 
@@ -125,7 +125,7 @@ def add_row(target: str | Path, *, into: str, tree_root: str | Path, kind: str =
     except ValueError as exc:
         return {"ok": False, "error": f"{manifest}: {exc}"}
     tree.save(manifest)
-    note(tree_root, SkillTree.load_written(manifest), was)
+    note(tree_root, SkillTree.load_written(manifest), was, row=(node_dir.relative_to(tree_root).as_posix(), kind, row_name))
 
     return {"ok": True, "node": node.name, "coord": node.coord, "kind": kind, "row": row,
             "updated": updated, "rows": len(held), "kept": aside, "taken": taken}
@@ -136,3 +136,18 @@ def fold(target: str | Path, *, into: str, tree_root: str | Path,
     """`add_row` with the plain kind: point a node at one skill folder."""
     return add_row(target, into=into, tree_root=tree_root, what_for=what_for, name=name,
                    relative=relative)
+
+
+def lead_on(tree: SkillTree, was: str | Path, root: str | Path) -> None:
+    """Before a tree read from the manifest of the tree at `was` is written at `root`: a row's path is relative to its node's
+    folder, so a row that would lead nowhere from there, and leads to something from where the manifest stands, is given the
+    path to that same thing. Every other row stays as it is."""
+    was, root = Path(os.path.abspath(was)), Path(os.path.abspath(root))
+    for old, new in zip(placed(SkillTree(tree.root), was), placed(SkillTree(tree.root), root)):
+        for r in (r for held in new.node.rows.values() for r in held):
+            path = row_path(r)
+            if not path or os.path.isabs(path) or os.path.exists(os.path.normpath(new.skill_folder / path)):
+                continue
+            target = os.path.normpath(old.skill_folder / path)
+            if os.path.exists(target):
+                r["skill_path"] = Path(os.path.relpath(target, new.skill_folder)).as_posix()
