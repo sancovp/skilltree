@@ -1,7 +1,7 @@
 {
   "project": "skilltree",
   "tagline": "A navigable tree over flat skill dirs.",
-  "updated": "2026-12-28",
+  "updated": "2026-12-29",
   "phases": [
     {
       "id": "0.1.0",
@@ -125,68 +125,82 @@
     {
       "id": "1.4.1",
       "title": "nothing you wrote is lost and every hint works",
-      "status": "in_progress",
+      "status": "done",
       "blurb": "`map --write` refuses to replace a `CLAUDE.md` it did not write, and `cohere`, `mask` and `emit --root-forest`, pointed at a skills folder, name the folder to point at",
       "items": []
     },
     {
       "id": "1.5.0",
       "title": "the base plugin maker",
-      "status": "planned",
+      "status": "done",
       "blurb": "a tree, or a folder of skills, packed into a Claude Code plugin with one command, listed as its root alone and checked by Claude Code's own validator before it is given out",
       "items": []
     },
     {
       "id": "1.6.0",
       "title": "one list for every agent, and nothing you wrote lost anywhere",
-      "status": "planned",
+      "status": "done",
       "blurb": "any program's list of skills shown through the tree, a mask shown before it is written, two skills whose names differ by `-v2` kept apart, notes under a node's page kept, and every step that is refused refused before anything changes",
       "items": []
     },
     {
       "id": "1.6.1",
       "title": "only SkillTree's own lines are rewritten",
-      "status": "planned",
+      "status": "done",
       "blurb": "`relink` leaves every sentence of yours as it stands, and a page saved with Windows line endings does not grow",
       "items": []
     },
     {
       "id": "1.6.2",
       "title": "a command pointed at `.`, the folder you stand in, calls the folder by its own name, and `relink` leaves a sentence written beside its instruction alone",
-      "status": "planned",
+      "status": "done",
       "blurb": "",
       "items": []
     },
     {
       "id": "1.7.0",
       "title": "a first use you can paste, and a program's own trees",
-      "status": "planned",
+      "status": "done",
       "blurb": "every command of this page runs as it stands in a Mac's Terminal, from the install to the checked plugin; and a program built on SkillTree writes a tree over the one that stands there with nobody's file lost, asks where each node stands, keeps keys of its own in the manifest and reads a page's breadcrumbs back",
       "items": []
     },
     {
       "id": "1.7.1",
       "title": "no slip of a folder's name loses your work",
-      "status": "planned",
+      "status": "done",
       "blurb": "`build` writes only into a new or empty folder or over a tree of its own, `unemit` keeps what you did since the step it undoes, and `project`, `adapt` and `emit` take away only what SkillTree wrote",
       "items": []
     },
     {
       "id": "1.7.2",
       "title": "a way on that keeps everything",
-      "status": "planned",
+      "status": "done",
       "blurb": "where a tree was changed since SkillTree wrote it, `build --keep-mine-beside` copies each changed file aside, names it and goes on, and a program asks what SkillTree wrote in a tree, and what somebody changed since, with one call, `written`",
       "items": []
     },
     {
       "id": "1.7.3",
       "title": "nothing lost where nothing told",
-      "status": "planned",
+      "status": "done",
       "blurb": "words you wrote between the marks of a map, and a row you added with `fold` that the manifest you build from does not hold, are kept in `.skilltree-kept` and named, and a version of yours that is no plain number comes back with `unemit`; `cohere` names a breadcrumb that leads astray, and a tree built from another's manifest keeps its rows leading where they led. So are, each copied aside whole and named: a page whose version someone wrote over SkillTree's number, by `emit`, `place` and `fold`; a page with a line of yours among those SkillTree writes, a row in its table or a breadcrumb in other words; and a map you wrote in, by `build`",
+      "items": []
+    },
+    {
+      "id": "1.7.4",
+      "title": "what is promised of a tree that lives on",
+      "status": "done",
+      "blurb": "the plugin finds the command in `~/skilltree-env`, so no terminal has to step into it; a tree written out as folders names whole paths, so no agent loses its way putting one together; a page of a mask names one way in, and all that lies below; `unemit` puts a folder back that was renamed or moved since; and `cohere` names two skills of one name and a description that changed, and says how the place of a skill that is gone is taken out",
       "items": []
     }
   ],
   "changelog": [
+    {
+      "version": "v1.7.4",
+      "date": "2026-12-29",
+      "changes": [
+        "what is promised of a tree that lives on"
+      ]
+    },
     {
       "version": "v1.7.3",
       "date": "2026-12-28",

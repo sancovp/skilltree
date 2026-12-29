@@ -68,13 +68,14 @@ def cohere_cmd(root: Path) -> None:
 @click.option("--root-forest", is_flag=True, help="tree-ify a bare forest (synthesize + save a root)")
 @click.option("--name", "forest_name", default=None, help="name for the synthesized root")
 @click.option("--localize", is_flag=True,
-              help="write breadcrumbs absolute for THIS machine (install time); default is portable")
+              help="write breadcrumbs absolute for THIS machine")
 def emit_cmd(root: Path, root_forest: bool, forest_name: str | None, localize: bool) -> None:
     """Re-cohere IN PLACE: reassign coords + rewrite breadcrumbs/index from the
     canonical shape (non-destructive). With --root-forest, root a bare forest.
-    Breadcrumbs are portable (relative to each node's folder) unless --localize."""
+    Breadcrumbs keep the form the tree has; a tree made by --root-forest gets absolute ones, and `relink` writes them
+    relative, for a tree that ships by copy."""
     from .cohere import emit
-    report = emit(root, root_forest=root_forest, forest_name=forest_name, localize=localize)
+    report = emit(root, root_forest=root_forest, forest_name=forest_name, localize=localize or root_forest)
     if not report.get("ok"):
         click.echo(f"✗ {report.get('error')}")
         raise SystemExit(1)
@@ -267,14 +268,14 @@ def search_cmd(folder: Path, query: str, scope_coord: str | None, ext: str | Non
 @main.command(name="build")
 @click.argument("manifest", type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @click.argument("root", type=click.Path(path_type=Path))
-@click.option("--localize", is_flag=True,
-              help="write breadcrumbs absolute for THIS machine; default is portable")
+@click.option("--localize", is_flag=True, help="write breadcrumbs absolute for THIS machine: it does so anyway since 1.7.4")
 @click.option("--keep-mine-beside", is_flag=True,
               help="go on over pages or a manifest changed since: each is copied into ROOT/.skilltree-kept first, and named")
 def build_cmd(manifest: Path, root: Path, localize: bool, keep_mine_beside: bool) -> None:
     """Materialize a SkillTree from a JSON MANIFEST into ROOT, then validate. ROOT is a new or an empty folder, or one that
     holds a tree of SkillTree's and nothing else; any other is refused, and nothing in it is changed. A row a `fold` put in
-    that tree and MANIFEST lacks is named, and the tree's own manifest, which holds it, kept in ROOT/.skilltree-kept."""
+    that tree and MANIFEST lacks is named, and the tree's own manifest, which holds it, kept in ROOT/.skilltree-kept.
+    Breadcrumbs are absolute; `relink` writes them relative, for a tree that ships by copy."""
     tree = SkillTree.load(manifest)
     if tree.is_mask:
         click.echo(f"✗ {manifest} is a mask: a mask is shown by the plugin where its skills are and shipped as folders "
@@ -286,7 +287,7 @@ def build_cmd(manifest: Path, root: Path, localize: bool, keep_mine_beside: bool
     try:
         with warnings.catch_warnings(record=True) as told:
             warnings.simplefilter("always")
-            materialize(tree, root, localize=localize, keep_changed=keep_mine_beside)
+            materialize(tree, root, localize=True, keep_changed=keep_mine_beside)
     except Refused:                             # the folder's matter, not the manifest's
         raise
     except ValueError as exc:                   # a row no table can draw: refused in a line, the root untouched
@@ -672,7 +673,8 @@ def enter_cmd(node: str, tree: Path, extra: tuple[str, ...], also: tuple[str, ..
 @click.argument("target", type=click.Path(file_okay=False, path_type=Path))
 def export_cmd(folder: Path, target: Path) -> None:
     """Write FOLDER's mask as a tree of folders in TARGET — every skill copied, every breadcrumb and map written —
-    then validate it: the form a reader with no mod (Codex, Gemini, Claude Code without the plugin) walks."""
+    then validate it: the form a reader with no mod (Codex, Gemini, Claude Code without the plugin) walks. Its paths are
+    absolute: `relink` writes them relative, for a tree that ships by copy, and `relink --localize` for its new place."""
     from .mask import export
     rep = export(folder, target)
     if rep.get("error"):

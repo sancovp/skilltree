@@ -183,11 +183,8 @@ def _line(n: TreeNode, here: TreeNode | None, root: Path, trail: list[TreeNode],
     mark = " ← you are here" if n is here else ""
     what = "" if brief else f": {_desc_at(n, here, version)}"
     ident = _ident(n, here, version)
-    if mask:                               # a mask's node is entered by its identity, or by a Read where its skill lives
-        src = n.version_srcs.get(version) if n is here and version is not None else None
-        src = src or n.skill_src
-        ways = ([f"{tool} `{ident}`"] if tool else []) + ([f"Read `{(Path(src) / 'SKILL.md').resolve()}`"] if src else [])
-        return f"- {ident} ({n.kind}){what}{' — ' if ways else ''}{' · '.join(ways)}{mark}"
+    if mask:                               # a mask's node is entered by its identity: one way in, and no other named
+        return f"- {ident} ({n.kind}){what}{f' — {tool} `{ident}`' if tool else ''}{mark}"
     md = node_skills_dir(_node_dir(root, trail)) / ident / "SKILL.md"
     return f"- {ident} ({n.kind}){what} — Read `{crumb_path(md, at, localize=localize)}`{mark}"
 
@@ -197,7 +194,7 @@ def render(tree_root: str | Path, tree: SkillTree, path: list[TreeNode], *, loca
     """The map body for the node at the end of `path`: where it is, the path down, the top-level branches, the
     siblings at each level of the path, what lies below, then each installed section. Paths are relative to the
     node's folder, or absolute with `localize` — the form of a tree read through a link. In a mask each node is
-    named by its identity, the Skill call that enters it, and the absolute path of its skill where it lives; each
+    named by its identity and the Skill call that enters it; each
     section is handed the mask's folder as the tree's root. `version` names one version of the node's skill as where
     the agent is, in place of its newest, in every line that names the node — its own, the path's and its level's — with
     that version's own description; `tool` the tool that enters a mask's node, None for the command line."""
@@ -206,8 +203,7 @@ def render(tree_root: str | Path, tree: SkillTree, path: list[TreeNode], *, loca
     at = _node_dir(root, path)
     mask = tree.is_mask
     localize = localize or mask
-    where = (f"Every node below is entered by {how_to_enter(tool, root)}, or by a Read of its skill "
-             "where it lives; every path is absolute." if mask else
+    where = (f"Every node below is entered by {how_to_enter(tool, root)}." if mask else
              "Every path below is absolute." if localize else
              "Every path below is relative to this node's folder, the folder that holds this file's `.claude/`.")
     here = _ident(node, node, version)
@@ -399,7 +395,8 @@ def hook(stdin=None, stdout=None) -> int:
         path = _path_to(tree.root, ident)
         if path is None:
             return 0
-        form = installed(root)
+        from .cohere import is_localized
+        form = is_localized(root, tree)
         body = render(root, tree, path, localize=form)
         try:
             write_map(root, ident, tree=tree, localize=form)

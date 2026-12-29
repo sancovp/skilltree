@@ -4,8 +4,8 @@ import type { Register } from 'claude-code'
 // through the masks over the session — every skill a mask covers taken out and each mask's top layer in its place, the
 // line that says a folder's skills are under no tree added beneath them — and a Skill call for a node's identity
 // answered with the node's page. Every text comes from SkillTree's command line (`skilltree view`, `skilltree enter`);
-// the mod renders nothing of its own. Where the command is not installed, or anything fails, Claude Code's own list and
-// its own Skill call stand.
+// the mod renders nothing of its own but the one line that says the command was found nowhere. Where anything fails, Claude
+// Code's own list and its own Skill call stand.
 
 export type View = {
   text: string
@@ -119,6 +119,22 @@ async function entered($: any, e: any, next: any): Promise<any> {
   return ran
 }
 
+// SkillTree's command, run by its name; where that gives no answer, looked for on the PATH and then in the environment the
+// Install lines make, so that no terminal has to step into it. 127 is the shell's word for a command found nowhere.
+async function skilltree($: any, argv: string[]): Promise<{ exitCode: number; stdout: string }> {
+  try {
+    const r = await $.process.run(['skilltree', ...argv], { timeoutMs: 15_000 })
+    if (r.exitCode === 0) return r
+  } catch {
+    // the name is on no PATH this Claude Code was started with
+  }
+  const look = 'PATH="$PATH:$HOME/skilltree-env/bin"; command -v skilltree >/dev/null 2>&1 || exit 127; exec skilltree "$@"'
+  return $.process.run(['/bin/sh', '-c', look, 'skilltree', ...argv], { timeoutMs: 15_000 })
+}
+
+export const NOT_FOUND =
+  '  ⚠ SkillTree: its command was found neither on the PATH nor in ~/skilltree-env, so no tree is shown — the skill skilltree:skilltree installs it'
+
 function args(options: Record<string, unknown>): string[] {
   const out: string[] = []
   for (const m of settingsMasks(options['masks'])) out.push('--mask', m)
@@ -147,8 +163,11 @@ export const register: Register = (on, options) => {
     const got = await next(e)
     if (String(e.type) !== 'skill_listing' || typeof got.text !== 'string') return got
     const cwd = String(await $.session.cwd())
-    const argv = ['skilltree', 'view', cwd, '--json', ...args(opts), ...(remedy ? ['--remedy', remedy] : [])]
-    const r = await $.process.run(argv, { timeoutMs: 15_000 })
+    const r = await skilltree($, ['view', cwd, '--json', ...args(opts), ...(remedy ? ['--remedy', remedy] : [])])
+    if (r.exitCode === 127 && firstListing) {
+      firstListing = false
+      return { text: got.text.replace(/\n*$/, '') + '\n' + NOT_FOUND }
+    }
     if (r.exitCode !== 0) return got
     const view = JSON.parse(String(r.stdout)) as View
     const text = rewriteListing(got.text, view, firstListing)
@@ -161,7 +180,7 @@ export const register: Register = (on, options) => {
     const name = String((e as any).skill ?? '').replace(/^\//, '')
     if (!isNodeIdentity(name)) return next(e)
     const cwd = String(await $.session.cwd())
-    const r = await $.process.run(['skilltree', 'enter', name, '--tree', cwd, ...args(opts)], { timeoutMs: 15_000 })
+    const r = await skilltree($, ['enter', name, '--tree', cwd, ...args(opts)])
     if (r.exitCode !== 0 || !String(r.stdout).trim()) return next(e)
     return { result: { success: true, commandName: name }, context: [String(r.stdout)] } as any
   }).catch(($, e, next) => next(e))

@@ -5,7 +5,11 @@
 // left as Claude Code made it (design/the-mask.md, What Claude Code is shown).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { register, rewriteListing, foldersBetween, isNodeIdentity, listedName, settingsMasks } from '../../hooks/register.ts'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, mkdirSync, writeFileSync, chmodSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { NOT_FOUND, register, rewriteListing, foldersBetween, isNodeIdentity, listedName, settingsMasks } from '../../hooks/register.ts'
 
 const VIEW = {
   text: [
@@ -104,9 +108,48 @@ test('an attachment that is not the list is left as it is, and no command runs',
   assert.equal(k.runs.length, 0)
 })
 
+// the command as this machine has it: no `skilltree` on the PATH, and the line run by the real shell, in a home of its own
+function inAHome(held) {
+  const home = mkdtempSync(join(tmpdir(), 'skilltree-mod-'))
+  if (held) {
+    mkdirSync(join(home, 'skilltree-env/bin'), { recursive: true })
+    writeFileSync(join(home, 'skilltree-env/bin/skilltree'), "#!/bin/sh\n[ \"$1\" = view ] && cat <<'EOF'\n" + JSON.stringify(VIEW) + '\nEOF\n[ "$1" = enter ] && echo "the page of $2, from $4"\nexit 0\n')
+    chmodSync(join(home, 'skilltree-env/bin/skilltree'), 0o755)
+  }
+  const run = argv => {
+    if (argv[0] === 'skilltree') throw new Error('spawn skilltree ENOENT')
+    const r = spawnSync(argv[0], argv.slice(1), { env: { HOME: home, PATH: '/usr/bin:/bin' }, encoding: 'utf8' })
+    return { exitCode: r.status, stdout: r.stdout, stderr: r.stderr }
+  }
+  return { run, gone: () => rmSync(home, { recursive: true }) }
+}
+
+test('in a terminal that never stepped into the environment, the command is found where the Install lines put it', async () => {
+  const k = engine()
+  const home = inAHome(true)
+  k.world.answer = home.run
+  const got = await k.handlers['prompt.attachment'](k.$, { type: 'skill_listing', text: LISTING }, asMade)
+  assert.equal(got.text, MASKED)
+  const page = await k.handlers['tool.call:Skill'](k.$, { tool: 'Skill', skill: '0.2-beta' }, reachedClaudeCode)
+  assert.deepEqual(page.context, ['the page of 0.2-beta, from /work/proj\n'])
+  home.gone()
+})
+
+test('found nowhere, the list stands and one line says so, once', async () => {
+  const k = engine()
+  await k.handlers['session.start'](k.$, {}, e => e)
+  const home = inAHome(false)
+  k.world.answer = home.run
+  const list = () => k.handlers['prompt.attachment'](k.$, { type: 'skill_listing', text: LISTING }, asMade)
+  assert.equal((await list()).text, LISTING + '\n' + NOT_FOUND)
+  assert.equal((await list()).text, LISTING)
+  assert.deepEqual(await k.handlers['tool.call:Skill'](k.$, { tool: 'Skill', skill: '0.2-beta' }, reachedClaudeCode), { reached: true, skill: '0.2-beta' })
+  home.gone()
+})
+
 test('where the command fails, the list stands as Claude Code made it', async () => {
   const k = engine()
-  k.world.answer = () => ({ exitCode: 127, stdout: '', stderr: 'skilltree: not found' })
+  k.world.answer = () => ({ exitCode: 1, stdout: '', stderr: 'a mask that cannot be read' })
   const got = await k.handlers['prompt.attachment'](k.$, { type: 'skill_listing', text: LISTING }, asMade)
   assert.equal(got.text, LISTING)
 })

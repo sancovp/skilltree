@@ -26,17 +26,18 @@ There are two forms of a tree, and the mask comes first:
 SkillTree needs Python 3.11 or later. Check for the command, and install it when it is missing:
 
 ```bash
-skilltree --version 2>/dev/null || python3 -m pip install agent-skilltree
+skilltree --version 2>/dev/null || ~/skilltree-env/bin/skilltree --version 2>/dev/null || python3 -m pip install agent-skilltree
 ```
 
-Read what it answers. "No matching distribution found" means that `python3` is older than 3.11: run the same with a newer
+Read what it answers. When only the second one answers, call the command by that path, `~/skilltree-env/bin/skilltree`, here and
+below. "No matching distribution found" means that `python3` is older than 3.11: run the same with a newer
 one (`python3.12 -m pip …`), and ask the user to install one when there is none. "externally-managed-environment" means
 that this Python refuses a system-wide install: use `pipx install agent-skilltree` where there is `pipx`, else a virtual
 environment, which works everywhere — `python3 -m venv ~/skilltree-env`, then `~/skilltree-env/bin/pip install
-agent-skilltree` — and tell the user to run `source ~/skilltree-env/bin/activate` in the shell they start Claude Code from.
+agent-skilltree`. The plugin looks there by itself, so nobody has to step into it.
 `skilltree` answering "command not found" after an install that worked means its folder is not on PATH: use the virtual
 environment. The mod and the position hook
-run the `skilltree` command on the session's PATH, and do nothing where it is not found.
+run the `skilltree` command on the session's PATH, or else the one in `~/skilltree-env`; where neither is there, a line beneath the list of skills says so.
 
 ## The first run — mask a folder, arrange it, walk it
 
@@ -83,12 +84,14 @@ read, so `tree` and `view` show the new addresses at once.
 
 **Walking it.** With the plugin, the list of skills shows the root and its children, each by its identity
 (`0.2-deploy`), kind and description. Call the Skill tool with a node's identity to enter it: the answer is its skill's
-body, read where it lives, its rows, its children by identity, and its positional map. A node whose skill you know by
-path can also be entered by Reading its `SKILL.md`; the position hook shows the same map. Choose the branch from the
+body, read where it lives, its rows, its children by identity, the names of all that lies deeper, and its positional map. Never Read a
+node's `SKILL.md` to enter it. Choose the branch from the
 descriptions and go down one node at a time.
 
 **Keeping it true.** A skill renamed or moved by hand is `missing_node` in `cohere` and refused by `validate`; a skill
-added beside the masked ones is `unmasked_skill`, and `place` puts it under a node. A renamed or moved skill is both at once:
+added beside the masked ones is `unmasked_skill`, and `place` puts it under a node. Two skills of one folder with one name are
+`same_name`: Claude Code lists one of them beside the tree, so give each a `name` of its own. A skill whose description changed since is
+`stale_description`: the mask holds its own copy, so give the node the new words, as below. A renamed or moved skill is both at once:
 give its node the new name and folder in the mask, as above, and it keeps its place and its children:
 
 ```python
@@ -100,6 +103,15 @@ node = next(n for n in tree.nodes() if n.name == "rollback")
 node.name = "undo-a-release"
 node.skill_src = str(Path("my-project/.claude/skills/undo-a-release").resolve())   # its folder, absolute
 # node.description = "…"       # the mask holds its own copy: when the skill's description changed too
+tree.save("my-project/skilltree-mask.json")
+```
+
+A skill gone for good: take its node out, and what stood below it goes one place up.
+
+```python
+above = next(n for n in tree.nodes() if node in n.children)
+above.children.remove(node)
+above.children += node.children
 tree.save("my-project/skilltree-mask.json")
 ```
 
@@ -116,15 +128,15 @@ skills in the list. The remedy the line gives is `skilltree mask <folder>`, or t
 | `skilltree view <folder> [--json] [--mask M] [--also D] [--remedy R]` | the list's text for a session standing at that folder: every covering mask's top layer, the names they cover, each folder no tree covers with its remedy line (`--json` is what the mod reads) |
 | `skilltree listing <folder> [--mask M] [--also D] [--remedy R]` | any program's list of skills, a JSON list on standard input of objects with a `name` and, where known, a `path`, printed as the entries to show instead: each mask's top layer in place of the skills it covers, every other skill as given, a `note` under each folder no tree covers |
 | `skilltree enter <node> --tree <folder> [--mask M] [--also D] [--tool T] [--shell]` | the page for entering a node: its skill's body, its rows, its children, its map, worded for the tool `T` its reader enters a node with (the Skill tool unless named), or for one with a shell |
-| `skilltree export <folder> <target>` | the mask written as a tree of folders in an empty `<target>`, every skill and every row's target copied, checked by `validate`, whole wherever it is moved |
+| `skilltree export <folder> <target>` | the mask written as a tree of folders in an empty `<target>`, every skill and every row's target copied, checked by `validate`; its paths are whole, so once it is moved run `skilltree relink <target> --localize` there, and to ship it as folders `skilltree relink <target>` |
 | `skilltree discover <root>` · `skilltree tree <root>` | read the tree on disk and print every node by its address and kind; `discover` reads the folders alone, `tree` takes each kind from the manifest or the mask |
-| `skilltree cohere <root>` | report drift; exits 1 on any. On a mask: `missing_node`, `unmasked_skill`, `unlisted_row` (a plugin beside it no row points at, with the `fold` line that adds it), `not_a_mask`. On a tree in folders: a bare forest, stale breadcrumbs, a stray skill, a stale map or placement |
+| `skilltree cohere <root>` | report drift; exits 1 on any. On a mask: `missing_node`, `unmasked_skill`, `unlisted_row` (a plugin beside it no row points at, with the `fold` line that adds it), `same_name`, `stale_description`, `not_a_mask`. On a tree in folders: a bare forest, stale breadcrumbs, a stray skill, a stale map or placement |
 | `skilltree emit <root> [--root-forest] [--name N] [--localize]` | a tree in folders only: re-cohere in place; `--root-forest` moves a flat folder's skills into a tree of folders, every move journaled |
-| `skilltree unemit <root>` | a tree in folders only: undo the last journaled step (an emit or a place), byte for byte; what was written or put there since is kept in `<root>/.skilltree-kept/<n>`, and named |
+| `skilltree unemit <root>` | a tree in folders only: undo the last journaled step (an emit or a place), byte for byte, wherever the folder stands now; what was written or put there since is kept in `<root>/.skilltree-kept/<n>`, and named |
 | `skilltree place <skill> --into <node> --tree <root> [--name N] [--kind K] [--description D] [--localize]` | put a skill under a node: a new name a new child, a name the node has its next version; in a mask a pointer, in folders a copy |
-| `skilltree relink <root> [--localize]` | a tree in folders only: rewrite the breadcrumb paths, portable or absolute for this machine |
+| `skilltree relink <root> [--localize]` | a tree in folders only: rewrite the breadcrumbs: their paths, portable or absolute for this machine, and one that says `cat` as a Read |
 | `skilltree build <manifest> <root> [--localize] [--keep-mine-beside]` | write a tree in folders from its `skilltree.json`, then check it; `<root>` is new or empty, or holds a tree of SkillTree's and nothing else. Any other is refused with nothing changed: give the tree a new folder. A page or manifest changed since is refused too: take the words over as the refusal says, or add `--keep-mine-beside`, which copies each changed file into `<root>/.skilltree-kept`, names it and goes on; tell the person which files those are. A row a `fold` added that `<manifest>` lacks is named, the manifest that holds it kept there: `fold` it again |
-| `skilltree validate <root>` | the gate: every node loads, every breadcrumb or pointer leads somewhere, every row passes its detectors |
+| `skilltree validate <root>` | the gate: every node loads, every breadcrumb is a Read and leads somewhere, every pointer too, every row passes its detectors |
 | `skilltree map <folder> [--write]` | render any folder as one addressed index, printed; `--write` puts it in the folder's `CLAUDE.md` between two marks, keeps what you write around them, copies a file with words of yours between them into `<folder>/.skilltree-kept` first and names it, and refuses a file without them: put the two lines it names where the map belongs, or print it into another file |
 | `skilltree search <folder> <query> [--scope C] [--ext E] [--limit N] [--all-versions]` | ranked search; on a mask or a tree, over its skills, each hit by its coordinate; `--scope` keeps one branch |
 | `skilltree fold <target> --into <node> --tree <root> [--kind K] [--what-for T] [--name N] [--absolute]` | add a pointer row to a node's table; in a mask the row is kept in the mask and shown when the node is entered |

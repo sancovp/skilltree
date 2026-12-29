@@ -44,8 +44,9 @@ descent (in a mask a Skill call by a node's address; in folders the Read tool, n
 material is. `hooks/hooks.json` (the folder's `hooks/CLAUDE.md` says what it holds) registers two things: the position
 hook, which after every Read runs `skilltree position --hook` and shows the agent the positional map of the node just
 entered (`DESIGN.md` §13); and the mod, `hooks/register.ts`, which shows Claude Code's list of skills through the masks
-over the session and answers a Skill call for a node (`DESIGN.md` §14; its lines are in `the-mask.md`). Where the
-`skilltree` command is not installed, both do nothing and never fail.
+over the session and answers a Skill call for a node (`DESIGN.md` §14; its lines are in `the-mask.md`). Both look for the
+`skilltree` command on the PATH and then in `~/skilltree-env`; where it is in neither they change nothing and never fail, and the mod
+puts one line beneath the session's first list that says so.
 
 **The papers**, kept as program text by the owner's ruling and fixed as written: `papers/flat-vs-tree.md` argues that a
 skill library's relations are already there and a flat folder throws them away, that the cost of the flat loading

@@ -91,7 +91,7 @@ The notice (`cohere.write_notifications`, `cohere.watch`).
 | 53-62 | `test_watch_one_iteration_writes_the_rule` | one bounded tick writes the notice without sleeping |
 | 63-74 | `test_custom_remedy_replaces_default_fix_line` | a custom `remedy` replaces the default in-place emit line |
 
-## `tests/test_portable.py` — 109 lines
+## `tests/test_portable.py` — 111 lines
 
 Portable and localized trees (`model.crumb_path`, `SkillTree.save`/`load`, `materialize`, `cohere.emit`, `cohere.relink`,
 `forest.project`).
@@ -107,9 +107,9 @@ Portable and localized trees (`model.crumb_path`, `SkillTree.save`/`load`, `mate
 | 49-57 | `test_portable_tree_validates_after_a_move_with_no_step` | a copied tree passes with its original gone |
 | 58-67 | `test_manifest_stores_skill_src_relative_and_load_resolves_it` | the manifest's source path is relative and loads back to the source |
 | 68-75 | `test_localize_writes_absolute_and_still_validates` | localized breadcrumbs are absolute and pass |
-| 76-86 | `test_emit_switches_between_forms` | `emit` localizes and back, passing both ways |
-| 87-97 | `test_project_localizes_the_projected_tree` | a projected tree read through its link has absolute breadcrumbs that resolve |
-| 98-109 | `test_relink_switches_paths_and_touches_nothing_else` | `relink` changes only paths, both ways |
+| 76-88 | `test_emit_keeps_the_form_and_relink_switches_it` | `emit` localizes, a second `emit` keeps that, `relink` makes it portable, passing each way |
+| 89-99 | `test_project_localizes_the_projected_tree` | a projected tree read through its link has absolute breadcrumbs that resolve |
+| 100-111 | `test_relink_switches_paths_and_touches_nothing_else` | `relink` changes only paths, both ways |
 
 ## `tests/test_rows.py` — 260 lines
 
@@ -430,7 +430,7 @@ body kept, an emitted tree left byte for byte, the names and descriptions read b
 | 134-144 | `test_an_adapter_layer_carries_the_leaf_as_written` | a layer's leaf is the leaf's `SKILL.md` as written, and the root's frontmatter and descend lines are the adapter's (`adapters.layer`) |
 | 145-160 | `test_a_map_and_a_forest_root_are_written_with_their_frontmatter` | a positional map's frontmatter, the `position` command printing its body, and a forest root's frontmatter and breadcrumbs (`position.map_text`, `cli position_cmd`, `forest.build_forest`) |
 
-## `tests/test_mask.py` — 690 lines
+## `tests/test_mask.py` — 692 lines
 
 The mask (`mask.py`, and every module that reads one: `cohere.py`, `validate.py`, `search.py`, `position.py`, `rows.py`,
 the adapters and the command line), each test on a real folder whose snapshot of every file and link, taken before and
@@ -473,15 +473,15 @@ mask writes a `skilltree.json`. The user's own folder is pointed into the test's
 | 509-518 | `test_search_ranks_the_skills_a_mask_points_at_by_their_coordinates` | hits carry the node's identity; `--scope` keeps one branch |
 | 519-532 | `test_adapt_writes_a_masked_nodes_layer_read_where_each_skill_lives` | the Codex layer of a mask's root carries each skill's body, and nothing is written into the masked folder |
 | 533-548 | `test_export_writes_the_folder_form_and_it_passes_validate` | the export holds a `skilltree.json` and no mask, is valid and coherent, leaves the mask untouched, refuses a target that holds anything |
-| 549-571 | `test_a_rows_target_travels_with_the_export_and_the_tree_works_moved_away` | a row's target is copied where its node stood, beside the node's `.claude`, and the row points at the copy by a relative path; the export moved away and the masked folder removed, it is still valid and coherent and every row's file is found |
-| 572-584 | `test_a_tree_of_1_2_0_is_read_emitted_and_unchanged` | a tree in folders is read with no form, emitted byte for byte unchanged, gains no mask and no `form`, and is no mask to `view` or `enter` |
-| 585-600 | `test_enter_on_a_version_names_that_version_as_where_you_are` | `enter` on `0.1.1-deploy-v1` maps the agent as at version 1 — the header, the line marked where it is (its identity, version 1's own description, its Skill call and the Read of version 1's own skill) and its level's line — and on `-v2` at version 2, neither map naming the other version (1.4.0) |
-| 601-612 | `test_fold_on_a_mask_selects_its_node_by_identity_as_place_does` | `fold` into `0.1-alpha`, a mask node's identity, puts the row on that node (1.4.0) |
-| 613-617 | `test_masks_own_words_say_each_skill_below_is_a_branch_of_the_root` | `mask`'s docstring says each skill of a folder below is a branch of the root, never that nesting is kept (1.4.0) |
-| 618-625 | `test_mask_under_a_tree_in_folders_names_that_tree_and_the_command_that_shows_it` | `mask` on a folder inside a tree in folders is refused naming that tree's `skilltree.json` and `skilltree tree` on its folder (1.4.0) |
-| 626-638 | `test_a_folder_whose_own_skills_are_links_is_rooted_over_all_its_skills` | a folder whose own skills are links to skills kept elsewhere, beside a folder of skills, is masked under one root named by the folder, every skill a branch (1.4.0) |
-| 639-655 | `test_a_mask_holding_a_row_path_that_is_not_text_is_written_without_a_traceback` | `place` on a mask whose row's path is a number writes the mask with no traceback, and `validate` then names the row (the third review of pull request 2986) |
-| 656-690 | `test_cohere_mask_and_emit_on_a_skills_folder_name_the_folder_it_belongs_to` | `cohere`'s remedy, `mask`'s refusal and `emit`'s on a skills folder give the line that works, nothing written there, the project's folder or `~/.claude`, by an absolute and by a relative path; `emit` refuses an empty folder and a skills folder reached through a link, writing nothing; a folder with no skill is told where skills are read from (1.4.1) |
+| 549-573 | `test_a_rows_target_travels_with_the_export_and_the_tree_works_moved_away` | a row's target is copied where its node stood, beside the node's `.claude`, and the row points at the copy by a relative path; the export moved away and the masked folder removed, it is still valid and coherent and every row's file is found |
+| 574-586 | `test_a_tree_of_1_2_0_is_read_emitted_and_unchanged` | a tree in folders is read with no form, emitted byte for byte unchanged, gains no mask and no `form`, and is no mask to `view` or `enter` |
+| 587-602 | `test_enter_on_a_version_names_that_version_as_where_you_are` | `enter` on `0.1.1-deploy-v1` maps the agent as at version 1 — the header, the line marked where it is (its identity, version 1's own description, its Skill call and the Read of version 1's own skill) and its level's line — and on `-v2` at version 2, neither map naming the other version (1.4.0) |
+| 603-614 | `test_fold_on_a_mask_selects_its_node_by_identity_as_place_does` | `fold` into `0.1-alpha`, a mask node's identity, puts the row on that node (1.4.0) |
+| 615-619 | `test_masks_own_words_say_each_skill_below_is_a_branch_of_the_root` | `mask`'s docstring says each skill of a folder below is a branch of the root, never that nesting is kept (1.4.0) |
+| 620-627 | `test_mask_under_a_tree_in_folders_names_that_tree_and_the_command_that_shows_it` | `mask` on a folder inside a tree in folders is refused naming that tree's `skilltree.json` and `skilltree tree` on its folder (1.4.0) |
+| 628-640 | `test_a_folder_whose_own_skills_are_links_is_rooted_over_all_its_skills` | a folder whose own skills are links to skills kept elsewhere, beside a folder of skills, is masked under one root named by the folder, every skill a branch (1.4.0) |
+| 641-657 | `test_a_mask_holding_a_row_path_that_is_not_text_is_written_without_a_traceback` | `place` on a mask whose row's path is a number writes the mask with no traceback, and `validate` then names the row (the third review of pull request 2986) |
+| 658-692 | `test_cohere_mask_and_emit_on_a_skills_folder_name_the_folder_it_belongs_to` | `cohere`'s remedy, `mask`'s refusal and `emit`'s on a skills folder give the line that works, nothing written there, the project's folder or `~/.claude`, by an absolute and by a relative path; `emit` refuses an empty folder and a skills folder reached through a link, writing nothing; a folder with no skill is told where skills are read from (1.4.1) |
 
 ## `tests/test_claude_plugin.py` — 240 lines
 
@@ -614,7 +614,7 @@ written).
 | 126-134 | `test_the_page_says_how_the_agent_reading_it_enters_a_node` | Claude Code's Skill tool, another program's tool by its name, or the command |
 | 135-144 | `test_the_command_reads_a_programs_list_and_prints_what_to_show` | `skilltree listing`, and its refusal of what is no list |
 
-## `tests/mod/register.test.mjs` — 212 lines
+## `tests/mod/register.test.mjs` — 255 lines
 
 The plugin's mod (`hooks/register.ts`), driven by a stand-in engine under `node --test`: the hooks it registers, and a `$`
 that answers the session's folder, the process call and a folder's existence, recording each command. The view and the
@@ -622,20 +622,23 @@ page are the real command's output over a scratch folder, recorded.
 
 | lines | what it is | what it proves |
 |---|---|---|
-| 1-63 | docstring, imports and the recorded data | — |
-| 64-90 | `engine`, `asMade`, `reachedClaudeCode` | the stand-in engine; an attachment and a Skill call as Claude Code would answer them |
-| 91-99 | the list is rewritten | every covered line out, the top layer in their place, the unmasked line under its folder's skill, every other line as it was; one `skilltree view … --json` run |
-| 100-106 | an attachment that is not the list | left as it is, and no command runs |
-| 107-113 | where the command fails | the list stands as Claude Code made it |
-| 114-119 | every hook that runs the command answers with Claude Code its own if it throws | the list's hook and the Skill hook each registered with a `catch` |
-| 120-127 | the settings' masks and remedy line | each mask the settings name reaches the command as `--mask`, the remedy as `--remedy` |
-| 128-138 | a folder entered below the session | after a Read below the session, the folder between that holds skills reaches the next view as `--also`, and the tool's own result stands |
-| 139-146 | a Skill call for a node's identity | answered with the page `skilltree enter` printed |
-| 147-153 | a Skill call for any other skill | reaches Claude Code untouched, and no command runs |
-| 154-160 | a node no mask holds | reaches Claude Code untouched |
-| 161-174 | the pure parts | identities, the folders between, the settings list, a later list given no top layer again, and a first list given it at its end |
-| 175-186 | a name listed with a prefix | a plugin's skill and a nested folder's prefixed skill are read whole, a nested folder's plain listing by its name, and each taken out when a mask covers it |
-| 187-212 | a description that runs over several lines | the covered skill goes with all its lines, and an unmasked folder's line stands under the whole of its last skill |
+| 1-67 | docstring, imports and the recorded data | — |
+| 68-94 | `engine`, `asMade`, `reachedClaudeCode` | the stand-in engine; an attachment and a Skill call as Claude Code would answer them |
+| 95-103 | the list is rewritten | every covered line out, the top layer in their place, the unmasked line under its folder's skill, every other line as it was; one `skilltree view … --json` run |
+| 104-110 | an attachment that is not the list | left as it is, and no command runs |
+| 111-126 | `inAHome` | the real shell in a home of its own, with a `skilltree` in `~/skilltree-env/bin` or without, and none on the PATH |
+| 127-137 | in a terminal that never stepped into the environment | the command is found where the Install lines put it: the list rewritten, a place entered |
+| 138-149 | found nowhere | the list stands with the one line that says so, once; a Skill call reaches Claude Code |
+| 150-156 | where the command fails | the list stands as Claude Code made it |
+| 157-162 | every hook that runs the command answers with Claude Code its own if it throws | the list's hook and the Skill hook each registered with a `catch` |
+| 163-170 | the settings' masks and remedy line | each mask the settings name reaches the command as `--mask`, the remedy as `--remedy` |
+| 171-181 | a folder entered below the session | after a Read below the session, the folder between that holds skills reaches the next view as `--also`, and the tool's own result stands |
+| 182-189 | a Skill call for a node's identity | answered with the page `skilltree enter` printed |
+| 190-196 | a Skill call for any other skill | reaches Claude Code untouched, and no command runs |
+| 197-203 | a node no mask holds | reaches Claude Code untouched |
+| 204-217 | the pure parts | identities, the folders between, the settings list, a later list given no top layer again, and a first list given it at its end |
+| 218-229 | a name listed with a prefix | a plugin's skill and a nested folder's prefixed skill are read whole, a nested folder's plain listing by its name, and each taken out when a mask covers it |
+| 230-255 | a description that runs over several lines | the covered skill goes with all its lines, and an unmasked folder's line stands under the whole of its last skill |
 
 ## `tests/test_in_place.py` — 289 lines
 
@@ -791,3 +794,44 @@ What a person put where SkillTree writes again and nothing told: between the mar
 | 253-269 | `test_a_line_of_yours_among_the_lines_skilltree_writes_is_kept_and_named` | a row added to the table, a breadcrumb in other words |
 | 270-277 | `test_walkable_asks_what_validate_asks` | on a whole tree and on a broken one |
 | 278-289 | `test_in_a_tree_with_no_record_a_row_and_a_breadcrumb_under_a_name_of_yours_are_kept` | an older SkillTree's tree; its own older words are nobody's |
+
+## `tests/test_as_promised.py` — 287 lines
+
+| lines | what it is | what it proves |
+|---|---|---|
+| 1-49 | docstring, imports and helpers | `_shop`, a folder of three skills with a letter; `_sums`, the sum of every file; `_run`, the command as typed |
+| 50-58 | `test_a_project_renamed_since_is_put_back_whole` | a folder renamed after `emit --root-forest`: `unemit` moves all three back, every sum as before (1.7.4) |
+| 59-67 | `test_an_undo_in_a_copy_leaves_the_tree_it_was_copied_from_alone` | the copy is undone, the tree it came from stands |
+| 68-77 | `test_every_step_beneath_is_undone_too_after_a_move` | a `place` over an `emit`, the folder renamed: both undone, one after the other |
+| 78-85 | `test_a_step_done_from_inside_the_folder_is_undone_from_anywhere` | `emit .` from within, `unemit` from elsewhere |
+| 86-99 | `test_where_the_way_back_is_not_sure_nothing_is_touched_and_the_record_stays` | a path of the journal that leads out of the tree: refused by name, nothing changed, the journal kept |
+| 100-108 | `test_two_skills_of_one_name_are_told_with_both_folders` | `same_name`, exit 1 |
+| 109-119 | `test_one_name_in_two_folders_of_skills_or_in_two_versions_is_no_finding` | nor one skill reached from two places |
+| 120-134 | `test_of_a_skill_gone_the_answer_says_how_its_place_is_taken_out_and_that_way_works` | the detail names it, and the page's lines give a mask both checks pass |
+| 135-149 | `test_a_description_changed_since_is_named_until_the_mask_takes_it_over` | `stale_description` with the new words, gone once the node has them |
+| 150-161 | `test_words_somebody_gave_a_place_are_no_drift` | a description given by `place` or in Python stands, until the skill's own changes |
+| 162-182 | `test_a_mask_of_an_older_skilltree_is_asked_nothing_it_cannot_answer` | a node without the sum gives no finding |
+| 183-189 | `test_a_page_of_a_mask_names_one_way_into_a_place` | no `Read` and no `SKILL.md` on the page of any place, the Skill call on each |
+| 190-199 | `test_a_page_of_a_mask_names_all_that_lies_below` | two steps down is named; where one step is all, it stands once |
+| 200-210 | `test_a_tree_written_where_it_stands_tells_whole_paths_and_keeps_them` | `export`, `build` and `emit --root-forest`, and an `emit` after |
+| 211-220 | `test_relink_makes_it_ready_to_be_copied_and_brings_it_right_in_its_new_place` | portable, moved, valid; then whole again |
+| 221-234 | `_catted` | `CATS`, the three ways a hand writes it; every breadcrumb of a tree turned into one, a person's words around it |
+| 235-257 | `test_a_cat_breadcrumb_is_refused_and_the_remedy_named_makes_the_tree_valid_with_every_word_kept` | three spellings, relative and whole paths: refused, the named `relink` run, valid, and but for the person's words each page is the one it was, by its sum |
+| 258-266 | `test_emit_too_writes_a_cat_breadcrumb_as_read_and_keeps_the_form_of_the_paths` | one line for the child, whole as before |
+| 267-278 | `test_a_sentence_with_cat_in_it_a_fenced_line_and_a_read_beside_it_are_no_fault` | valid, and `relink` changes nothing |
+| 279-287 | `test_the_position_hook_finds_the_command_in_the_pages_environment` | the line in `hooks.json` run by `sh`: found in `~/skilltree-env/bin`, and silent where it is nowhere |
+
+## `tests/test_final.py` — 170 lines
+
+| lines | what it is | what it proves |
+|---|---|---|
+| 1-64 | docstring, imports, `FINAL`, `COMMANDS`, `NAMES` | the sentence, and the closed lists |
+| 65-75 | `reaches` | what a module's text imports beside Python's own |
+| 76-84 | `asked_for` | what a page has somebody install |
+| 85-91 | `test_no_line_of_it_reaches_for_another_program` | the package imports Python's own and `click`, the mod Claude Code's; a made-up line that imports another is seen |
+| 92-97 | `test_an_install_brings_click_and_nothing_else` | the requirements in the build file, and none in the plugin's |
+| 98-106 | `test_no_step_of_its_pages_asks_for_another_thing` | every install line of the README, the design and the plugin's skill names SkillTree, or the catalogue its plugin is listed in |
+| 107-112 | `refused` | what is said of a list that is not the whole one |
+| 113-117 | `spelt` | a command's arguments and options as one types them |
+| 118-140 | `test_one_command_one_option_or_one_public_name_more_is_refused` | `COMMANDS` and `NAMES` are the whole of it: each command with its arguments and options; one more of any is refused with the sentence of `DESIGN.md` §10, one gone is named |
+| 141-170 | `test_a_kind_from_outside_comes_in_is_shown_is_checked_and_goes_with_no_line_of_skilltree_changed` | a package made up on the spot: `detectors` lists it, a node's page shows its row, `validate` says no by its check, and without it the row stays with a warning; every source file's sum as before |

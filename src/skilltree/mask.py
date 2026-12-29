@@ -10,6 +10,7 @@ Any other program that shows an agent its skills hands them to `listing`, and sh
 from __future__ import annotations
 
 import copy
+import hashlib
 import os
 import re
 import shutil
@@ -21,6 +22,7 @@ from .model import (MASK_FILE, MASK_FORM, TREE_FILE, ManifestError, SkillTree, T
 from .skill import Skill
 
 DEFAULT_REMEDY = "skilltree mask {folder}"
+SAYS = "skill_says"            # on a node: the sum of what its skill said of itself when the node was given its words
 
 
 def remedy_line(folder: str | Path, remedy: str | None = None) -> str:
@@ -78,6 +80,12 @@ def pointers(tree: SkillTree) -> list[tuple[TreeNode, Path, int | None]]:
         elif n.skill_src:
             out.append((n, Path(n.skill_src), None))
     return out
+
+
+def says_sum(what: str | Path | None) -> str:
+    """The sum of a description, given as text or as the skill folder that holds it, its line breaks and its address left out."""
+    text = Skill.read(what, errors="replace").description if isinstance(what, Path) else what
+    return hashlib.sha256(" ".join(re.sub(r"^\[[\d.]+\]\s*", "", text or "").split()).encode("utf-8")).hexdigest()[:16]
 
 
 def stands_for(node: TreeNode, mask_folder: str | Path) -> Path:
@@ -179,6 +187,9 @@ def mask(folder: str | Path, *, name: str | None = None, skills=(), write: bool 
         tree.root.children.append(TreeNode(folder_identity(s)[1], "skill", skill_src=str(s), description=desc))
     if made or beyond:                             # the root made here numbers every branch in name order
         tree.root.children.sort(key=lambda n: n.name)
+    for n, sdir, version in pointers(tree):        # so that `cohere` can tell a skill's new words from the mask's own
+        if version in (None, newest(n)):
+            n.extra[SAYS] = says_sum(sdir)
     if write:
         save_mask(tree, folder)
     else:
@@ -233,6 +244,7 @@ def place_pointer(skill_dir: str | Path, *, into: str, tree_root: str | Path, na
         child.skill_src = str(src)
         if desc:
             child.description = desc
+    child.extra[SAYS] = says_sum(src)
     save_mask(tree, tree_root)
     return {"ok": True, "node": skill_name(child), "parent": skill_name(parent), "version": version,
             "path": str(src), "journal": None}
@@ -274,14 +286,19 @@ def covered(folder: str | Path, *, extra=(), also=()) -> set[Path]:
     return out
 
 
+def listed_name(skill_dir: Path) -> str:
+    """The name a skill's own page gives it, else its folder's."""
+    try:
+        return Skill.read(skill_dir, errors="replace").name or skill_dir.name
+    except OSError:
+        return skill_dir.name
+
+
 def listed_names(skill_dir: str | Path, session: str | Path) -> list[str]:
     """The names Claude Code may list a skill under: its frontmatter `name`, with the prefix Claude Code adds to a
     plugin's skill (`<plugin>:`) or to a skill of a folder below the session's (`<folder>:`)."""
     sdir = Path(skill_dir)
-    try:
-        name = Skill.read(sdir, errors="replace").name or sdir.name
-    except OSError:
-        name = sdir.name
+    name = listed_name(sdir)
     names = [name]
     holder = sdir.parent.parent
     manifest = holder / ".claude-plugin" / "plugin.json"
@@ -490,7 +507,7 @@ def enter(node: str, *, tree: str | Path, extra=(), also=(), tool: str | None = 
         out = [f"# {ident} ({here.kind})", ""]
         if src is not None and (src / "SKILL.md").is_file():
             out.append(Skill.read(src, errors="replace").content.strip())
-            out += ["", f"_(its skill, read where it lives: `{(src / 'SKILL.md').resolve()}`)_"]
+            out += ["", f"_(the files that lie beside it are in `{src.resolve()}`)_"]
         else:
             out.append(_description(here))
         tables = rows_tables(here)
@@ -499,6 +516,9 @@ def enter(node: str, *, tree: str | Path, extra=(), also=(), tool: str | None = 
         if here.children:
             out += ["", f"## Its children ({len(here.children)}) — enter one by {how_to_enter(tool, mp.parent)}"]
             out += [f"- {skill_name(c)} ({c.kind}): {_description(c)}" for c in here.children]
+        deeper = [d.name for d in here.walk() if d is not here]
+        if len(deeper) > len(here.children):       # as an index summary in folders does; the next step is shown above
+            out += ["", f"Reachable below: {', '.join(deeper)}."]
         out += ["", "## Where you are in the tree", "", render(mp.parent, mt, path, localize=True, version=version, tool=tool).rstrip()]
         return "\n".join(out) + "\n"
     return None
@@ -536,10 +556,12 @@ def row_copies(plan: list[tuple[TreeNode, Path]], home_of) -> list[tuple[Path, P
     return copies
 
 
-def export(folder: str | Path, target: str | Path) -> dict:
+def export(folder: str | Path, target: str | Path, *, localize: bool = True) -> dict:
     """Write a mask as a tree of folders in `target`: every skill copied whole, every row's target copied into its
     node's folder and the row pointed at the copy, every breadcrumb and positional map written, the result checked by
-    `validate` — the form a reader with no mod walks, whole wherever it is moved. `target` must not hold anything."""
+    `validate` — the form a reader with no mod walks. Every path a page tells to Read is whole, so that no reader has to put
+    one together; with `localize=False`, or after `relink`, they are relative to each node's folder, for a tree that ships by
+    copy. `target` must not hold anything."""
     from .cohere import _rewrite_version_md
     from .materialize import materialize
     from .position import write_maps
@@ -560,8 +582,9 @@ def export(folder: str | Path, target: str | Path) -> dict:
     srcs = {id(n): (Path(n.skill_src) if n.skill_src else None, dict(n.version_srcs)) for n, _ in plan}
     for n, _ in plan:
         n.version_srcs = {}
+        n.extra.pop(SAYS, None)
     try:
-        materialize(tree, target, coords=True)
+        materialize(tree, target, coords=True, localize=localize)
     except ValueError as exc:                           # a row no table can draw
         return {"ok": False, "error": f"{mask_path(folder)}: {exc}"}
     for n, d in plan:
@@ -580,7 +603,7 @@ def export(folder: str | Path, target: str | Path) -> dict:
         elif src.is_file():
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dst)
-    write_maps(target)
+    write_maps(target, localize=localize)
     issues = validate(target)
     errors = [str(v.message) for v in issues if v.severity == "error"]
     return {"ok": not errors, "target": str(target), "nodes": len(plan),

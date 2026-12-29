@@ -8,7 +8,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "command -v skilltree >/dev/null 2>&1 && skilltree position --hook || true"
+            "command": "PATH=\"$PATH:$HOME/skilltree-env/bin\"; command -v skilltree >/dev/null 2>&1 && skilltree position --hook || true"
           }
         ]
       }

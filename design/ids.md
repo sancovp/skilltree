@@ -34,3 +34,4 @@ Details `../DESIGN.md`. Each row declares one id: the id, what the thing is and 
 | **V1.7.1** | no slip of a folder's name loses a person's work: writing a tree, taking a step back, projecting, a layer, an old map — `the-versions.md`, 1.7.1 · `the-tree.md` · `coherence.md` |
 | **V1.7.2** | a way on that keeps every changed file, and one public call for what was written in a tree and what changed since — `the-versions.md`, 1.7.2 · `the-tree.md` |
 | **V1.7.3** | nothing lost where nothing told: words between a map's marks, a row a `fold` added, a version that is no number — `the-versions.md`, 1.7.3 · `navigation.md` · `the-tree.md` |
+| **V1.7.4** | what is promised of a tree that lives on: the command found where the page puts it, whole paths, one way in, an undo after a move, two skills of one name, words changed since — `the-versions.md`, 1.7.4 |

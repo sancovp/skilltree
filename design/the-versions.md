@@ -220,7 +220,7 @@ no command and no format on disk changes. **Proof:** every `SKILL.md` of a corpu
 (this machine's skills folder and two other projects' shipped skills, copied) read and written again equals itself
 byte for byte, every field kept; a 1.0.0 tree emitted by 1.1.0 is unchanged byte for byte; `search` over the corpus
 is unchanged for every skill whose description 1.0.0 read correctly, and every skill whose description 1.0.0 cut off
-— indexing its first line, or a bare `|` — is listed in the proof with its old and its new indexed text; each replaced
+— indexing its first line, or a bare `|`, 37 of them — was to be listed in the proof with its old and its new indexed text, a list that was not kept; each replaced
 reader's behaviour pinned by a test that passes on 1.0.0's code and on 1.1.0's; the gate refusing a skill with no `name`
 or no `description` through `Skill.problems()`.
 
@@ -675,10 +675,45 @@ build ended in rows that lead nowhere.
 `folded_in`, `only_folded`, `free_place`, `own_versions`, `_written_among`, `take_in`); `search.py`; `validate.py` (`walkable`); `rows.py` (`add_row` names its row to the record); `materialize.py` (`_ask`,
 `materialize`); `cohere.py` (`_put_back`); `cli.py` (`map --write` names what was kept); `tests/test_kept_too.py` (new).
 
-**What a program built on SkillTree reads:** one name is new, `walkable`: whether a model can walk a tree. `validate` asks the same in this version, and from 2.0.0 on also what the tree means, so a program that wants only the first calls `walkable` from here on. No other name, command or signature changes. `cohere` may give a `stale_breadcrumb` where it gave nothing. A map's last line before its end mark is
+**What a program built on SkillTree reads:** one name is new, `walkable`: whether a model can walk a tree. `validate` asks the same. No other name, command or signature changes. `cohere` may give a `stale_breadcrumb` where it gave nothing. A map's last line before its end mark is
 `<!-- sum: … -->`, the sum of the lines above it; a map without one, an older version's, is copied aside where it says other than the
 new one, and an older SkillTree writes over a map with one as before. The record `.skilltree-wrote.json` holds one key more,
 `folded`, a list of `[node's folder, kind, row's name]`; a record without it does not say, and every row the new tree lacks is
 named then. `materialize` and `write_map` may give a warning that names what they kept.
 
 **Proof:** the suite, with a test of each of the five that fails on 1.7.2.
+
+## 1.7.4 — what is promised of a tree that lives on
+
+**At its end:** the promises of the page and of the paper hold where they did not. The plugin finds SkillTree's command where the Install lines
+put it, `~/skilltree-env`, when it is not on the PATH, so nobody steps into the environment in each new terminal; where the command is
+nowhere, one line beneath the session's first list of skills says so. A tree written to be walked where it stands, by `export`,
+`build` and `emit --root-forest`, names whole paths: with relative ones an agent put the path together wrongly in three of six walks, and
+once never found the tree again. A page of a mask names one way into a place, the Skill call, and beside the next step all that lies
+deeper, as an index summary in folders does. `unemit` puts a tree back whose folder was renamed, moved or copied since, where it stands
+now; before, it said that the step was reversed, moved nothing and threw its record away, and in a copy it undid the tree the copy was made
+of. `cohere` names two skills of one folder that bear one name, and a skill whose description has changed while the mask shows the old one;
+of a skill gone it says how its place is taken out.
+
+**What changes:** `validate.py` (`_walk`); `materialize.py` (`CAT_LINE`); `cohere.py` (`cats` and `_read_for_cat` new, `relink`, `_cohere_mask`, `_where_it_stands` new, `unemit`, `emit` keeps the form of the paths); `mask.py` (`SAYS`, `says_sum`,
+`listed_name` new; `mask`, `place_pointer`, `enter`, `export(localize=)`); `position.py` (`_line`, `render`, `hook`); `plugin_maker.py`; `cli.py` (`build`,
+`emit --root-forest`); `hooks/register.ts`, `hooks/hooks.json`; `tests/test_as_promised.py` and `tests/test_final.py` (new).
+
+**What a program built on SkillTree reads:** no command, name or option is new, and `validate` asks what it asked, but for the `cat` breadcrumb, an error now. `emit` no longer turns a tree with
+whole paths into a portable one: `relink` does. `export` writes whole paths unless `localize=False`; `materialize` and `emit` write what they
+are asked, as before. A mask's node holds one key more, `skill_says`, the sum of its skill's description when the node was made; a node
+without it, an older mask's, is asked nothing about its description. `cohere` may give a `same_name` or a `stale_description`, warnings both.
+A page of a mask names no `SKILL.md`: the folder in which a skill's files lie stands in its place.
+
+**`validate` refuses a breadcrumb that says `cat`**, as the paper says it does: it loads nothing, so it is no edge. The answer names the `relink` that mends it, which keeps
+every other word of the page; `emit` mends it too. Before, any line that held the child's path passed. No tree SkillTree wrote has such a line.
+
+**It closes the list.** One command, one option or one public name more is refused by the suite, and so is anything that would make SkillTree need another
+program of its author's (`DESIGN.md` §10). What a layer above wants to add comes in by the detectors' door, which stays open and is tried.
+
+**What it does not do:** a skill of an exported tree that somebody moves needs `relink --localize` in its new place; `validate` refuses it until
+then, and `cohere` says that `emit` writes the breadcrumbs again.
+
+**The paper:** `flat-vs-tree.md`, §7, no longer says that the record of its run is included, since it never was. Nothing else in it is touched.
+
+**Proof:** the suite, with a test of each that fails on 1.7.3.

@@ -269,8 +269,8 @@ def test_enter_answers_a_node_with_its_skill_its_children_and_its_map(tmp_path):
     assert "- 0.2-beta (skill): the beta skill" in root_page
     page = enter("0.2-beta", tree=proj)
     assert page.startswith("# 0.2-beta (skill)") and "BODY-BETA" in page
-    md = (proj / ".claude" / "skills" / "beta" / "SKILL.md").resolve()
-    assert f"`{md}`" in page                              # the skill read where it lives, by its absolute path
+    beside = (proj / ".claude" / "skills" / "beta").resolve()
+    assert f"`{beside}`" in page and "SKILL.md" not in page          # where its files lie, and no second way in
     assert "## Where you are in the tree" in page and "0-proj" in page
     assert enter("0.9-nothing", tree=proj) is None
     # a session's folder finds its mask by walking up
@@ -484,8 +484,8 @@ def test_place_records_a_pointer_and_its_next_version_and_copies_nothing(tmp_pat
     assert {v: Path(s) for v, s in deploy.version_srcs.items()} == {1: first.resolve(), 2: second.resolve()}
     assert "- 0.1.1-deploy-v2 (skill): ship it, checked" in enter("0.1-alpha", tree=proj)   # listed by its newest
     newest_page = enter("0.1.1-deploy-v2", tree=proj)
-    assert newest_page.startswith("# 0.1.1-deploy-v2") and f"`{(second / 'SKILL.md').resolve()}`" in newest_page
-    assert f"`{(first / 'SKILL.md').resolve()}`" in enter("0.1.1-deploy-v1", tree=proj)
+    assert newest_page.startswith("# 0.1.1-deploy-v2") and f"`{second.resolve()}`" in newest_page
+    assert f"`{first.resolve()}`" in enter("0.1.1-deploy-v1", tree=proj)
     assert {k: v for k, v in _snapshot(proj).items() if k != MASK_FILE} == {
         k: v for k, v in before.items() if k != MASK_FILE}
     assert _tree_files(tmp_path) == []
@@ -557,7 +557,9 @@ def test_a_rows_target_travels_with_the_export_and_the_tree_works_moved_away(tmp
     row = json.loads((target / TREE_FILE).read_text())["skilltree"]["children"][0]["rows"]["recipe"]["items"][0]
     assert not os.path.isabs(row["skill_path"])
     assert ((cook / ".claude" / "skills" / "0.1-cook") / row["skill_path"]).resolve() == copy_.resolve()
-    # moved away, the original folder gone, the tree still walks and every row still resolves
+    # made ready to ship by `relink` and moved away, the original folder gone, the tree still walks and every row still resolves
+    from skilltree.cohere import relink
+    assert relink(target)["ok"]
     moved = tmp_path / "far" / "shipped"
     moved.parent.mkdir()
     target.rename(moved)
@@ -589,13 +591,13 @@ def test_enter_on_a_version_names_that_version_as_where_you_are(tmp_path):
     mask(proj, name="proj")
     place_pointer(_skill(tmp_path / "lib", "deploy", "ship it"), into="0.1-alpha", tree_root=proj)
     place_pointer(_skill(tmp_path / "lib2", "deploy", "ship it, checked"), into="0.1-alpha", tree_root=proj)
-    v1, v2 = ((tmp_path / lib / ".claude" / "skills" / "deploy" / "SKILL.md").resolve() for lib in ("lib", "lib2"))
+    v1, v2 = ((tmp_path / lib / ".claude" / "skills" / "deploy").resolve() for lib in ("lib", "lib2"))
     for want, other, md, desc in (("0.1.1-deploy-v1", "0.1.1-deploy-v2", v1, "ship it"),
                                   ("0.1.1-deploy-v2", "0.1.1-deploy-v1", v2, "ship it, checked")):
         page = enter(want, tree=proj)
         assert f"You are at **{want}** (skill), address `0.1.1`: {desc}\n" in page   # that version's own words
         [here] = [ln for ln in page.splitlines() if ln.endswith("← you are here")]    # the map's line for this node
-        assert here.startswith(f"- {want} (skill): {desc} — Skill `{want}` · Read `{md}`"), here
+        assert here == f"- {want} (skill): {desc} — Skill `{want}` ← you are here" and f"`{md}`" in page
         assert f"- under 0.1-alpha: {want}, beside it (none)" in page              # and its level's line
         assert other not in page.split("## Where you are in the tree")[1]          # the map never names the other
 

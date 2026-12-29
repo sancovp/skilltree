@@ -74,14 +74,16 @@ def test_localize_writes_absolute_and_still_validates(tmp_path: Path):
     assert _errors(root) == []
 
 
-def test_emit_switches_between_forms(tmp_path: Path):
+def test_emit_keeps_the_form_and_relink_switches_it(tmp_path: Path):
     root = tmp_path / "tree"
     materialize(_tree(tmp_path), root, coords=True)
     assert emit(root, localize=True)["ok"]
     assert str(root.resolve()) in node_skill_md(root, "0-root").read_text()
     assert _errors(root) == []
-    assert emit(root)["ok"]                              # default: portable again
-    assert str(tmp_path) not in _all_text(root)
+    assert emit(root)["ok"]                              # the form the tree has is kept
+    assert str(root.resolve()) in node_skill_md(root, "0-root").read_text()
+    assert relink(root)["ok"]
+    assert str(root.resolve()) not in node_skill_md(root, "0-root").read_text()
     assert _errors(root) == []
 
 

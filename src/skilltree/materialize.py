@@ -33,6 +33,8 @@ from .skill import Skill, _read_scalar, _yaml_scalar   # the scalar rules live w
 # .claude layer — a Bash `cat` reads the bytes but loads nothing (observed in the runtime).
 _CRUMB = "- {name} ({kind}): Read `{path}`"
 _CRUMB_LINE = re.compile(r"- (.+?) \(([^()]*)\): Read `([^`]+/SKILL\.md)`\s*")
+# the same line with a shell's `cat` in the place of the Read, in the three ways a hand writes it: it loads nothing, so it is no edge
+CAT_LINE = re.compile(r"(- (.+?) \([^()]*\): )(?:`?cat`? `([^`]+/SKILL\.md)`|`cat ([^`]+/SKILL\.md)`)\s*")
 WRITING = ".skilltree-writing.json"      # while a tree is written in place: every file of it, the old tree's and the new's
 
 

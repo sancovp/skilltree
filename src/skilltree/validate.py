@@ -24,6 +24,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 import re
+import shlex
 
 from .detect import check_row, for_kind
 from .skill import Skill
@@ -32,7 +33,7 @@ from .model import (KINDS, MASK_FILE, PLAIN, ManifestError, SkillTree, TreeNode,
 
 # a breadcrumb is `- <name> (<kind>): Read `<path>`` — match the backticked SKILL.md path;
 # the path is relative to the node's folder (portable) or absolute (localized)
-# (verb-agnostic, so it survives wording tweaks; the verb is the Read tool, never `cat`)
+# (verb-agnostic, so it survives wording tweaks, but for a line that says `cat`, which loads nothing and is no edge: `cohere.cats`)
 _CRUMB_RE = re.compile(r"`([^`]+/SKILL\.md)`")
 # a table line's first cell: `| name | … |`
 _ROW_RE = re.compile(r"^\|\s*((?:\\\||[^|])+?)\s*\|")        # a table's first cell; a bar escaped is a bar of the name
@@ -65,7 +66,7 @@ def _skill_md(node_dir: Path, name: str) -> Path:
     return node_skills_dir(node_dir) / name / "SKILL.md"
 
 
-def _walk(node: TreeNode, node_dir: Path, out: list[Violation]) -> None:
+def _walk(node: TreeNode, node_dir: Path, out: list[Violation], relink) -> None:
     skill_md = _skill_md(node_dir, skill_name(node))
     if node.kind not in KINDS:
         out.append(Violation("warning", node.name, f"unknown kind {node.kind!r}"))
@@ -90,11 +91,20 @@ def _walk(node: TreeNode, node_dir: Path, out: list[Violation]) -> None:
         out.append(Violation("error", node.name, f"duplicate child name {d!r} (sibling dirs collide)"))
 
     if node.children:
-        text = Skill.read(skill_md.parent).body
+        from .cohere import cats
+        text, catted = cats(Skill.read(skill_md.parent).body, node, node_dir)
         # a portable breadcrumb is relative to the node's folder; a localized one is absolute
         found = {(Path(m) if Path(m).is_absolute() else node_dir / m).resolve()
                  for m in _CRUMB_RE.findall(text)}
         expected = {_skill_md(node_dir / c.name, skill_name(c)).resolve() for c in node.children}
+        for to, child in catted.values():
+            for_it = child and _skill_md(node_dir / child.name, skill_name(child)).resolve()
+            if for_it and for_it not in found:
+                expected.discard(for_it)
+                out.append(Violation("error", node.name, f"the breadcrumb to {skill_name(child)} says `cat`, which loads nothing, so it leads "
+                                                         f"nowhere: `{relink()}` makes it a Read, and keeps every word of yours"))
+            elif not for_it:
+                found.add(to)
         for missing in expected - found:
             out.append(Violation("error", node.name, f"no Read breadcrumb for child → {missing}"))
         for p in found:
@@ -111,7 +121,7 @@ def _walk(node: TreeNode, node_dir: Path, out: list[Violation]) -> None:
         _check_rows(node, kind, skill_md, node_dir, out)
 
     for child in node.children:
-        _walk(child, node_dir / child.name, out)
+        _walk(child, node_dir / child.name, out, relink)
 
 
 def _check_rows(node: TreeNode, kind: str, skill_md: Path, node_dir: Path, out: list[Violation]) -> None:
@@ -227,8 +237,8 @@ def _walk_mask(node: TreeNode, mask_dir: Path, out: list[Violation]) -> None:
 
 
 def validate(root: str | Path, tree: SkillTree | None = None) -> list[Violation]:
-    """What is wrong with a tree. In this version that is what `walkable` finds and no more; a later one also asks what a tree
-    means, so a program that wants only to know whether a tree can be walked calls `walkable`."""
+    """What is wrong with a tree: what `walkable` finds, and no more. Whether a skill stands where it belongs, no program sees;
+    a yes says that the tree can be walked."""
     return walkable(root, tree)
 
 
@@ -251,7 +261,9 @@ def walkable(root: str | Path, tree: SkillTree | None = None) -> list[Violation]
     if tree.is_mask:
         _walk_mask(tree.root, root, out)
     else:
-        _walk(tree.root, root, out)          # root node's dir IS the tree root
+        from .cohere import is_localized
+        _walk(tree.root, root, out,          # root node's dir IS the tree root
+              lambda: f"skilltree relink {shlex.quote(str(root))}{' --localize' if is_localized(root, tree) else ''}")
     return out
 
 

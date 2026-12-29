@@ -279,7 +279,7 @@ def _pack_tree(tree: SkillTree, at: Path, into: Path) -> None:
         whole = Path(held).resolve() / "tree"
         if tree.is_mask:
             from .mask import export
-            rep = export(at, whole)
+            rep = export(at, whole, localize=False)
             if not rep["ok"]:
                 raise _Refused(f"the mask at {at} gives no whole tree: "
                                f"{rep.get('error') or '; '.join(v for v in rep['violations'] if v.startswith('error'))}")
