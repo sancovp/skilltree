@@ -63,6 +63,12 @@ def cohere_cmd(root: Path) -> None:
     raise SystemExit(1)
 
 
+def _before_sharing(said: str | None) -> None:
+    """The last line of a command that wrote a tree with whole paths: what to do before it leaves this computer."""
+    if said:
+        click.echo(f"  ⚠ {said}")
+
+
 @main.command(name="emit")
 @click.argument("root", type=click.Path(exists=True, file_okay=False, path_type=Path))
 @click.option("--root-forest", is_flag=True, help="tree-ify a bare forest (synthesize + save a root)")
@@ -74,7 +80,7 @@ def emit_cmd(root: Path, root_forest: bool, forest_name: str | None, localize: b
     canonical shape (non-destructive). With --root-forest, root a bare forest.
     Breadcrumbs keep the form the tree has; a tree made by --root-forest gets absolute ones, and `relink` writes them
     relative, for a tree that ships by copy."""
-    from .cohere import emit
+    from .cohere import emit, names_this_computer
     report = emit(root, root_forest=root_forest, forest_name=forest_name, localize=localize or root_forest)
     if not report.get("ok"):
         click.echo(f"✗ {report.get('error')}")
@@ -89,6 +95,8 @@ def emit_cmd(root: Path, root_forest: bool, forest_name: str | None, localize: b
         click.echo(f"  ⚠ kept, since someone may have written in it: {p}")
     if report.get("journal"):
         click.echo(f"  journal: {report['journal']}  (reverse with `skilltree unemit`)")
+    if root_forest:
+        _before_sharing(names_this_computer(root))
 
 
 @main.command(name="relink")
@@ -302,6 +310,8 @@ def build_cmd(manifest: Path, root: Path, localize: bool, keep_mine_beside: bool
     if errors:
         raise SystemExit(f"✗ INVALID — {len(errors)} error(s)")
     click.echo(f"✓ valid — root: Read {node_skill_md(root, skill_name(tree.root))}")
+    from .cohere import names_this_computer
+    _before_sharing(names_this_computer(root))
 
 
 @main.command(name="validate")
@@ -685,6 +695,7 @@ def export_cmd(folder: Path, target: Path) -> None:
     if not rep["ok"]:
         raise SystemExit(f"✗ exported {rep['nodes']} node(s) to {rep['target']}, INVALID")
     click.echo(f"✓ exported {rep['nodes']} node(s) to {rep['target']} — valid as a tree of folders")
+    _before_sharing(rep["before_sharing"])
 
 
 @main.command()

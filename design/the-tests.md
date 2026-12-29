@@ -795,31 +795,35 @@ What a person put where SkillTree writes again and nothing told: between the mar
 | 270-277 | `test_walkable_asks_what_validate_asks` | on a whole tree and on a broken one |
 | 278-289 | `test_in_a_tree_with_no_record_a_row_and_a_breadcrumb_under_a_name_of_yours_are_kept` | an older SkillTree's tree; its own older words are nobody's |
 
-## `tests/test_as_promised.py` — 287 lines
+## `tests/test_as_promised.py` — 337 lines
 
 | lines | what it is | what it proves |
 |---|---|---|
-| 1-49 | docstring, imports and helpers | `_shop`, a folder of three skills with a letter; `_sums`, the sum of every file; `_run`, the command as typed |
-| 50-58 | `test_a_project_renamed_since_is_put_back_whole` | a folder renamed after `emit --root-forest`: `unemit` moves all three back, every sum as before (1.7.4) |
-| 59-67 | `test_an_undo_in_a_copy_leaves_the_tree_it_was_copied_from_alone` | the copy is undone, the tree it came from stands |
-| 68-77 | `test_every_step_beneath_is_undone_too_after_a_move` | a `place` over an `emit`, the folder renamed: both undone, one after the other |
-| 78-85 | `test_a_step_done_from_inside_the_folder_is_undone_from_anywhere` | `emit .` from within, `unemit` from elsewhere |
-| 86-99 | `test_where_the_way_back_is_not_sure_nothing_is_touched_and_the_record_stays` | a path of the journal that leads out of the tree: refused by name, nothing changed, the journal kept |
-| 100-108 | `test_two_skills_of_one_name_are_told_with_both_folders` | `same_name`, exit 1 |
-| 109-119 | `test_one_name_in_two_folders_of_skills_or_in_two_versions_is_no_finding` | nor one skill reached from two places |
-| 120-134 | `test_of_a_skill_gone_the_answer_says_how_its_place_is_taken_out_and_that_way_works` | the detail names it, and the page's lines give a mask both checks pass |
-| 135-149 | `test_a_description_changed_since_is_named_until_the_mask_takes_it_over` | `stale_description` with the new words, gone once the node has them |
-| 150-161 | `test_words_somebody_gave_a_place_are_no_drift` | a description given by `place` or in Python stands, until the skill's own changes |
-| 162-182 | `test_a_mask_of_an_older_skilltree_is_asked_nothing_it_cannot_answer` | a node without the sum gives no finding |
-| 183-189 | `test_a_page_of_a_mask_names_one_way_into_a_place` | no `Read` and no `SKILL.md` on the page of any place, the Skill call on each |
-| 190-199 | `test_a_page_of_a_mask_names_all_that_lies_below` | two steps down is named; where one step is all, it stands once |
-| 200-210 | `test_a_tree_written_where_it_stands_tells_whole_paths_and_keeps_them` | `export`, `build` and `emit --root-forest`, and an `emit` after |
-| 211-220 | `test_relink_makes_it_ready_to_be_copied_and_brings_it_right_in_its_new_place` | portable, moved, valid; then whole again |
-| 221-234 | `_catted` | `CATS`, the three ways a hand writes it; every breadcrumb of a tree turned into one, a person's words around it |
-| 235-257 | `test_a_cat_breadcrumb_is_refused_and_the_remedy_named_makes_the_tree_valid_with_every_word_kept` | three spellings, relative and whole paths: refused, the named `relink` run, valid, and but for the person's words each page is the one it was, by its sum |
-| 258-266 | `test_emit_too_writes_a_cat_breadcrumb_as_read_and_keeps_the_form_of_the_paths` | one line for the child, whole as before |
-| 267-278 | `test_a_sentence_with_cat_in_it_a_fenced_line_and_a_read_beside_it_are_no_fault` | valid, and `relink` changes nothing |
-| 279-287 | `test_the_position_hook_finds_the_command_in_the_pages_environment` | the line in `hooks.json` run by `sh`: found in `~/skilltree-env/bin`, and silent where it is nowhere |
+| 1-50 | docstring, imports and helpers | `_shop`, a folder of three skills with a letter; `_sums`, the sum of every file; `_run`, the command as typed |
+| 51-59 | `test_a_project_renamed_since_is_put_back_whole` | a folder renamed after `emit --root-forest`: `unemit` moves all three back, every sum as before (1.7.4) |
+| 60-68 | `test_an_undo_in_a_copy_leaves_the_tree_it_was_copied_from_alone` | the copy is undone, the tree it came from stands |
+| 69-78 | `test_every_step_beneath_is_undone_too_after_a_move` | a `place` over an `emit`, the folder renamed: both undone, one after the other |
+| 79-86 | `test_a_step_done_from_inside_the_folder_is_undone_from_anywhere` | `emit .` from within, `unemit` from elsewhere |
+| 87-100 | `test_where_the_way_back_is_not_sure_nothing_is_touched_and_the_record_stays` | a path of the journal that leads out of the tree: refused by name, nothing changed, the journal kept |
+| 101-109 | `test_two_skills_of_one_name_are_told_with_both_folders` | `same_name`, exit 1 |
+| 110-120 | `test_one_name_in_two_folders_of_skills_or_in_two_versions_is_no_finding` | nor one skill reached from two places |
+| 121-135 | `test_of_a_skill_gone_the_answer_says_how_its_place_is_taken_out_and_that_way_works` | the detail names it, and the page's lines give a mask both checks pass |
+| 136-150 | `test_a_description_changed_since_is_named_until_the_mask_takes_it_over` | `stale_description` with the new words, gone once the node has them |
+| 151-162 | `test_words_somebody_gave_a_place_are_no_drift` | a description given by `place` or in Python stands, until the skill's own changes |
+| 163-183 | `test_a_mask_of_an_older_skilltree_is_asked_nothing_it_cannot_answer` | a node without the sum gives no finding |
+| 184-190 | `test_a_page_of_a_mask_names_one_way_into_a_place` | no `Read` and no `SKILL.md` on the page of any place, the Skill call on each |
+| 191-200 | `test_a_page_of_a_mask_names_all_that_lies_below` | two steps down is named; where one step is all, it stands once |
+| 201-211 | `test_a_tree_written_where_it_stands_tells_whole_paths_and_keeps_them` | `export`, `build` and `emit --root-forest`, and an `emit` after |
+| 212-221 | `test_relink_makes_it_ready_to_be_copied_and_brings_it_right_in_its_new_place` | portable, moved, valid; then whole again |
+| 222-226 | `_whole_lines` | the lines of an answer that speak of this computer's folders |
+| 227-246 | `test_whoever_writes_a_tree_with_whole_paths_is_told_last_what_to_do_before_it_goes_online` | `export`, `build` and `emit --root-forest`, a name with a space, one skill alone, a path typed the long way round: the last line, whose command run as it stands leaves the folder's path in no file but the journal it names; the library's report holds the sentence, or None (1.7.5) |
+| 247-252 | `test_a_tree_without_whole_paths_is_told_nothing` | `emit` and `relink` on a relative tree |
+| 253-270 | `test_pack_says_in_a_sentence_which_version_is_not_there_and_what_to_do` | a tree `build` wrote from one with two versions: one line, exit 1, nothing made; both ways it names lead to a plugin (1.7.5) |
+| 271-284 | `_catted` | `CATS`, the three ways a hand writes it; every breadcrumb of a tree turned into one, a person's words around it |
+| 285-307 | `test_a_cat_breadcrumb_is_refused_and_the_remedy_named_makes_the_tree_valid_with_every_word_kept` | three spellings, relative and whole paths: refused, the named `relink` run, valid, and but for the person's words each page is the one it was, by its sum |
+| 308-316 | `test_emit_too_writes_a_cat_breadcrumb_as_read_and_keeps_the_form_of_the_paths` | one line for the child, whole as before |
+| 317-328 | `test_a_sentence_with_cat_in_it_a_fenced_line_and_a_read_beside_it_are_no_fault` | valid, and `relink` changes nothing |
+| 329-337 | `test_the_position_hook_finds_the_command_in_the_pages_environment` | the line in `hooks.json` run by `sh`: found in `~/skilltree-env/bin`, and silent where it is nowhere |
 
 ## `tests/test_final.py` — 170 lines
 

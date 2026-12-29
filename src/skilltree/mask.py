@@ -561,8 +561,10 @@ def export(folder: str | Path, target: str | Path, *, localize: bool = True) -> 
     node's folder and the row pointed at the copy, every breadcrumb and positional map written, the result checked by
     `validate` — the form a reader with no mod walks. Every path a page tells to Read is whole, so that no reader has to put
     one together; with `localize=False`, or after `relink`, they are relative to each node's folder, for a tree that ships by
-    copy. `target` must not hold anything."""
-    from .cohere import _rewrite_version_md
+    copy. A tree with whole paths names this computer's folders on its pages, so the report's `before_sharing` holds the
+    sentence that says so and the `relink` to run before the tree goes to GitHub or to anybody; None where no page does.
+    `target` must not hold anything."""
+    from .cohere import _rewrite_version_md, names_this_computer
     from .materialize import materialize
     from .position import write_maps
     from .validate import validate
@@ -606,5 +608,5 @@ def export(folder: str | Path, target: str | Path, *, localize: bool = True) -> 
     write_maps(target, localize=localize)
     issues = validate(target)
     errors = [str(v.message) for v in issues if v.severity == "error"]
-    return {"ok": not errors, "target": str(target), "nodes": len(plan),
+    return {"ok": not errors, "target": str(target), "nodes": len(plan), "before_sharing": names_this_computer(target),
             "violations": [f"{v.severity}: [{v.where}] {v.message}" for v in issues]}

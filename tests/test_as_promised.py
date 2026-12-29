@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 from pathlib import Path
@@ -216,6 +217,55 @@ def test_relink_makes_it_ready_to_be_copied_and_brings_it_right_in_its_new_place
     assert _run("validate", tmp_path / "there").exit_code == 0
     relink(tmp_path / "there", localize=True)
     assert all(Path(p).is_file() for p in _paths(tmp_path / "there"))
+
+
+# ── what a tree says of this computer ────────────────────────────────────────
+def _whole_lines(out):
+    return [ln for ln in out.splitlines() if "this computer's folders" in ln]
+
+
+def test_whoever_writes_a_tree_with_whole_paths_is_told_last_what_to_do_before_it_goes_online(tmp_path):
+    shop, flat, one = _deep(tmp_path / "my shop"), _shop(tmp_path / "flat"), tmp_path / "one"
+    round_ = Path(f"{_shop(tmp_path / 'round')}/../round")                                       # typed the long way round
+    _skill(one / ".claude/skills/bake")                                                          # its map alone names the folder
+    for args, root in ((("export", shop, tmp_path / "out"), tmp_path / "out"), (("build", tmp_path / "out/skilltree.json", tmp_path / "bu ilt"), tmp_path / "bu ilt"),
+                       (("emit", flat, "--root-forest"), flat), (("emit", one, "--root-forest"), one), (("emit", round_, "--root-forest"), round_)):
+        said = _run(*args)
+        assert said.exit_code == 0 and _whole_lines(said.output) == [said.output.splitlines()[-1]], said.output
+        [last] = _whole_lines(said.output)
+        assert "before it goes to GitHub or to anybody" in last
+        command = shlex.split(re.search(r"`skilltree (relink .+?)`", last)[1])               # as one pastes it, a space in a name too
+        assert command == ["relink", str(root)] and _run(*command).exit_code == 0
+        left = {p.name for p in root.rglob("*") if p.is_file() and str(tmp_path) in p.read_text(errors="replace")}
+        assert left == ({".emit-journal.json"} if root in (flat, one, round_) else set())                      # what `relink` cannot clear is named
+        assert all((f"`{name}`" in last) for name in left) and ("Leave out" in last) == bool(left)
+    rep = export(shop, tmp_path / "again")                                                    # a program that calls it is told in the report
+    assert rep["before_sharing"] == _whole_lines(_run("export", shop, tmp_path / "third").output)[0].replace("third", "again").removeprefix("  ⚠ ")
+    assert export(shop, tmp_path / "small", localize=False)["before_sharing"] is None
+
+
+def test_a_tree_without_whole_paths_is_told_nothing(tmp_path):
+    tree = tmp_path / "tree"
+    materialize(SkillTree(TreeNode("shop", "sc", children=[TreeNode("brew", "skill")])), tree, coords=True)
+    assert _whole_lines(_run("emit", tree).output) == [] and _whole_lines(_run("relink", tree).output) == []
+
+
+# ── a tree that lacks a version it names ─────────────────────────────────────
+def test_pack_says_in_a_sentence_which_version_is_not_there_and_what_to_do(tmp_path):
+    tree = _shop(tmp_path / "tree")
+    emit(tree, root_forest=True, forest_name="shop")
+    place(_skill(tmp_path / "lib/brew", "how to brew, better"), into="0", tree_root=tree)
+    assert _run("build", tree / "skilltree.json", tmp_path / "built").exit_code == 0            # writes the newest, and warns of the other
+    pack = lambda tree, to: _run("pack", tree, tmp_path / to, "--version", "1.0.0", "--description", "how we ship", "--author", "you")
+    no = pack(tmp_path / "built", "plugin")
+    assert no.exit_code == 1 and isinstance(no.exception, SystemExit) and no.output.count("\n") == 1, no.output
+    assert "version 1 of brew" in no.output and "pack the tree it was built from" in no.output and not (tmp_path / "plugin").exists()
+    assert pack(tree, "plugin").exit_code == 0                                 # the way it names
+    manifest = tmp_path / "built/skilltree.json"                                                  # and the other
+    said = json.loads(manifest.read_text())
+    next(c for c in said["skilltree"]["children"] if c["name"] == "brew")["versions"].remove(1)
+    manifest.write_text(json.dumps(said))
+    assert "`versions`" in no.output and pack(tmp_path / "built", "plugin2").exit_code == 0
 
 
 # ── an edge that loads nothing is no edge ────────────────────────────────────

@@ -22,6 +22,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -632,6 +633,22 @@ def is_localized(root: str | Path, tree: SkillTree) -> bool:
                 return got
         return None
     return bool(walk(tree.root, root))
+
+
+def names_this_computer(root: str | Path) -> str | None:
+    """What whoever wrote a tree with whole paths is told before it leaves this computer: its pages name this computer's
+    folders, the `relink` that takes them out, and the files that go on naming them, which are for this computer alone. None
+    for a tree whose pages name none."""
+    from .forest import LEDGER
+    root = Path(root)
+    here = {os.path.abspath(root), os.path.realpath(root), *([str(root)] if root.is_absolute() else [])}
+    names = re.compile("Read `(?:" + "|".join(map(re.escape, here)) + ")/")          # a breadcrumb's path, or a map's
+    if not any(names.search(md.read_text(encoding="utf-8", errors="replace")) for md in root.rglob("SKILL.md")):
+        return None
+    beside = [p.name for p in (root / JOURNAL, *_stacked(root), root / LEDGER)
+              if p.is_file() and any(json.dumps(h)[1:-1] in p.read_text(encoding="utf-8") for h in here)]
+    return (f"Its pages name this computer's folders: run `skilltree relink {shlex.quote(str(root))}` before it goes to GitHub or to anybody."
+            + (f" Leave out {', '.join(f'`{n}`' for n in beside)} too, for this computer alone." if beside else ""))
 
 
 def _relinked(section: str, node: TreeNode, node_dir: Path, localize: bool) -> str:

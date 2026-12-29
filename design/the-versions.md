@@ -717,3 +717,19 @@ then, and `cohere` says that `emit` writes the breadcrumbs again.
 **The paper:** `flat-vs-tree.md`, §7, no longer says that the record of its run is included, since it never was. Nothing else in it is touched.
 
 **Proof:** the suite, with a test of each that fails on 1.7.3.
+
+## 1.7.5 — nothing of your computer goes out unsaid
+
+**At its end:** since 1.7.4 `build`, `export` and `emit --root-forest` write whole paths, and whole paths name the folders of the computer the tree
+was written on, with them often its owner's name. Whoever puts such a tree online as folders is told so before: the last line of each of the
+three gives the very `relink` to run before it goes to GitHub or to anybody, and names a journal or a ledger that goes on holding such a path.
+A tree whose pages name no folder of the computer gets no such line. `pack` needs none: a plugin holds no path of the computer. And
+`pack` on a tree that names a version of a skill and does not hold it, as `build` leaves one, refuses in a sentence that says what to do,
+where it ended in a traceback.
+
+**What changes:** `cohere.py` (`names_this_computer` new); `mask.py` (`export`); `cli.py` (`_before_sharing` new; `build`, `emit`, `export`); `plugin_maker.py` (`_pack_tree`);
+`tests/test_as_promised.py`; `tests/test_rows.py`.
+
+**What a program built on SkillTree reads:** `export`'s report holds one key more, `before_sharing`: that sentence, or None. No command, option or public name is new.
+
+**Proof:** the suite, each of the two seen failing on 1.7.4.

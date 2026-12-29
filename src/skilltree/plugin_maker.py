@@ -275,6 +275,10 @@ def _pack_tree(tree: SkillTree, at: Path, into: Path) -> None:
     errors = [f"[{v.where}] {v.message}" for v in validate(at) if v.severity == "error"]
     if errors:
         raise _Refused(f"the tree at {at} cannot be walked: {'; '.join(errors)}")
+    for n, d, v in [] if tree.is_mask else _sources(tree, at):
+        if v is not None and not (d / SKILL_FILE).is_file():
+            raise _Refused(f"the tree at {at} names version {v} of {n.name} and does not hold it: pack the tree it was built from, or, to "
+                           f"let that version go, take {v} out of the node's `versions` in {at / TREE_FILE}")
     with tempfile.TemporaryDirectory() as held:
         whole = Path(held).resolve() / "tree"
         if tree.is_mask:

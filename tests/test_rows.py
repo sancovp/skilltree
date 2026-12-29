@@ -257,4 +257,4 @@ def test_a_tree_built_from_another_trees_manifest_keeps_its_rows_leading_to_thei
 def test_build_names_the_page_of_the_root_that_stands_there(tmp_path):
     first = materialize(SkillTree(TreeNode("work", "sc", children=[TreeNode("a")])), tmp_path / "first", coords=True)
     r = CliRunner().invoke(main, ["build", str(first / "skilltree.json"), str(tmp_path / "again")])
-    assert Path(r.output.rsplit("root: Read ", 1)[1].strip()).is_file()
+    assert Path(r.output.rsplit("root: Read ", 1)[1].splitlines()[0]).is_file()

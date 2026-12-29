@@ -288,7 +288,8 @@ To give the tree to a Claude Code without the plugin, `skilltree export` writes 
 branch's skill ending with breadcrumbs — one
 line per child naming the child's `SKILL.md` — that the Read tool follows, which Claude Code answers by loading that
 folder's skills. The paths in them are whole, so a tree moved or copied afterwards is brought right in its new place by
-`skilltree relink <tree> --localize`; `skilltree relink <tree>` writes them relative, for a tree you ship as folders. The tree's manifest, the file recording its shape, is `skilltree.json`, and `skilltree validate` checks it:
+`skilltree relink <tree> --localize`; `skilltree relink <tree>` writes them relative, for a tree you ship as folders; do that before it goes to GitHub or to anybody, since whole paths name your
+computer's folders, and `export` says so in its last line. The tree's manifest, the file recording its shape, is `skilltree.json`, and `skilltree validate` checks it:
 
 ```bash
 skilltree export ~/my-project ~/my-tree
@@ -555,6 +556,7 @@ which load skills from an `.agents/skills/` folder instead, walk the same tree t
 | **1.7.2** | a way on that keeps everything: where a tree was changed since SkillTree wrote it, `build --keep-mine-beside` copies each changed file aside, names it and goes on, and a program asks what SkillTree wrote in a tree, and what somebody changed since, with one call, `written`. | reached |
 | **1.7.3** | nothing lost where nothing told: words you wrote between the marks of a map, and a row you added with `fold` that the manifest you build from does not hold, are kept in `.skilltree-kept` and named, and a version of yours that is no plain number comes back with `unemit`; `cohere` names a breadcrumb that leads astray, and a tree built from another's manifest keeps its rows leading where they led. So are, each copied aside whole and named: a page whose version someone wrote over SkillTree's number, by `emit`, `place` and `fold`; a page with a line of yours among those SkillTree writes, a row in its table or a breadcrumb in other words; and a map you wrote in, by `build`. | reached |
 | **1.7.4** | what is promised of a tree that lives on: the plugin finds the command in `~/skilltree-env`, so no terminal has to step into it; a tree written out as folders names whole paths, so no agent loses its way putting one together; a page of a mask names one way in, and all that lies below; `unemit` puts a folder back that was renamed or moved since; and `cohere` names two skills of one name and a description that changed, and says how the place of a skill that is gone is taken out. | reached |
+| **1.7.5** | nothing of your computer goes out unsaid: `build`, `export` and `emit --root-forest`, whose pages hold whole paths, end with the `relink` to run before the tree goes to GitHub or to anybody; and `pack` says in a sentence which version of a skill a tree names and does not hold. | reached |
 
 ## Links
 
